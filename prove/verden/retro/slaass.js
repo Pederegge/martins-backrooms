@@ -336,9 +336,8 @@ export class Brawl {
     const order = MOVES[this.men[0].act] || this.men[0].act === 'special' ? [1, 0] : [0, 1];
     for (const i of order) {
       const m = this.men[i];
-      if (m.safe > 0 && Math.floor(time * 20) % 2) continue;
       const jolt = this.freeze && m.flash ? Math.round(Math.sin(time * 200) * 2) : 0;
-      drawApe(screen, i, m.x + jolt, GROUND + 3 - m.y, m.way, this.pose(m), m.kind.looks, { size: SIZE, flash: m.flash > 2 ? C.white : 0, spin: m.act === 'down' ? (m.y > 0 ? Math.min(1.45, m.t * 0.09) : 1.5) : 0 });
+      drawApe(screen, i, m.x + jolt, GROUND + 3 - m.y, m.way, this.pose(m), m.kind.looks, { size: SIZE, spin: m.act === 'down' ? (m.y > 0 ? Math.min(1.45, m.t * 0.09) : 1.5) : 0 });
     }
     for (const s of this.shots) this.drawShot(screen, s);
     for (const b of this.bits) screen.rect(b.x - 1, GROUND - b.y, 2, 2, b.colour);

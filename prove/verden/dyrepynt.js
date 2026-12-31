@@ -1,0 +1,276 @@
+// Det dyret ditt kan ha på seg: noe rundt halsen og noe på hodet. Kjøpes for poeng, se dyrevarer.js. Dyret selv kan ikke kjøpes.
+// Halsen måles på hvert dyr når tingen tas på, så det samme halsbåndet passer både katten og blekkspruten. Alt på ett dyr er høyst to tegnekall.
+//
+// dressPet(dyr, { neck, hat }) tar på, bytter eller tar av (null). petThing(id) gir formen alene, til bilder og hyller.
+import * as THREE from 'three';
+import { litMaterial } from '../monstre/figur.js';
+import { paint } from './formfarge.js';
+
+const V = (...a) => new THREE.Vector3(...a);
+const { sin, cos, abs, max, PI } = Math;
+const AROUND = 48;
+
+// neck er midten av halsen (opp og fram), hvor mye ringen heller framover, og hvor langt ut den høyst går. hat er stedet på hodet (opp og fram), hellingen og halve bredden.
+const FIT = {
+  katt: { neck: [0.262, 0.098, 0.62, 0.105], hat: [0.436, 0.176, 0.06, 0.066] },
+  jaguar: { neck: [0.268, 0.100, 0.62, 0.110], hat: [0.446, 0.182, 0.06, 0.066] },
+  panda: { neck: [0.246, 0.102, 0.62, 0.115], hat: [0.420, 0.184, 0.06, 0.070] },
+  tapir: { neck: [0.278, 0.100, 0.62, 0.115], hat: [0.448, 0.168, 0.06, 0.066] },
+  oegle: { neck: [0.186, 0.108, 0.75, 0.085], hat: [0.338, 0.176, 0.04, 0.050] },
+  frosk: { neck: [0.108, 0.058, 1.05, 0.140], hat: [0.262, 0.070, -0.12, 0.066] },
+  blekk: { neck: [0.118, 0.010, 0.10, 0.150], hat: [0.384, -0.045, -0.30, 0.066] },
+};
+
+const ball = (r, [x, y, z], [a, b, c] = [1, 1, 1], n = 14) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7)).scale(a, b, c).translate(x, y, z);
+const lathe = (points, n = 28) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
+function join(parts) {
+  const lists = { position: [], normal: [], color: [] };
+  for (const g of parts) for (const [name, list] of Object.entries(lists)) for (const v of g.attributes[name].array) list.push(v);
+  const out = new THREE.BufferGeometry();
+  for (const [name, list] of Object.entries(lists)) out.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
+  for (const g of parts) g.dispose();
+  return out;
+}
+
+// --- Rundt halsen ---
+
+// Halsen sett ovenfra: hvor langt det er fra midten og ut til pelsen, hele veien rundt. Svarer med et sted på halsen: vinkel fra nesa, hvor langt utenfor pelsen, og hvor langt opp.
+function measure(meshes, [up, ahead, lean, most]) {
+  const [n, f, c] = [V(0, cos(lean), sin(lean)), V(0, -sin(lean), cos(lean)), V(0, up, ahead)];
+  const reach = new Float32Array(AROUND);
+  const [p, cut] = [[V(), V(), V()], [V(), V(), V()]];
+  for (const { geometry: { index, userData, attributes: { position: at } } } of meshes) {
+    for (let i = 0; i < (userData.base ?? (index ?? at).count); i += 3) { // uten pelsdottene
+      for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(at, index ? index.getX(i + k) : i + k).sub(c);
+      const d = p.map((v) => v.dot(n));
+      let hits = 0;
+      for (let k = 0; k < 3; k++) { const m = (k + 1) % 3; if (d[k] * d[m] < 0) cut[hits++].lerpVectors(p[k], p[m], d[k] / (d[k] - d[m])); }
+      if (hits < 2) continue;
+      for (let s = 0; s <= 6; s++) { // små steg langs snittet, så ingen retning blir hoppet over
+        const v = cut[2].lerpVectors(cut[0], cut[1], s / 6);
+        const long = v.length();
+        if (long > most) continue;
+        const k = Math.round((Math.atan2(v.x, v.dot(f)) / (2 * PI)) * AROUND + AROUND) % AROUND;
+        reach[k] = max(reach[k], long);
+      }
+    }
+  }
+  // Et halsbånd går rett over groper, så det måles bredt og jevnes ut.
+  const wide = [...reach.keys()].map((k) => max(...[-2, -1, 0, 1, 2].map((o) => reach[(k + o + AROUND) % AROUND])));
+  const even = wide.map((_, k) => [-2, -1, 0, 1, 2].reduce((sum, o) => sum + wide[(k + o + AROUND) % AROUND], 0) / 5);
+  return (w, out = 0, high = 0) => {
+    const k = (((w / (2 * PI)) * AROUND) % AROUND + AROUND) % AROUND;
+    const a = Math.floor(k);
+    const r = even[a] + (even[(a + 1) % AROUND] - even[a]) * (k - a) + out;
+    return c.clone().addScaledVector(n, high).addScaledVector(f, r * cos(w)).add(V(r * sin(w), 0, 0));
+  };
+}
+const standing = (() => { const r = 0.07; return (w, out = 0, high = 0) => V((r + out) * sin(w), high, (r + out) * cos(w)); })(); // en tenkt hals, til bilder
+
+// Et bånd rundt halsen. edge er tverrsnittet: hvor langt ut og hvor høyt.
+function strap(neck, edge, colour, uneven = 0.06) {
+  const g = new THREE.BufferGeometry();
+  const [at, ix, m] = [[], [], edge.length];
+  for (let i = 0; i <= AROUND; i++) for (const [out, high] of edge) at.push(...neck((i / AROUND) * 2 * PI, out, high));
+  for (let i = 0; i < AROUND; i++) for (let k = 0; k < m; k++) { const [a, b] = [i * m + k, i * m + ((k + 1) % m)]; ix.push(a, a + m, b, b, a + m, b + m); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setIndex(ix);
+  g.computeVertexNormals();
+  return paint(g, colour, uneven);
+}
+const BAND = [[-0.004, -0.010], [0.004, -0.0095], [0.007, -0.005], [0.007, 0.005], [0.004, 0.0095], [-0.004, 0.010]];
+const ROPE = [...Array(8).keys()].map((i) => [0.002 + 0.0065 * cos(-i * PI / 4), 0.0065 * sin(-i * PI / 4) * -1]).reverse();
+
+const front = (neck, out, high) => neck(0, out, high);
+const NECKS = {
+  'pet-bell': (neck) => {
+    const at = front(neck, 0.016, -0.020);
+    const parts = [strap(neck, BAND, '#d8262c')];
+    parts.push(paint(ball(0.0165, at.toArray(), [1, 0.95, 1], 16), (x, y) => (abs(y - at.y) < 0.0022 ? '#a86a10' : y > at.y ? '#ffd75a' : '#f0ae22'), 0));
+    parts.push(paint(new THREE.TorusGeometry(0.0055, 0.0018, 6, 12).translate(at.x, at.y + 0.0175, at.z), '#ffe08a', 0));
+    parts.push(paint(ball(0.0036, [at.x, at.y - 0.008, at.z + 0.0135], [1, 1, 0.6], 8), '#3a2208', 0));
+    parts.push(paint(ball(0.0042, [at.x - 0.006, at.y + 0.008, at.z + 0.0115], [1, 1, 0.5], 8), '#fff6d0', 0));
+    return parts;
+  },
+  'pet-bandana': (neck) => {
+    const parts = [strap(neck, ROPE.map(([o, h]) => [o * 1.15, h * 1.35]), '#2a7de6', 0.14)];
+    // Snippen ligger ned over brystet.
+    const [w, n] = [0.95, 18];
+    const [at, ix] = [[], []];
+    const drop = 0.068;
+    const cloth = (i, k, out = 0) => { // i går fra -1 til 1 bortover, og k fra 0 øverst til 1 i spissen
+      const p = neck(i * w * (1 - 0.96 * k), 0.009 + out + 0.006 * sin(k * PI) + 0.003 * sin((i + 1) * 12) * (1 - k), 0);
+      return p.set(p.x, p.y - drop * k, p.z + 0.006 * k);
+    };
+    for (let r = 0; r <= n; r++) for (let i = 0; i <= n; i++) at.push(...cloth(i / n * 2 - 1, r / n));
+    for (let r = 0; r < n; r++) for (let i = 0; i < n; i++) { const a = r * (n + 1) + i; ix.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); }
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setIndex(ix);
+    g.computeVertexNormals();
+    parts.push(paint(g, '#1f6fd6', 0.05));
+    // Hvite, runde prikker i rader, annenhver rad forskjøvet. De ligger rett utenpå stoffet.
+    for (let row = 0; row < 5; row++) {
+      const k = 0.13 + row * 0.165;
+      const many = 6 - row;
+      for (let m = 0; m < many; m++) {
+        const i = ((m + 0.5) / many * 2 - 1) * 0.93;
+        const c = cloth(i, k, 0.0011);
+        const right = cloth(i + 0.05, k, 0.0011).sub(cloth(i - 0.05, k, 0.0011)).normalize();
+        const down = cloth(i, k + 0.03, 0.0011).sub(cloth(i, k - 0.03, 0.0011)).normalize();
+        const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, down.clone().negate(), right.clone().cross(down.negate()).normalize()));
+        parts.push(paint(new THREE.CircleGeometry(0.0042, 12).applyQuaternion(q).translate(c.x, c.y, c.z), '#fff3d8', 0));
+      }
+    }
+    const back = neck(PI, 0.010, 0);
+    parts.push(paint(ball(0.010, back.toArray()), '#2a7de6', 0.1));
+    for (const s of [-1, 1]) parts.push(paint(ball(0.016, [back.x + s * 0.016, back.y - 0.008, back.z - 0.006], [1, 0.45, 0.35], 10), '#1f6fd6', 0.1));
+    return parts;
+  },
+  'pet-bow': (neck) => {
+    const at = front(neck, 0.012, -0.002);
+    const parts = [strap(neck, BAND.map(([o, h]) => [o * 0.8, h * 0.6]), '#6a2bb8')];
+    for (const s of [-1, 1]) {
+      const g = new THREE.SphereGeometry(1, 16, 12);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { // en vinge: smal inne ved knuten og bred ytterst, med folder
+        const [x, y, z] = [p.getX(i) * 0.5 + 0.5, p.getY(i), p.getZ(i)];
+        const wide = 0.25 + 0.75 * x;
+        p.setXYZ(i, at.x + s * (0.004 + 0.036 * x), at.y + 0.021 * y * wide, at.z - 0.004 * x + 0.0085 * z * wide * (1 + 0.25 * cos(y * 9)));
+      }
+      g.computeVertexNormals();
+      if (s < 0) { const { array } = g.index; for (let i = 0; i < array.length; i += 3) [array[i], array[i + 1]] = [array[i + 1], array[i]]; g.computeVertexNormals(); }
+      parts.push(paint(g, (x) => (abs(((abs(x - at.x) * 90) % 1) - 0.5) < 0.16 ? '#ffd75a' : '#8a3fe0'), 0.06));
+    }
+    parts.push(paint(ball(0.0095, at.toArray(), [0.9, 1.1, 0.95], 12), '#ffcf48', 0.05));
+    return parts;
+  },
+  'pet-flowers': (neck) => {
+    const parts = [strap(neck, ROPE.map(([o, h]) => [o * 0.6, h * 0.6]), '#3f8a2c', 0.2)];
+    const tones = [['#ff5f86', '#ffe27a'], ['#ffffff', '#ffc02e'], ['#ffa22e', '#8a3a10'], ['#b86bff', '#fff2a8']];
+    const n = 13;
+    for (let i = 0; i < n; i++) parts.push(...flower(neck((i / n) * 2 * PI, 0.008, 0.001 * (i % 2 ? 1 : -1)), neck((i / n) * 2 * PI, 0.05, 0), 0.0165, tones[i % 4], i));
+    return parts;
+  },
+};
+// En blomst som vender utover. to er et sted den ser mot.
+function flower(at, to, r, [petal, middle], turn = 0) {
+  const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), to.clone().sub(at).normalize());
+  const set = (g) => g.applyQuaternion(q).translate(at.x, at.y, at.z);
+  const out = [];
+  for (let i = 0; i < 5; i++) out.push(paint(set(new THREE.SphereGeometry(r * 0.5, 8, 6).scale(1, 1.15, 0.32).translate(0, r * 0.62, 0).rotateX(0.35).rotateZ(turn + (i / 5) * 2 * PI)), petal, 0.1));
+  out.push(paint(set(ball(r * 0.34, [0, 0, r * 0.16], [1, 1, 0.7], 8)), middle, 0));
+  return out;
+}
+
+// --- På hodet ---
+// Halve bredden er 1, bunnen er i null og fram er z.
+
+const HATS = {
+  'pet-crown': () => {
+    const g = lathe([[0.80, -0.06], [0.90, -0.06], [0.93, 0.02], [0.88, 0.08], [0.94, 0.62], [0.88, 0.62], [0.80, 0.06], [0.80, -0.06]], 40);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.5) p.setY(i, 0.36 + 0.36 * abs(cos((Math.atan2(p.getX(i), p.getZ(i)) * 5) / 2)) ** 1.5);
+    g.computeVertexNormals();
+    const parts = [paint(g, (x, y) => (y < 0.06 ? '#e8a01c' : y > 0.5 ? '#ffe27a' : '#f7bf38'), 0.05)];
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * 2 * PI;
+      parts.push(paint(ball(0.095, [0.93 * sin(a), 0.76, 0.93 * cos(a)], [1, 1, 1], 10), '#fff0a8', 0));
+      const b = a + PI / 5;
+      for (const [w, tone] of [[a, '#e0243c'], [b, '#2a7de6']]) parts.push(paint(ball(0.085, [0.92 * sin(w), 0.17, 0.92 * cos(w)], [1, 1.2, 1], 10), tone, 0), paint(ball(0.028, [0.99 * sin(w) - 0.02, 0.22, 0.99 * cos(w)], [1, 1, 1], 6), '#ffffff', 0));
+    }
+    parts.push(paint(ball(0.78, [0, 0.02, 0], [1, 0.5, 1], 20), '#b01832', 0.12));
+    return parts;
+  },
+  'pet-acorn': () => {
+    const cap = (x, y, z) => { const a = Math.atan2(x, z); const k = Math.round(y * 9); return ((Math.floor((a / PI) * 11 + (k % 2) * 0.5) + k) % 2 ? '#8a5426' : '#a86a30'); };
+    const parts = [paint(new THREE.SphereGeometry(1, 44, 18, 0, 2 * PI, 0, PI / 2).scale(1, 0.72, 1), cap, 0.12)];
+    parts.push(paint(new THREE.TorusGeometry(0.98, 0.10, 10, 36).rotateX(PI / 2), '#6e3f1a', 0.15));
+    parts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0.68, 0), V(0.02, 0.92, 0), V(0.14, 1.10, 0.04)]), 8, 0.075, 8), '#5a3414', 0.1));
+    for (const [turn, tone] of [[0.6, '#57a02e'], [-1.0, '#3f8a2c']]) parts.push(paint(new THREE.SphereGeometry(0.34, 12, 8).scale(0.5, 0.10, 1).translate(0, 0, 0.34).rotateX(-0.35).rotateY(turn).translate(0.02, 0.78, 0), tone, 0.15));
+    return parts;
+  },
+  'pet-straw': () => {
+    const weave = (x, y, z) => { const r = Math.hypot(x, z); return (Math.floor(r * 13) + Math.floor((Math.atan2(x, z) / PI) * 26)) % 2 ? '#e8c468' : '#d3a848'; };
+    const g = lathe([[0, 0.80], [0.42, 0.78], [0.68, 0.66], [0.76, 0.40], [0.80, 0.06], [1.15, 0.00], [1.55, -0.03], [1.60, -0.07], [1.52, -0.08], [1.10, -0.05], [0.74, -0.01]].reverse(), 44);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getZ(i)); if (r > 0.9) p.setY(i, p.getY(i) + 0.20 * (r - 0.8) * (p.getX(i) / r) ** 2); }
+    g.computeVertexNormals();
+    const parts = [paint(g, weave, 0.06)];
+    parts.push(paint(lathe([[0.80, 0.04], [0.835, 0.05], [0.815, 0.24], [0.77, 0.25]], 36), '#d8262c', 0.05));
+    for (const g2 of flower(V(0.52, 0.18, 0.66), V(1.3, 0.3, 1.65), 0.30, ['#ffffff', '#ffc02e'])) parts.push(g2);
+    return parts;
+  },
+  // Gaven i oppdraget der dyret snuser seg fram: en detektivlue i rutete ull, med en brem foran og en bak, og klaffene knyttet på toppen.
+  'pet-detective': () => {
+    const check = (x, y, z) => { const a = Math.floor((Math.atan2(x, z) / PI) * 9 + 40), b = Math.floor(y * 9 + 40); return a % 2 && b % 2 ? '#5e3d20' : a % 2 || b % 2 ? '#8c6236' : '#b98b52'; };
+    const parts = [paint(new THREE.SphereGeometry(1, 54, 20, 0, 2 * PI, 0, PI / 2).scale(0.98, 0.86, 1.04), check, 0.08)];
+    parts.push(paint(new THREE.TorusGeometry(1.0, 0.055, 8, 40).scale(0.98, 1.04, 1).rotateX(PI / 2), '#4a2e16', 0.05));
+    for (const s of [1, -1]) {
+      const g = new THREE.SphereGeometry(1, 26, 10).scale(0.80, 0.07, 0.62);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i), p.getY(i) - 0.30 * p.getX(i) ** 2 - 0.10 * max(0, p.getZ(i)), p.getZ(i) + 0.92);
+      g.rotateX(-0.16).translate(0, 0.14, 0);
+      if (s < 0) g.rotateY(PI);
+      g.computeVertexNormals();
+      parts.push(paint(g, (x, y, z) => ((Math.floor(x * 7 + 40) + Math.floor(z * 7 + 40)) % 2 ? '#8c6236' : '#a87a44'), 0.08));
+      parts.push(paint(ball(1, [0, 0, 0], [0.13, 0.62, 0.50], 16).rotateZ(s * 0.62).translate(s * 0.80, 0.46, 0), check, 0.08));
+      parts.push(paint(new THREE.SphereGeometry(0.2, 12, 8).scale(1, 0.55, 0.45).rotateZ(s * 0.35).translate(s * 0.2, 0.95, 0), '#d8262c', 0.05));
+    }
+    parts.push(paint(ball(0.085, [0, 0.93, 0]), '#b01822', 0));
+    return parts;
+  },
+  'pet-propeller': () => {
+    const tones = ['#e0243c', '#ffcf30', '#2a7de6', '#38b048'];
+    const parts = [paint(new THREE.SphereGeometry(1, 40, 14, 0, 2 * PI, 0, PI / 2).scale(1, 0.74, 1), (x, y, z) => tones[Math.floor((Math.atan2(x, z) / (2 * PI) + 0.5) * 8) % 4], 0.05)];
+    parts.push(paint(new THREE.TorusGeometry(0.99, 0.07, 8, 36).rotateX(PI / 2), '#2a7de6', 0.05));
+    parts.push(paint(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8).translate(0, 0.86, 0), '#dfe6ea', 0));
+    parts.push(paint(ball(0.10, [0, 1.02, 0], [1, 1, 1], 10), '#e0243c', 0));
+    for (const s of [0, PI]) parts.push(paint(new THREE.SphereGeometry(0.36, 12, 8).scale(1, 0.10, 0.36).translate(0.40, 0, 0).rotateX(0.35).rotateY(s + 0.5).translate(0, 1.0, 0), s ? '#ffcf30' : '#38b048', 0));
+    return parts;
+  },
+};
+
+const hats = new Map(); // hattene er like på alle, så formen lages én gang
+const hatShape = (id) => { if (!hats.has(id)) hats.set(id, join(HATS[id]())); return hats.get(id); };
+
+// Formen alene, midt på og i omtrent samme størrelse som på dyret.
+export function petThing(id) { return HATS[id] ? hatShape(id).clone().scale(0.066, 0.066, 0.066) : NECKS[id] ? join(NECKS[id](standing)) : null; }
+
+function hang(pet, geometry, bone) {
+  const { figure } = pet;
+  const mesh = new THREE.Mesh(geometry, litMaterial(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), figure.uniforms));
+  mesh.name = 'Dyrepynt';
+  mesh.frustumCulled = false;
+  bone.add(mesh);
+  return mesh;
+}
+const off = (thing) => { if (!thing) return; thing.mesh.removeFromParent(); thing.mesh.material.dispose(); if (thing.own) thing.mesh.geometry.dispose(); };
+
+// Tar på det dyret skal ha, og av det det ikke skal ha. Koster ingenting når det alt har det på.
+export function dressPet(pet, { neck = null, hat = null } = {}) {
+  const fit = FIT[pet?.kind];
+  if (!fit) return; // den lille klonen har dine egne klær
+  const on = (pet.dressed ??= { neck: null, hat: null });
+  const want = { neck: NECKS[neck] ? neck : null, hat: HATS[hat] ? hat : null };
+  for (const slot of ['neck', 'hat']) {
+    if ((on[slot]?.id ?? null) === want[slot]) continue;
+    off(on[slot]);
+    on[slot] = null;
+    const id = want[slot];
+    if (!id) continue;
+    const { figure } = pet;
+    const bone = figure.bones[slot === 'hat' ? 'Hode' : 'Bryst'] ?? figure.bones.Kropp;
+    // Tingen lages i figurens mål i ro, og flyttes så over på knokkelen.
+    const rest = figure.meshes.find((m) => m.isSkinnedMesh)?.skeleton;
+    const inverse = rest.boneInverses[rest.bones.indexOf(bone)];
+    let mesh;
+    if (slot === 'neck') {
+      mesh = hang(pet, join(NECKS[id](measure(figure.meshes.filter((m) => m.isSkinnedMesh && !m.name.endsWith('strek')), fit.neck))), bone);
+      inverse.decompose(mesh.position, mesh.quaternion, mesh.scale);
+    } else {
+      mesh = hang(pet, hatShape(id), bone);
+      const [up, ahead, lean, wide] = fit.hat;
+      new THREE.Matrix4().compose(V(0, up, ahead), new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), lean), V(wide, wide, wide)).premultiply(inverse).decompose(mesh.position, mesh.quaternion, mesh.scale);
+    }
+    on[slot] = { id, mesh, own: slot === 'neck' };
+  }
+}
+export function undressPet(pet) { for (const thing of Object.values(pet?.dressed ?? {})) off(thing); if (pet) pet.dressed = null; }

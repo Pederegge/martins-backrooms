@@ -11,6 +11,7 @@ const HEARD = 9;          // og så langt unna hører du pusten
 const TURNS = 5;          // så nær døra snur den seg
 const GONE = 1.5;         // og her spretter den opp i taket
 const BREATH = [13, 16];  // sekunder mellom hver gang du hører pusten
+const CLOSE = 2.2;        // og når du er på vei mot døra, så du vet det før du går inn
 const LEAP = 0.3;         // sekunder den bruker på det
 const SIZE = 0.95;
 const DARK = 0.12;        // den er nesten svart mot lyset i rommet
@@ -63,9 +64,10 @@ export class Lurkers {
     if (this.fled) this.up = Math.min(1, this.up + delta / LEAP);
     const you = Math.atan2(head.x - x, head.z - z);
     if (out < TURNS) this.turn += wrap(you - this.turn) * (1 - Math.exp(-delta * 1.8));
-    if (this.breath <= 0 && out < HEARD && !this.fled) {
-      this.breath = mix(...BREATH, Math.random());
-      this.sound?.from('pust', [x, 1.5, z], { level: 1.1, rate: 0.75, reach: 4 });
+    if ((this.breath <= 0 || (out < TURNS && this.breath > CLOSE)) && out < HEARD && !this.fled) {
+      const close = out < TURNS;
+      this.breath = close ? CLOSE : mix(...BREATH, Math.random());
+      this.sound?.from('pust', [x, 1.5, z], { level: close ? 1.9 : 1.1, rate: close ? 0.6 : 0.75, reach: close ? 6 : 4 });
     }
     this.root.visible = this.up < 1;
     if (!this.root.visible) return;

@@ -106,7 +106,7 @@ export class Ways {
       const far = gap(n, o);
       const rise = o.h - n.h;
       if (this.clear(n, o)) n.links.push({ to: o, cost: far * (o.h < -0.2 ? 1.8 : 1), how: 'go' });
-      else if (rise > 0.4 && rise < SCALE && this.wall(n, o)) n.links.push({ to: o, cost: far + rise * 2.2, how: 'up' });
+      else if (rise > 0.4 && rise < SCALE && this.wall(n, o)) n.links.push({ to: o, cost: far + rise * 2.2, how: 'up', ladder: this.ladder(n, o) });
       else if (rise < -0.4 && rise > -DROP && this.fall(n, o)) n.links.push({ to: o, cost: far + 1 - rise * 0.25, how: 'down' });
     }
     // Opp langs stammen på et kjempetre, gjennom luka.
@@ -126,12 +126,15 @@ export class Ways {
     return this.bane.close(o.x, o.z).panels.some((w) => w.hi > o.h - 0.3 && w.lo < n.h + 0.6 && Terrain.gap([w.ax, w.az, w.bx, w.bz], (n.x + o.x) / 2, (n.z + o.z) / 2) < 1.1);
   }
 
+  // Er det en stige mellom dem?
+  ladder(n, o) { return this.bane.close(o.x, o.z).panels.some((w) => w.ladder && w.hi > o.h - 0.3 && w.lo < n.h + 0.6 && Terrain.gap([w.ax, w.az, w.bx, w.bz], (n.x + o.x) / 2, (n.z + o.z) / 2) < 1.1); }
+
   // Er det fritt fall fra kanten og ned?
   fall(n, o) { return Math.abs(this.floor(o.x, o.z, n.h) - o.h) < 0.4 && !this.bane.solidAt((n.x + o.x) / 2, n.h + 0.6, (n.z + o.z) / 2); }
 
   // Den beste veien fra a til b som en liste med { to, how }. Når den ikke fram, går den så nær som mulig.
-  // dread(n) er hvor mye ekstra det koster å gå innom et sted.
-  find(a, b, dread = null) {
+  // dread(n) er hvor mye ekstra det koster å gå innom et sted, og can(lenke) om den som går, kan komme fram der.
+  find(a, b, dread = null, can = null) {
     const [from, goal] = [this.near(a), this.near(b)];
     if (!from || !goal) return [];
     const guess = (n) => gap(n, goal) + 1.2 * Math.abs(n.h - goal.h);
@@ -157,7 +160,7 @@ export class Ways {
       if (n === goal) break;
       const { cost } = seen.get(n);
       for (const l of this.links(n)) {
-        if (shut.has(l.to)) continue;
+        if (shut.has(l.to) || (can && !can(l))) continue;
         const much = cost + l.cost + (dread?.(l.to) ?? 0);
         if (much >= (seen.get(l.to)?.cost ?? Infinity)) continue;
         seen.set(l.to, { cost: much, back: n, how: l.how, by: l.by });

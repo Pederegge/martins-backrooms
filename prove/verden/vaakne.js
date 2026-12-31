@@ -33,8 +33,10 @@ const eyelids = () => {
 };
 
 export class Waking {
-  constructor(game) {
+  // done kalles når du er oppe. Uten den står du på gulvet med en gang.
+  constructor(game, done = () => game.up()) {
     this.game = game;
+    this.awake = done;
     this.time = 0;
     this.pose = '';
     this.done = new Set();
@@ -114,20 +116,22 @@ export class Waking {
 
   // Kroppen ligger på bordet med stubbene mot speilet. Ellers står den rett opp og ned under hodet.
   rest() {
-    const { game: { me, head, held, inVR }, room } = this;
+    const { game, game: { me, head, inVR }, room } = this;
     if (!me) return;
     me.root.visible = true;
     if (this.pose !== 'ligger') return;
     me.root.quaternion.copy(room.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, Math.PI, 0, 'XYZ')));
     me.root.position.copy(head).sub(new THREE.Vector3(0, me.height + 0.08, 0.2).applyQuaternion(me.root.quaternion));
     me.root.updateWorldMatrix(true, true);
-    if (inVR) for (const side of ['L', 'R']) if (held?.[side]) { me.figure.bones[`Overarm${side}`]?.scale.setScalar(1); me.reach(side, held[side], 1); }
+    // Hendene der de er i rommet nå. held er målt i stua, og da strakk armene seg mot et sted langt utenfor bordet.
+    const hands = inVR ? game.hands() : {};
+    for (const side in hands) { me.figure.bones[`Overarm${side}`]?.scale.setScalar(1); me.reach(side, hands[side], 1); }
   }
 
   finish() {
     if (this.over) return;
     this.over = true;
-    this.game.up();
+    this.awake();
   }
 
   dispose() {

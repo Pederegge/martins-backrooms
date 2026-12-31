@@ -4,6 +4,13 @@ import * as THREE from 'three';
 import { ghost, handShape } from './viserhender.js';
 
 const STORE = { land: 'chimps.fort', vann: 'chimps.svomt' };
+const HELD = 'chimps.holdt';
+const JUMPED = 'chimps.hoppet';
+export const PAUSED = 'chimps.pauset';
+const BREAK = 70;      // sekunder du styrer selv før du får vite hvor pausen er
+const RESTS = 0.9;     // sekunder en hånd ligger inntil noe du kan klatre i, før du får se knappen
+const GRIP = 7;        // så lenge står den der
+const LEAPS = 25;      // sekunder du går omkring før du får vite om hoppeknappen
 const WORDS = { land: 'Pull faster!\nLeft, right, left, right.', vann: 'Reach out.\nPush the water back!' };
 const PRAISE = { land: 'Fast!', vann: 'Great swimming!' };
 const SHOW = 8;        // sekunder hendene er der
@@ -13,7 +20,9 @@ const FIRST = { land: 5, vann: 2.5 }; // sekunder på bakken eller i vannet før
 const FULL = 0.95;     // da er rytmen god nok
 
 const smooth = THREE.MathUtils.smoothstep;
-const known = (key) => { try { return localStorage.getItem(STORE[key]) === '1'; } catch { return false; } };
+export const kept = (key) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
+export const keep = (key) => { try { localStorage.setItem(key, '1'); } catch { /* da kommer tipset igjen neste gang */ } };
+const known = (key) => kept(STORE[key]);
 
 export class Coach {
   constructor(game) {
@@ -32,14 +41,81 @@ export class Coach {
     this.learned = { land: known('land'), vann: known('vann') };
     this.times = { land: 0, vann: 0 };
     this.spent = { land: 0, vann: 0 };
+    this.taught = 0;
+    this.held = kept(HELD);
+    this.jumped = kept(JUMPED);
+    this.paused = kept(PAUSED);
+    this.playing = 0;
+    this.rests = { L: 0, R: 0 };
+    this.gripping = 0; // sekunder igjen med gripeknappen på hånden
+    this.roaming = 0;
     this.left = 0;
     this.wait = { land: 0, vann: 0 };
   }
 
   learn(kind) {
     this.learned[kind] = true;
-    try { localStorage.setItem(STORE[kind], '1'); } catch { /* da kommer tipset igjen neste gang */ }
+    keep(STORE[kind]);
     if (this.left > 0 && this.kind === kind) { this.left = Math.min(this.left, 0.6); this.game.say(PRAISE[kind], 2); }
+  }
+
+  // Lyser merkene ekstra nå?
+  get teaching() { return this.gripping > 0 ? 1 : 0; }
+
+  // Ligger hånden inntil noe du kan klatre i, eller drar du i det uten å klemme, får du se knappen på den hånden. Har du holdt deg fast én gang, kan du det.
+  holding(delta, free) {
+    const { game, game: { arms } } = this;
+    if (this.held) return;
+    if (arms.everHeld) {
+      this.held = true;
+      keep(HELD);
+      if (this.gripping > 0) { this.gripping = 0; game.say('You are holding on!\nNow pull yourself up.', 3.5); }
+      return;
+    }
+    if (!free) { this.gripping = 0; return; }
+    let touched = null;
+    for (const side of ['L', 'R']) {
+      const hand = arms.hands[side];
+      this.rests[side] = hand.near && !hand.hung ? this.rests[side] + delta : 0;
+      if (this.rests[side] > RESTS || (hand.near && arms.groping > 0.35)) touched = side;
+    }
+    if (this.gripping > 0) { this.gripping -= delta; this.on = touched ?? this.on; game.keyshow.need(game.graspKey(this.on), this.on); return; }
+    if (!touched || this.taught >= MOST || game.keyshow.showing) return;
+    arms.groping = -6; // så lenge må du prøve før du får høre det igjen
+    this.rests.L = this.rests.R = -6;
+    this.taught++;
+    this.on = touched;
+    this.gripping = GRIP;
+    game.say('Squeeze to hold on!', 4);
+  }
+
+  // Har du gått en stund uten å hoppe, får du vite hvilken knapp det er. Bare én gang.
+  jumping(delta, free) {
+    const { game } = this;
+    if (this.jumped) return;
+    if ((game.arms.jumps ?? 0) > 0) { this.jumped = true; keep(JUMPED); return; }
+    if (!free || game.swims || game.quest?.chapter?.steer || game.quest?.chapter?.story) return; // i starten av historien står det hos Mango
+    this.roaming += delta;
+    if (this.roaming > LEAPS + GRIP) return;
+    if (this.roaming > LEAPS) { game.keyshow.need('b', 'R'); return; }
+    if (this.roaming + delta <= LEAPS) return;
+    if (game.keyshow.showing || game.note.visible) this.roaming -= 3; // én ting om gangen
+    else game.say('Press B to jump!', 4);
+  }
+
+  // Pauseknappen. Den har du bruk for når du vil begynne på nytt eller slutte med en øvelse. Bare én gang.
+  pausing(delta, free) {
+    const { game } = this;
+    if (this.paused || !free || game.quest?.chapter?.story) return; // ikke midt i starten av historien
+    this.playing += delta;
+    if (this.playing < BREAK) return;
+    if (this.playing - delta < BREAK) {
+      if (game.keyshow.showing || game.note.visible) { this.playing -= 4; return; }
+      game.say('Press Y to pause.\nYou can restart there.', 5);
+      keep(PAUSED);
+    }
+    if (this.playing < BREAK + GRIP) game.keyshow.need('y', 'L');
+    else this.paused = true;
   }
 
   // free er sant når du styrer selv og ingenting jager deg.
@@ -50,6 +126,9 @@ export class Coach {
     if (!game.inVR) return;
     if (arms.rhythm >= FULL && !this.learned[kind]) this.learn(kind);
     for (const k of ['land', 'vann']) this.wait[k] -= delta;
+    this.holding(delta, free);
+    this.jumping(delta, free);
+    this.pausing(delta, free);
     if (this.left > 0) {
       this.left -= delta;
       if (!free || this.kind !== kind) this.left = 0;

@@ -3,7 +3,7 @@
 // På hver plass sitter det noen: { name, ape, human, read }. read svarer med knappene som holdes akkurat nå, { x, y, a, b, c }.
 // Har den ingen read, er det en bot, og spillet tenker for den. Skal en ekte spiller et annet sted ta over for en bot, er det nok å
 // kalle join med en plass som leser knappene derfra. Spillene går i faste skritt og har eget frø, så begge sider regner ut det samme.
-import { C, Pixels, W, drawApe } from './piksler.js';
+import { C, H, Pixels, W, drawApe } from './piksler.js';
 import { cheer, idle, lookOf, sulk } from './aper.js';
 import { Brawl } from './slaass.js';
 import { Tennis } from './tennis.js';
@@ -16,10 +16,12 @@ const HARDER = 0.12;        // og så mye bedre er den for hver du slår
 const REST = 5;             // sekunder mellom kampene når bare botene spiller
 const NOTHING = {};
 
+const HIT = [13, 26, 1.1]; // hånda og vinkelen på racketen når ballen treffes i menyen
+
 export class Console {
-  // say får navnet på alt som skjer og skal høres. onRun får { key, score, wins } når en rekke med seire er over.
-  constructor({ say = () => {}, onRun = () => {}, leader = () => null } = {}) {
-    Object.assign(this, { say, onRun, leader, seats: [null, null], minds: [{}, {}], screen: new Pixels(), time: 0, behind: 0, ticks: 0, state: 'title', pick: 0, wait: 0, run: { score: 0, wins: 0 }, losses: 0, was: {}, paused: false, waiting: false });
+  // say får navnet på alt som skjer og skal høres. empty svarer ja når det ikke står noen kassett i. onRun får { key, score, wins } når en rekke med seire er over.
+  constructor({ say = () => {}, onRun = () => {}, leader = () => null, empty = () => false } = {}) {
+    Object.assign(this, { say, onRun, leader, empty, seats: [null, null], minds: [{}, {}], screen: new Pixels(), time: 0, behind: 0, ticks: 0, state: 'title', pick: 0, wait: 0, run: { score: 0, wins: 0 }, losses: 0, was: {}, waiting: false });
     this.key = GAMES[0].key;
     this.draw();
   }
@@ -82,7 +84,7 @@ export class Console {
 
   pads() {
     return this.seats.map((s, side) => {
-      if (this.paused || !s) return NOTHING;
+      if (!s) return NOTHING;
       const mind = this.minds[side];
       return s.read ? s.read() : (mind.pad = this.game?.think(side, mind, this.skill()) ?? NOTHING);
     });
@@ -91,6 +93,7 @@ export class Console {
   step() {
     this.time += STEP;
     this.wait += STEP;
+    if (this.empty()) return;
     const ready = this.seats.every(Boolean) && !this.waiting;
     if (this.state === 'play') {
       if (!this.seats.every(Boolean)) return;
@@ -146,7 +149,8 @@ export class Console {
 
   draw() {
     const { screen: s } = this;
-    if (this.state === 'play') this.game.draw(s);
+    if (this.empty()) this.drawEmpty(s);
+    else if (this.state === 'play') this.game.draw(s);
     else if (this.state === 'menu') this.drawMenu(s);
     else if (this.state === 'result') this.drawResult(s);
     else this.drawTitle(s);
@@ -156,6 +160,22 @@ export class Console {
     s.clear(a);
     const move = (this.time * 14) % 32;
     for (let y = -1; y < 7; y++) for (let x = -1; x < 9; x++) if ((x + y) & 1) s.rect(x * 32 + move, y * 32 + move, 32, 32, b);
+  }
+
+  // Uten kassett er det bare snø på skjermen.
+  drawEmpty(s) {
+    s.clear(C.ink);
+    const t = Math.floor(this.time * 12);
+    for (let i = 0; i < 520; i++) {
+      const n = Math.abs(Math.sin((i + 1) * 12.9898 + t * 78.233) * 43758.5453) % 1;
+      const m = Math.abs(Math.sin((i + 1) * 39.346 + t * 11.135) * 24634.6345) % 1;
+      s.rect(Math.floor(n * W), Math.floor(m * H), 2 + (i % 5), 1, i % 3 ? C.slate : C.steel);
+    }
+    s.rect(28, 56, W - 56, 80, C.ink);
+    s.frame(28, 56, W - 56, 80, C.steel);
+    s.text('NO GAME', W / 2 + 1, 70, C.gold, { size: 4, align: 'center', shadow: C.wine });
+    s.text('SOMEONE LEFT IT IN', W / 2, 108, C.white, { align: 'center' });
+    s.text('A CROOKED HOUSE', W / 2, 120, C.white, { align: 'center' });
   }
 
   drawTitle(s) {
@@ -181,7 +201,8 @@ export class Console {
       this.sample(s, i, x + 57, y + 66, on);
       Game.help.forEach((words, k) => s.text(words, x + 57, y + 72 + k * 10, on ? C.sky : C.grey, { align: 'center' }));
       const best = this.leader(key);
-      s.text(best ? `${best.who ?? ''} ${best.text}`.trim().slice(0, 18) : 'NO SCORE YET', x + 57, y + 105, best ? C.gold : C.grey, { align: 'center' });
+      if (best) s.text(best.who.toUpperCase().slice(0, 18), x + 57, y + 96, C.white, { align: 'center' });
+      s.text(best ? best.text.slice(0, 18) : 'NO SCORE YET', x + 57, y + 106, best ? C.gold : C.grey, { align: 'center' });
     });
     const foe = this.seats[1 - Math.max(0, this.human)];
     if (this.waiting && foe) s.text(`${foe.name} IS COMING`, W / 2, 171, C.white, { align: 'center', shadow: C.ink });
@@ -194,12 +215,25 @@ export class Console {
     s.dress(0, lookOf('blaa').colours);
     s.dress(1, lookOf('loeve').colours);
     const fists = (w) => ({ ...idle(t * 1.3 + w), handF: [15 + (w ? 0 : 8 * Math.max(0, Math.sin(t * 7))), 29], handB: [11, 25], face: 'angry' });
-    for (const w of [0, 1]) drawApe(s, w, x + (w ? 32 : -32), y, w ? -1 : 1, i ? fists(w) : { ...idle(t + w), handF: [11, 26], racket: 1.1 + 0.6 * Math.sin(t * 4 + w * 3) }, lookOf(w ? 'loeve' : 'blaa'), { size: 0.86 });
+    // Ballen er hos den til venstre når u er 0, og hos den til høyre når u er 1.
+    const u = (t * 0.8 + 0.5) % 2;
+    // Slaget: racketen er bak før ballen kommer, treffer den når away er 0, og følger etter.
+    const strike = (w) => {
+      const away = ((u - w + 3) % 2) - 1;
+      const calm = Math.min(1, Math.max(0, Math.abs(away) - 0.12) / 0.45);
+      const from = away < 0 ? [4, 27, 2.3] : [15, 29, 0.6];
+      const [hx, hy, turn] = HIT.map((v, k) => v + (from[k] - v) * Math.sin(Math.PI * Math.min(1, Math.abs(away) / 0.3) / 2));
+      const [rx, ry, rest] = [11, 25, 1.3];
+      return { ...idle(t + w), handF: [hx + (rx - hx) * calm, hy + (ry - hy) * calm], racket: turn + (rest - turn) * calm };
+    };
+    const [apart, size] = [i ? 32 : 39, 0.86];
+    for (const w of [0, 1]) drawApe(s, w, x + (w ? apart : -apart), y, w ? -1 : 1, i ? fists(w) : strike(w), lookOf(w ? 'loeve' : 'blaa'), { size });
     if (i) return;
     s.rect(x - 1, y - 18, 2, 18, C.cream);
-    const u = (t * 0.7) % 2;
     const go = u < 1 ? u : 2 - u;
-    s.disc(x - 22 + 44 * go, y - 26 - 14 * Math.sin(Math.PI * go), 3, C.lime);
+    // Ballen møter midten av racketen, som er 14 punkter ut fra hånda.
+    const reach = apart - (HIT[0] + 14 * Math.cos(HIT[2])) * size - 3;
+    s.disc(x - reach + 2 * reach * go, y - (HIT[1] + 14 * Math.sin(HIT[2])) * size - 13 * Math.sin(Math.PI * go), 3, C.lime);
   }
 
   drawResult(s) {

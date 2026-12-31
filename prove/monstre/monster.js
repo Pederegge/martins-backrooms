@@ -11,38 +11,44 @@ import { Elbowroom } from './plass.js';
 import { Chains } from './motorsag.js';
 import { GroundShadow } from './bakkeskygge.js';
 import { poiseOf, spotOf, weaponOf } from './duell.js';
+import { Shed } from './svevestov.js';
+import { formOf } from './livsform.js';
+import { rules } from '../verden/nivaa.js';
 
 // Slagene av monstre. De er bygget av samme figur, men er ulike å møte.
 // Hvert slag har sin egen figur fra Blender, med samme skjelett og bevegelser.
 export const KINDS = {
   // health er hvor mange slag med sverdet de tåler.
+  // moves er slagene det veksler mellom når kampen er kommet litt i gang, se pace.tricks i flokk.js.
   // skull er formen på hodet i bredden, høyden og dybden, og jaw er kjeven. Slik er de lette å skille på avstand.
-  vanlig: { size: 1, pitch: 1, health: 2, choices: {} },
+  vanlig: { size: 1, pitch: 1, health: 2, moves: ['vanlig', 'vanligto', 'vanligsprang'], choices: {} },
   // Fort og hører godt, men ser dårlig.
-  liten: { health: 1, size: 0.72, head: 1.2, skull: [1.3, 1, 1.15], jaw: [0.72, 0.72, 0.85], pitch: 1.4, choices: { walk: 1.5, chase: 1.95, sight: 9, hearing: 8, reach: 0.8 } },
+  liten: { health: 1, moves: ['liten', 'litenhopp'], size: 0.72, head: 1.2, skull: [1.3, 1, 1.15], jaw: [0.72, 0.72, 0.85], pitch: 1.4, choices: { walk: 1.5, chase: 1.95, sight: 9, hearing: 8, reach: 0.8 } },
   // Tregt, men ser deg på langt hold og gir seg ikke.
-  stor: { health: 2, size: 1.28, head: 0.92, skull: [0.88, 1.2, 0.95], pitch: 0.7, choices: { walk: 1.0, chase: 1.45, sight: 15, memory: 6, reach: 1.2 } },
+  stor: { health: 2, moves: ['stor', 'storsmell'], size: 1.28, head: 0.92, skull: [0.88, 1.2, 0.95], pitch: 0.7, choices: { walk: 1.0, chase: 1.45, sight: 15, memory: 6, reach: 1.2 } },
   // second er et slag det lærer når det blir rasende ved halv styrke, og calls er hjelperne det roper på da. De er bare for bossene.
   // Martins monster 2: tentakel ut av halsen, løst hode og robotarm med sag. Du hører saga før du ser det.
-  sag: { size: 1.05, pitch: 0.8, health: 2, saw: true, choices: { walk: 1.2, chase: 1.75, hearing: 7, reach: 1.15 } },
+  sag: { size: 1.05, pitch: 0.8, health: 2, saw: true, moves: ['sag', 'sagspinn'], choices: { walk: 1.2, chase: 1.75, hearing: 7, reach: 1.15 } },
   // Disse kommer i arenaen og på romskipet.
-  kriger: { health: 2, size: 1.12, head: 0.95, skull: [1.16, 0.88, 1.08], pitch: 0.85, choices: { walk: 1.5, chase: 1.85, reach: 1.0 } },
+  kriger: { health: 2, moves: ['kriger', 'krigersprang', 'krigerto'], size: 1.12, head: 0.95, skull: [1.16, 0.88, 1.08], pitch: 0.85, choices: { walk: 1.5, chase: 1.85, reach: 1.0 } },
   // Krigeren med skjold. shield er hvor mange slag skjoldet tåler forfra. Det er til side mens den stikker.
-  skjold: { health: 2, shield: 3, size: 1.16, head: 0.95, pitch: 0.75, figure: 'kriger', choices: { walk: 1.3, chase: 1.6, reach: 1.0 } },
+  skjold: { health: 2, moves: ['kriger', 'skjoldstoet'], shield: 3, size: 1.16, head: 0.95, pitch: 0.75, figure: 'kriger', choices: { walk: 1.3, chase: 1.6, reach: 1.0 } },
   // Minibossen i arenaen: et stort monster 2 med blaster. Den er redd kulene sine når de kommer i retur.
   miniboss: { health: 12, second: 'kjempe', calls: ['liten'], size: 1.6, figure: 'sag', pitch: 0.55, saw: true, shoots: true, choices: { walk: 1.3, chase: 1.25, sight: 30, memory: 30, reach: 1.5 } },
   // Lite og lavt, og det raskeste av dem. Ett slag er nok.
-  kryper: { health: 1, size: 0.85, low: 0.72, head: 1.1, skull: [0.82, 1.38, 1], pitch: 1.6, choices: { walk: 1.7, chase: 2.15, hearing: 8, reach: 0.8 } },
+  kryper: { health: 1, moves: ['kryper', 'kryperpil'], size: 0.85, low: 0.72, head: 1.1, skull: [0.82, 1.38, 1], pitch: 1.6, choices: { walk: 1.7, chase: 2.15, hearing: 8, reach: 0.8 } },
   // Kledd i bein. armour er hvor mange slag panseret tåler før det ryker og du kommer til.
-  hornet: { health: 2, armour: 1, size: 1.2, head: 0.95, skull: [1.2, 0.92, 1.08], pitch: 0.6, choices: { walk: 1.1, chase: 1.65, reach: 1.1 } },
+  hornet: { health: 2, moves: ['hornet', 'hornklor'], armour: 1, size: 1.2, head: 0.95, skull: [1.2, 0.92, 1.08], pitch: 0.6, choices: { walk: 1.1, chase: 1.65, reach: 1.1 } },
   // Holder avstand og spytter. Slå spyttet tilbake, eller gå bort til det.
   spytter: { health: 2, size: 1.0, skull: [0.88, 1.06, 1.05], jaw: [1.4, 1.15, 1.25], pitch: 1.15, shoots: true, spits: true, choices: { walk: 1.2, chase: 1.6, sight: 20, reach: 1.0 } },
   // Den muterte apen. Den står og vinker som en venn til du er nær nok, eller til den er lei av å vente. Den går på to bein og har egne bevegelser.
   mutant: { health: 2, size: 1, pitch: 0.65, upright: true, lures: true, tricks: ['mutant', 'tramp', 'spis'], choices: { walk: 1.2, chase: 1.7, sight: 18, reach: 1.0 } },
-  // Saw monster, etter tegningen til Martin: høy og tynn, med ei motorsag på hver arm. Det spurter mot deg med sagene i vilden sky. chains er motorsagene.
+  // Sword-Saw, etter tegningen til Martin: høy og tynn, med ei motorsag på hver arm. Det spurter mot deg med sagene i vilden sky. chains er motorsagene.
   // wet er hvor blank huden er, og dried hvor tørt og mørkt blodet på den er, der 1 er som de andre.
-  sagmann: { health: 2, size: 1.04, pitch: 0.95, upright: true, chains: true, wet: 0.2, dried: 0.3, tricks: ['sagmann', 'sagmann', 'saghugg'], choices: { walk: 1.3, chase: 2.6, sight: 20, hearing: 8, reach: 1.1 } },
-  kjempe: { health: 4, size: 1.75, head: 0.8, skull: [1.1, 0.8, 1], jaw: [1.2, 1.08, 1.2], pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
+  sagmann: { hold: [0.36, 0.36, 0.45], health: 2, size: 1.04, pitch: 0.95, upright: true, chains: true, wet: 0.2, dried: 0.3, tricks: ['sagmann', 'sagmann', 'saghugg'], choices: { walk: 1.3, chase: 2.6, sight: 20, hearing: 8, reach: 1.1 } },
+  // Vakten med spyd, den samme som går på øya og holder Bo i arenaen. Den går på to bein og har egne bevegelser.
+  vakt: { health: 2, moves: ['vakt', 'vaktstorm'], size: 1, pitch: 0.85, upright: true, wet: 0.12, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.4, chase: 1.8, sight: 20, reach: 1.0 } },
+  kjempe: { health: 4, moves: ['kjempe', 'kjempesveip'], size: 1.75, head: 0.8, skull: [1.1, 0.8, 1], jaw: [1.2, 1.08, 1.2], pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
 };
 const PLAIN = [1, 1, 1];
 const STRIDE = { Gå: 1.2, Løp: 3.0, Svøm: 1.0 }; // farten bevegelsene er laget for
@@ -54,9 +60,17 @@ const LURES = 4.5;   // så lenge later den muterte apen som om den er en venn, 
 const SNAPS = 3;     // og så nær kan du komme før den slutter med det, i meter
 const HALF = 0.5;   // en boss blir rasende når den har så mye igjen
 const STALL = 0.06;  // sekunder det står bom stille når du treffer
+const BLINKS = 0.35;  // så lenge er det mellom lysglimtene når det blir truffet. Ingenting skal blinke mer enn tre ganger i sekundet
+const WIDEST = 1.4;   // så langt fra muren står de største, i meter. Lenger unna ville de ikke nådd deg når du står inntil den
+const LENGTH = 1.7;   // så langt når en kropp i vanlig størrelse når den faller
+const SKIN = 0.12;    // og så langt fra muren blir den liggende
+const UP = new THREE.Vector3(0, 1, 0);
 const FALLS = 0.42;  // og så lenge bruker det på å velte
 const LIES = 1.2;    // før det begynner å synke ned i bakken
+const INSIDE = 2.2;  // så langt inne i gangen begynner den som kommer ut av en dør, i meter
+const COMING = 0.7;   // og så mye regnes den som nede til den er ute
 const FAR = 30; // lenger unna enn dette ser du det ikke
+const SMALL = { Pupiller: 14, Tenner: 22 }; // og så langt ser du det minste på det
 const turn = new THREE.Quaternion();
 const axis = new THREE.Vector3();
 const face = new THREE.Quaternion();
@@ -86,6 +100,7 @@ export class Monster {
     this.opened = this.wide = this.lean = 0;
     this.shadow = new GroundShadow(this.root);
     this.weight = new Weight(this);
+    this.shed = new Shed(); // det som faller og ryker av det
     this.become(kind);
     this.foot = 0;
     this.sunk = 0; // 1 er nede i bakken, 0 er oppe
@@ -97,7 +112,7 @@ export class Monster {
   // own er de som har alle bevegelsene sine selv.
   learn(name, file, own = false) {
     if (this.figures[name]) return;
-    const figure = new Figure(file, this.light, { own: true, wet: 1 });
+    const figure = new Figure(file, this.light, { own: true, wet: 1, form: formOf(name) });
     figure.uniforms.uRim.value = 1.6; // så det synes mot mørket
     figure.uniforms.uWet.value = KINDS[name]?.wet ?? 1;
     figure.uniforms.uDried.value *= KINDS[name]?.dried ?? 1;
@@ -112,7 +127,9 @@ export class Monster {
     // De som ikke vises, trenger ikke regnes ut.
     const { updateMatrixWorld } = figure.root;
     figure.root.updateMatrixWorld = function (force) { if (this.visible) updateMatrixWorld.call(this, force); };
-    figure.actions.Løp ??= figure.actions.Gå; // bamsen har bare én gange
+    figure.actions.Løp ??= figure.actions.Jakt ?? figure.actions.Gå; // bamsen har bare én gange
+    if (figure.actions.Vent) figure.actions.Stå = figure.actions.Vent; // bøddelen har mistet sverdet
+    figure.root.scale.setScalar(KINDS[name]?.fit ?? 1);
     figure.root.visible = false;
     this.root.add(figure.root);
     this.figures[name] = figure;
@@ -130,6 +147,8 @@ export class Monster {
     this.reload = 3;
     this.figure.uniforms.uCut.value = 0;
     for (const o of this.figure.meshes) { const tint = this.kind.tint?.[o.name]; if (tint) o.material.color.setRGB(...tint); const glow = this.kind.glow?.[o.name]; if (glow) o.material.userData.glow.setRGB(...glow); }
+    // Bamsen kommer snill, og råtner mens du ser på.
+    if (this.kind.rots && this.figure.rot) { this.figure.rot.set(0); this.figure.rot.turn(this.kind.rots); }
     this.weight.reset();
     this.heal();
     this.harden(this.danger);
@@ -138,18 +157,28 @@ export class Monster {
 
   heal() {
     this.gather();
-    this.health = this.kind.health * (this.kind.health < BIG ? this.grit : 1);
-    this.whole = null; // hvor mye en boss begynte med, når det er mindre enn vanlig
+    this.full = this.kind.health * rules().tough * (this.kind.title ? this.bulk ?? 1 : 1); // så mye den tåler på graden du spiller på
+    this.health = this.full * (this.kind.health < BIG ? this.grit : 1);
+    this.whole = this.kind.health >= BIG && this.full !== this.kind.health ? this.full : null; // hvor mye en boss begynte med, når det ikke er det vanlige
     this.armour = this.kind.armour ?? 0;
     this.poise = poiseOf(this.kind); // hvor mye som skal til før det mister balansen
     this.opened = this.roar = 0;
     this.friendly = this.kind.lures ? LURES : 0;
     this.fury = this.due = false;
     this.trick = null;
+    this.pressed = this.steel = this.heaved = 0; // slag på rad mot en boss, se brace i flokk.js
+    this.shown = false;
+    this.stands = null;
     this.nth = this.looked = this.high = 0; // hvilket angrep en boss er kommet til, og hvor høyt over bakken den er
     this.arm(true);
     this.shield = this.guard ? this.kind.shield ?? 0 : 0;
     if (this.shield) { this.guard.aside = this.guard.kick = 0; this.guard.wear(this.shield, this.kind.shield); }
+    for (const m of this.figure.meshes) if (m.name === 'Panser') m.material.visible = this.armour > 0 || Boolean(this.kind.shell);
+  }
+
+  // Skallet vokser ut igjen.
+  regrow() {
+    this.armour = this.kind.regrows ?? 0;
     for (const m of this.figure.meshes) if (m.name === 'Panser') m.material.visible = this.armour > 0;
   }
 
@@ -174,14 +203,19 @@ export class Monster {
   harden(more) {
     this.danger = more;
     const c = Object.assign(this.hunter.choices, CHOICES, this.kind.choices, this.gentle, { unmarked: this.hunter.choices.unmarked });
-    c.calm += this.place * (this.gentle?.later ?? 0);
+    c.later = this.place * (this.gentle?.later ?? 0);
     c.walk *= 1 + 0.4 * more;
     c.chase *= 1 + 0.3 * more;
     c.sight *= 1 + 0.6 * more;
     c.stamina *= 1 + 2 * more;
     c.breath /= 1 + 2 * more;
     for (const what of ['walk', 'chase', 'sight', 'hearing', 'memory', 'stamina']) c[what] *= this.fierce;
-    for (const what of ['breath', 'calm']) c[what] /= this.fierce;
+    for (const what of ['breath', 'calm', 'later', 'restless']) c[what] /= this.fierce;
+    // haste gjør dem fortere uten at de også ser og hører bedre, og top er det meste de løper på nært hold. På easy er begge klart lavere.
+    const { haste = 1, top = Infinity } = this.gentle ?? {};
+    const { fierce } = rules();
+    c.walk *= haste;
+    c.chase = Math.min(c.chase * haste, top * Math.min(fierce, fierce ** 2));
   }
 
   // Dytter det bakover. Det står stille et lite øyeblikk først, og så glir det dit det skal.
@@ -192,7 +226,7 @@ export class Monster {
     slip.x += was - hunter.x;
     slip.z += wasZ - hunter.z;
     this.stall = STALL;
-    this.hurt = 1;
+    if (!(this.time - this.flashed < BLINKS)) { this.hurt = 1; this.flashed = this.time; }
     // Slaget kommer fra spilleren og går videre den veien det traff, sett fra kroppen.
     const [dx, dz] = [hunter.x - x, hunter.z - z];
     const [long, s, c] = [Math.hypot(dx, dz) || 1, Math.sin(hunter.turn), Math.cos(hunter.turn)];
@@ -206,8 +240,20 @@ export class Monster {
     this.tip = 0;
     this.tipWay.set(way?.x ?? 0, 0, way?.z ?? 0);
     if (this.tipWay.lengthSq() < 0.01) this.tipWay.set(-Math.sin(this.hunter.turn), 0, -Math.cos(this.hunter.turn));
+    this.fallClear();
     this.tipWay.normalize();
     this.collapse();
+  }
+
+  // Står det foran muren i arenaen, faller det langs den og ikke inn i den.
+  fallClear() {
+    const { hunter: { bane, x, z }, tipWay, kind } = this;
+    if (!bane.toWall) return;
+    const long = LENGTH * kind.size;
+    const end = (way) => bane.toWall(x + way.x * long, z + way.z * long);
+    if (end(tipWay.normalize()) > 0) return;
+    const ways = [0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 3].map((turned) => tipWay.clone().applyAxisAngle(UP, turned));
+    tipWay.copy(ways.find((way) => end(way) > 0) ?? ways.sort((p, q) => end(q) - end(p))[0]);
   }
 
   // Kroppen faller av seg selv, fra den stillingen den er i. I vannet velter den i stedet.
@@ -221,7 +267,7 @@ export class Monster {
     const [x, z] = [this.root.position.x, this.root.position.z];
     this.limp = new Limp(figure, tipWay.clone().multiplyScalar(3.2 + 0.8 * Math.random()).setY(0.7), tipWay.clone().multiplyScalar(0.4), {
       build: kind.upright ? walker : crawler(figure.bones), size: kind.size, floor: (px, pz) => (bane.groundAt?.(px, pz) ?? 0) + base,
-      inside: (px, pz) => bane.isInside(px, pz) && !bane.wallsBetween(x, z, px, pz), onLand: () => this.onFall?.(this),
+      inside: (px, pz) => bane.isInside(px, pz) && !bane.wallsBetween(x, z, px, pz) && !(bane.toWall?.(px, pz) < SKIN), onLand: () => this.onFall?.(this),
     });
   }
 
@@ -269,16 +315,26 @@ export class Monster {
     }
     const boss = this.kind.health >= BIG;
     const had = this.health;
+    this.pressed++;
     this.health -= (1 + power * 0.5) * force;
     // En boss blir alltid rasende før den kan slås.
-    if (boss && !this.fury && this.health < HALF * this.kind.health) {
-      this.health = Math.max(this.health, Math.min(had, 0.8 * HALF * this.kind.health));
+    if (boss && !this.fury && this.health < HALF * this.full) {
+      this.health = Math.max(this.health, Math.min(had, 0.8 * HALF * this.full));
       this.fury = this.due = true;
     }
     this.shove(x, z, (0.75 + 0.12 * power) * dizzy); // ikke lenger enn at du kan slå en gang til
     this.hunter.stun = Math.max(this.hunter.stun, (0.42 + 0.06 * power) * dizzy);
     this.shaking = true;
     return this.health <= 0;
+  }
+
+  // Et slag fra en av vennene dine. På en boss slår de svakere, og det siste slaget er ditt.
+  aid(x, z, power, force) {
+    if (this.kind.health < BIG) return this.strike(x, z, power, force, 0.3);
+    const { health: had, pressed } = this;
+    if (this.strike(x, z, power, 0.5 * force, 0.15)) this.health = Math.min(had, 0.5);
+    this.pressed = pressed; // bare slagene dine teller når den skal dytte deg unna
+    return false;
   }
 
   // Det synker ned i bakken og er borte en stund. Uten seconds blir det der til noen henter det opp igjen.
@@ -313,6 +369,34 @@ export class Monster {
     this.show();
   }
 
+  // Kommer gående ut av en dør i muren i stedet, se verden/arenaporter.js. Til den er ute på sanden, er den som en som ennå ligger nede: ingen når den, og den når ingen.
+  enter(door) {
+    const out = this.girth + 0.3;
+    Object.assign(this.hunter, { x: door.x - door.out.x * out, z: door.z - door.out.z * out, turn: Math.atan2(-door.out.x, -door.out.z) });
+    this.entry = { out: door.out, left: out + INSIDE + 0.5 * this.kind.size };
+    this.sunk = COMING;
+    this.show();
+    return this.entry.left / this.stroll; // så lenge tar det
+  }
+
+  // Farten den går ut med, i meter i sekundet.
+  get stroll() { return this.kind.title ? 1.25 : 1.75; }
+
+  walkIn(delta, eye, look) {
+    const { entry, hunter, figure, stroll } = this;
+    this.time += delta;
+    entry.left -= stroll * delta;
+    hunter.speed = stroll;
+    if (entry.left <= 0) { this.entry = null; this.sunk = 0; }
+    this.show();
+    this.draw(eye, look);
+    const name = this.kind.title ? 'Gå' : 'Løp';
+    if (!figure.actions[name]) figure.play('Stå'); // romvesenet glir på armene sine
+    figure.play(name, { speed: stroll / (this.kind.stride ?? STRIDE)[name] / this.kind.size });
+    this.beat('tramp', 0.7);
+    this.pose(delta, eye);
+  }
+
   shape() {
     const { size, low = 1 } = this.kind;
     this.root.scale.set(size, size * low, size);
@@ -323,7 +407,7 @@ export class Monster {
     this.gather();
     this.slip.set(0, 0, 0);
     this.stall = this.hurt = this.opened = this.lean = 0;
-    this.tip = null;
+    this.tip = this.entry = null;
     this.weight.reset();
   }
 
@@ -342,13 +426,30 @@ export class Monster {
     this.show();
   }
 
+  // Så langt fra muren i arenaen må midten av kroppen være for at resten skal synes. De med lange bein og vinger har sitt eget tall.
+  get girth() { return this.kind.girth ?? Math.min(WIDEST, (this.kind.own ? 0.75 : 0.62) * this.kind.size); }
+
+  // Arenaen er rund, og rutene på kartet stopper først helt inne ved steinen. Her holdes fienden på sanden, også etter et dytt eller et hopp,
+  // og når en venn sier at den er et annet sted. Den som likevel er kommet inn i muren, står på sanden igjen med en gang.
+  keepOut() {
+    const { hunter, slip } = this;
+    if (!hunter.bane.fence) return;
+    const { x, z } = hunter;
+    if (!hunter.bane.fence(hunter, this.girth)) return;
+    slip.x += x - hunter.x; // det du ser, glir på plass
+    slip.z += z - hunter.z;
+  }
+
   show() {
     const { hunter, root } = this;
-    const high = this.high - (this.kind.droop ?? 0) * this.lean - DEEP * this.sunk * (this.kind.own ? Math.max(1, this.kind.size) : 1);
+    this.keepOut();
+    const { entry } = this;
+    const high = this.high - (this.kind.droop ?? 0) * this.lean - DEEP * (entry ? 0 : this.sunk) * (this.kind.own ? Math.max(1, this.kind.size) : 1);
     root.position.set(hunter.x + this.slip.x + this.room.x, hunter.y + high, hunter.z + this.slip.z + this.room.z);
+    if (entry) { root.position.x += entry.out.x * entry.left; root.position.z += entry.out.z * entry.left; } else hunter.bane.fence?.(root.position, this.girth);
     root.rotation.set(0, hunter.turn, 0);
     this.ground();
-    if (this.tip !== null && !this.limp) {
+    if (this.tip !== null && !this.limp && !this.kind.kneels) {
       // Faller fortere og fortere, og gir seg litt når det treffer bakken.
       const t = Math.min(1, this.tip / FALLS);
       const bump = this.tip > FALLS ? 0.07 * Math.exp(-(this.tip - FALLS) * 9) * Math.sin((this.tip - FALLS) * 22) : 0;
@@ -366,7 +467,7 @@ export class Monster {
     const { shadow, hunter } = this;
     const { x, z } = this.root.position;
     const { bane } = hunter;
-    const much = hunter.swimming || !this.figure.meshes[0]?.visible ? 0 : 1 - Math.min(1, this.sunk * 1.6);
+    const much = hunter.swimming || !this.figure.meshes[0]?.visible ? 0 : 1 - Math.min(1, (this.entry ? 0 : this.sunk) * 1.6);
     const wide = much > 0.05 ? 0.88 * this.kind.size * (0.6 + 0.4 * much) * (this.tip === null ? 1 : 1.35) : 0;
     const at = bane.groundAt?.(x, z) ?? 0;
     shadow.lay(x, Math.min(at, hunter.y + 0.02), z, wide, this.figure, bane.hills?.length ? (a, b) => bane.groundAt(a, b) : null);
@@ -381,14 +482,16 @@ export class Monster {
     if (this.tip !== null) {
       const was = this.tip;
       this.tip += delta;
-      if (!this.limp && was < FALLS && this.tip >= FALLS) this.onFall?.(this);
-      if (this.tip < LIES) {
+      const [falls, lies] = this.kind.kneels ?? [FALLS, LIES];
+      if (!this.limp && was < falls && this.tip >= falls) this.onFall?.(this);
+      if (this.tip < lies) {
         this.time += delta;
         this.slip.multiplyScalar(Math.exp(-12 * delta));
         this.sunk = 0.001;
         this.show();
         this.draw(eye, look);
-        if (!this.limp) this.figure.play('Stå', { speed: 0.15 });
+        if (this.kind.kneels) this.figure.play('Fall', { once: true, fade: 0.12 });
+        else if (!this.limp) this.figure.play('Stå', { speed: 0.15 });
         this.pose(delta, eye);
         return false;
       }
@@ -413,14 +516,15 @@ export class Monster {
       this.root.rotation.z = Math.sin(this.time * 9) * 0.12 * this.sunk;
     }
     this.draw(eye, look);
-    if (!this.limp) this.figure.play('Stå', { speed: this.tip === null ? 2 : 0 });
+    if (!this.limp && (this.tip === null || !this.kind.kneels)) this.figure.play('Stå', { speed: this.tip === null ? 2 : 0 });
     this.pose(delta, eye);
     return false;
   }
 
   // Svarer ja når det har tatt deg.
   hunt(delta, player, eye, look, night = 1) {
-    this.hurt = Math.max(0, (this.hurt ?? 0) - delta * 7);
+    this.hurt = Math.max(0, (this.hurt ?? 0) - delta * 5);
+    if (this.entry && this.root.visible) { this.walkIn(delta, eye, look); return false; }
     if (!this.root.visible || !this.dig(delta, night, eye, look)) return false;
     const { hunter, figure } = this;
     this.time += delta;
@@ -459,7 +563,7 @@ export class Monster {
     const { hunter } = this;
     const [dx, dz] = [player.x - hunter.x, player.z - hunter.z];
     this.friendly -= delta;
-    if (this.friendly > 0 && Math.hypot(dx, dz) > SNAPS && !(hunter.stun > 0) && !this.attack && this.health >= this.kind.health) {
+    if (this.friendly > 0 && Math.hypot(dx, dz) > SNAPS && !(hunter.stun > 0) && !this.attack && this.health >= this.full) {
       hunter.turn = Math.atan2(dx, dz);
       hunter.speed = 0;
       return true;
@@ -475,7 +579,7 @@ export class Monster {
     const away = Math.hypot(x - eye.x, z - eye.z);
     const ahead = ((x - eye.x) * look.x + (y + 1 - eye.y) * look.y + (z - eye.z) * look.z) / (away || 1);
     const seen = away < 4 || (ahead > 0.2 && away < FAR);
-    for (const m of this.figure.meshes) m.visible = seen;
+    for (const m of this.figure.meshes) m.visible = seen && away < (SMALL[m.name] ?? FAR) * Math.max(1, this.kind.size);
   }
 
   // Skjoldet følger med.
@@ -516,6 +620,8 @@ export class Monster {
   pose(delta, eye) {
     this.move(delta, eye);
     this.features();
+    const { figure, root, kind, hunter } = this;
+    this.shed.update(delta, { figure, root, eye, size: kind.size, turn: hunter.turn, busy: Boolean(this.attack) || hunter.state === 'jager', digging: this.sunk > 0.05 && this.sunk < 0.95 && this.tip === null && !this.entry && !hunter.swimming });
   }
 
   // Bevegelsene setter knoklene tilbake til vanlig størrelse for hvert bilde.
@@ -594,6 +700,7 @@ export class Monster {
   dispose() {
     this.voice.stop();
     this.guard?.dispose();
+    this.shed.dispose();
     for (const f of Object.values(this.figures)) f.dispose();
     this.root.removeFromParent();
   }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CELL, cellIndex } from './bane.js';
 import * as look from './flater.js';
+import { isBonus } from './skjult.js';
 import { stepsFrom } from './steder.js';
 
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -33,13 +34,13 @@ const stripMaterial = (uniforms) => new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`,
   fragmentShader: /* glsl */`
-    varying vec2 vUv; varying float vLight;
+    uniform vec3 uTint; varying vec2 vUv; varying float vLight;
     void main() {
       vec2 p = vUv * vec2(1.0, 2.0) - vec2(0.5, 0.0);
       // To smale lister i gulvet, og et svakt skjær mellom dem.
       float line = smoothstep(0.03, 0.015, abs(abs(p.x) - 0.3));
       float haze = 0.14 * smoothstep(0.5, 0.0, abs(p.x));
-      gl_FragColor = vec4(vec3(0.3, 1.0, 0.62) * (line * 1.3 + haze) * vLight, 1.0);
+      gl_FragColor = vec4(uTint * (line * 1.3 + haze) * vLight, 1.0);
       #include <colorspace_fragment>
     }`,
 });
@@ -65,7 +66,7 @@ export const nextTo = (bane, steps, { x, y }) => SIDES.map(([dx, dy], turn) => (
 
 // Søylen over utgangen. Den synes over veggene, så du alltid vet hvor du skal.
 export function guide(bane) {
-  const goal = bane.things.find((t) => t.type === 'pod') ?? bane.things.find((t) => t.type === 'portal');
+  const goal = bane.things.find((t) => t.type === 'pod') ?? bane.things.find((t) => t.type === 'portal' && !isBonus(t.to));
   if (!goal) return null;
   const uniforms = { ...look.shared, uOn: { value: 0 } };
   const more = { uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide };
@@ -89,9 +90,10 @@ export function guide(bane) {
 // En lysstripe i gulvet fra føttene dine til det nærmeste av flere mål. Det følger etter når du går.
 const LONG = 11; // ruter foran deg
 export class Trail {
-  constructor(bane) {
+  constructor(bane, { colour = [0.3, 1, 0.62], strong = 0.4 } = {}) {
     this.bane = bane;
-    this.uniforms = { ...look.shared, uOn: { value: 0 } };
+    this.strong = strong;
+    this.uniforms = { ...look.shared, uOn: { value: 0 }, uTint: { value: new THREE.Vector3(...colour) } };
     this.mesh = new THREE.Mesh(stripShape(Array(LONG * 4).fill(0), Array(LONG * 2).fill(0)), stripMaterial(this.uniforms));
     this.mesh.frustumCulled = false;
     this.maps = new Map(); // skritt til hvert mål, regnet ut én gang
@@ -109,7 +111,7 @@ export class Trail {
     const maps = goals.map((g) => this.stepsTo(g)).filter((steps) => steps[from] >= 0).sort((a, b) => a[from] - b[from]);
     const [steps] = maps;
     const { uOn } = this.uniforms;
-    uOn.value += ((steps && !paused ? 0.8 : 0) - uOn.value) * Math.min(1, delta * 2);
+    uOn.value += ((steps && !paused ? this.strong : 0) - uOn.value) * Math.min(1, delta * 2);
     if (!steps || (this.last === from && this.steps === steps)) return;
     Object.assign(this, { last: from, steps });
     const { place, info } = mesh.geometry.attributes;

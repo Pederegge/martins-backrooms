@@ -9,13 +9,15 @@ const [p, near, off] = Array.from({ length: 3 }, () => new THREE.Vector3());
 const tri = new THREE.Triangle();
 
 export class Massive {
-  // meshes er de ferdig plasserte tingene.
-  constructor(meshes) {
+  // meshes er de ferdig plasserte tingene. slopes er bunnen der den er bratt. Den er like fast, men regnes ikke med i topAt.
+  constructor(meshes, slopes = []) {
     this.boxes = new Map();
     this.tops = new Map();
     const points = [];
     const at = new THREE.Vector3();
-    for (const mesh of meshes) {
+    let things = 0; // så mange av tallene hører til tingene
+    for (const mesh of [...meshes, ...slopes]) {
+      if (mesh === slopes[0]) things = points.length;
       mesh.updateMatrixWorld(true);
       const { position } = mesh.geometry.attributes;
       const { index } = mesh.geometry;
@@ -23,6 +25,7 @@ export class Massive {
       for (let i = 0; i < count; i++) points.push(...at.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld).toArray());
     }
     this.points = new Float32Array(points);
+    if (!slopes.length) things = points.length;
     const boxes = new Map();
     for (let n = 0; n < this.points.length; n += 9) {
       const [low, high] = [[], []];
@@ -34,7 +37,7 @@ export class Massive {
       const top = Math.max(this.points[n + 1], this.points[n + 4], this.points[n + 7]);
       for (let x = low[0]; x <= high[0]; x++) for (let z = low[2]; z <= high[2]; z++) {
         const column = key(x, 0, z);
-        this.tops.set(column, Math.max(this.tops.get(column) ?? -Infinity, top));
+        if (n < things) this.tops.set(column, Math.max(this.tops.get(column) ?? -Infinity, top));
         for (let y = low[1]; y <= high[1]; y++) {
           const k = key(x, y, z);
           if (!boxes.has(k)) boxes.set(k, []);

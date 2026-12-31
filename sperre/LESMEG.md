@@ -31,6 +31,10 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 
 Den simulerte brillen har ikke skjermkortet til en Quest 3. Hakking, kvalme, lyd, hvordan noe kjennes, og om en fiende står i veien der det finnes en omvei, må prøves av et menneske.
 
+## Den lette utgaven
+
+`lett/` (eller `?light` i adressen) er samme spill for eldre briller som Quest 2. Hva som er lettere, står øverst i `verden/svake.js`. Sperren prøver den ikke. Får et stort bilde nytt navn, kjøres `python3 verden/verktoy/lettbilder.py`, ellers hentes det i full størrelse. `lett/?test` gir en knapp per sted og tallene fra måleren.
+
 ## Når noe nytt kommer til
 
 Nye steder i `verden/tester.js` og nye moduser i `verden/moduser.js` prøves av seg selv. En ny bane i historien trenger en robot i `hele.cjs`. Endrer du hvordan en bane løses, må roboten endres i samme pull request.

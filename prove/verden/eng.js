@@ -2,7 +2,7 @@
 // Alt er fem tegnekall til sammen, og alt som beveger seg, regnes ut på skjermkortet.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
-import { CELL, SIZE } from './bane.js';
+import { CELL, SIZE, cellIndex } from './bane.js';
 import { dusk, FIRE } from './lys.js';
 import { House } from './hus.js';
 import * as look from './flater.js';
@@ -93,6 +93,8 @@ export function groundMap(bane, light, lines) {
     const i = j * FINE + k;
     const out = [[0, 0], [0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24]].every(([a, b]) => bane.outdoorsAt(Math.floor((x + a) / CELL), Math.floor((z + b) / CELL)));
     const h = bane.groundAt(x, z);
+    // Under et lavt dekk og på en rampe gror det ikke, ellers stikker stråene opp gjennom plankene.
+    if (bane.lofts?.at(x, z)?.high < h + 0.6 || bane.lofts?.ramped.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL)))) worn[i] = 1;
     n.set(bane.groundAt(x - 0.2, z) - bane.groundAt(x + 0.2, z), 0.4, bane.groundAt(x, z - 0.2) - bane.groundAt(x, z + 0.2)).normalize();
     data.set([h, worn[i], out ? 1 : 0, out ? dusk(n.x, n.y, n.z, light.open(x, h + 0.15, z))[1] : 0], i * 4);
   }
@@ -203,6 +205,27 @@ function flower() {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(position, 3)).setAttribute('part', new THREE.Float32BufferAttribute(part, 2)).setIndex(index);
 }
 
+// En enkel, høy blomst til de store engene: stilk og en skål med fem blad. Den koster bare tolv trekanter.
+function simple() {
+  const position = [], part = [], index = [];
+  const put = (x, y, z, kind, far) => { position.push(x, y, z); part.push(kind, far); return position.length / 3 - 1; };
+  index.push(put(-0.03, 0, 0, 0, 0.1), put(0.03, 0, 0, 0, 0.1), put(0, 1, 0, 0, 1));
+  const a = put(0, 0.2, 0, 0, 0.3), b = put(0.05, 0.4, 0.05, 0, 0.6), c = put(0.34, 0.62, 0.05, 0, 1);
+  index.push(a, b, c);
+  const mid = put(0, 0.99, 0, 2, 0);
+  for (let i = 0; i < 5; i++) {
+    const at = (t, r) => put(Math.cos(t) * r, 1, Math.sin(t) * r, 1, r / 0.36), t = i * 1.2566;
+    const [p, q, u] = [at(t - 0.62, 0.27), at(t, 0.38), at(t + 0.62, 0.27)];
+    index.push(mid, p, q, mid, q, u);
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(position, 3)).setAttribute('part', new THREE.Float32BufferAttribute(part, 2)).setIndex(index);
+}
+
+// Hvor tett det blomstrer i engene, fra 0 til 1, og fargen. Samme regnestykke som i flater.js.
+const lush = (x, z) => THREE.MathUtils.smoothstep(Math.sin(x * 0.31 + 1.3) * Math.sin(z * 0.27 + 0.4) + 0.45 * Math.sin(x * 0.63 - z * 0.52), -0.1, 0.2);
+const LUSH = [[0.85, 0.07, 0.06], [0.9, 0.66, 0.1], [0.92, 0.9, 0.86], [0.92, 0.9, 0.86], [0.9, 0.66, 0.1]]; // valmuer, smørblomster og prestekrager
+const shadeOf = (x, z) => LUSH[Math.floor((x + 0.5 * z + 40) / 9) % 5];
+
 function meadow(bane, light, ground, lines) {
   const place = [], tint = [], flocks = [];
   const worn = (x, z) => THREE.DataUtils.fromHalfFloat(ground.image.data[(Math.floor(z / WIDE * FINE) * FINE + Math.floor(x / WIDE * FINE)) * 4 + 1]);
@@ -219,6 +242,14 @@ function meadow(bane, light, ground, lines) {
     const l = dusk(0, 1, 0, light.open(x, h + 0.2, z))[1];
     tint.push(...KINDS[flock % KINDS.length], l);
     if (flocks.at(-1)?.flock !== flock) flocks.push({ flock, x, y: h, z });
+  }
+  const [wide, hue] = [[], []];
+  for (let i = 0; i < 9000 && wide.length < 1500 * 4; i++) {
+    const [x, z] = [roll(i * 1.93 + 0.37) * WIDE, roll(i * 2.71 + 1.9) * WIDE];
+    if (lush(x, z) < 0.25 + 0.6 * roll(i + 0.13) || ![[0, 0], [0.25, 0], [-0.25, 0], [0, 0.25], [0, -0.25]].every(([a, b]) => bane.outdoorsAt(Math.floor((x + a) / CELL), Math.floor((z + b) / CELL))) || worn(x, z) > 0.2) continue;
+    const h = bane.groundAt(x, z);
+    wide.push(x, h - 0.02, z, roll(i + 0.77));
+    hue.push(...shadeOf(x, z), dusk(0, 1, 0, light.open(x, h + 0.2, z))[1]);
   }
   const mesh = new THREE.Mesh(instanced(flower(), place.length / 4, { place: [place, 4], tint: [tint, 4] }), new THREE.ShaderMaterial({
     uniforms: look.shared, side: THREE.DoubleSide,
@@ -267,6 +298,10 @@ function meadow(bane, light, ground, lines) {
       }`,
   }));
   mesh.frustumCulled = false;
+  const fields = new THREE.Mesh(instanced(simple(), wide.length / 4, { place: [wide, 4], tint: [hue, 4] }), new THREE.ShaderMaterial({ uniforms: look.shared, side: THREE.DoubleSide, vertexShader: mesh.material.vertexShader, fragmentShader: mesh.material.fragmentShader })); // ikke clone(), den prøver å kopiere bildene i uniforms
+  fields.material.vertexShader = fields.material.vertexShader.replace('smoothstep(24.0, 18.0, vDist)', '1.35 * smoothstep(34.0, 26.0, vDist)').replaceAll('0.24 + 0.1 * s', '0.4 + 0.16 * s');
+  fields.frustumCulled = false;
+  mesh.add(fields);
   return { mesh, flocks };
 }
 
@@ -386,9 +421,9 @@ export function lanterns(bane, light) {
 }
 
 function yard(parts, bane, set, lamps, ground) {
-  const glow = [], halos = [];
+  const glow = [], halos = [], poles = [];
   const worn = (x, z) => THREE.DataUtils.fromHalfFloat(ground.image.data[(Math.floor(z / WIDE * FINE) * FINE + Math.floor(x / WIDE * FINE)) * 4 + 1]);
-  const free = (x, z) => bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) && x > 1.5 && z > 1.5 && x < WIDE - 1.5 && z < WIDE - 1.5 && !bane.things.some((t) => !['hus', 'lyd', 'take'].includes(t.type) && Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) < 2);
+  const free = (x, z) => !bane.lofts?.at(x, z) && !bane.lofts?.ramped.has(cellIndex(Math.floor(x / CELL), Math.floor(z / CELL))) && bane.outdoorsAt(Math.floor(x / CELL), Math.floor(z / CELL)) && x > 1.5 && z > 1.5 && x < WIDE - 1.5 && z < WIDE - 1.5 && !bane.things.some((t) => !['hus', 'lyd', 'take'].includes(t.type) && Math.hypot((t.x + 0.5) * CELL - x, (t.y + 0.5) * CELL - z) < 2);
   for (const [i, l] of lamps.entries()) {
     const at = carpentry(parts, bane, l.wall[0], l.wall[1], l.turn, l.y);
     at.board(-0.05, -0.16, 0, 0.05, 0.3, 0.03, DARK, { skip: 'n' });
@@ -402,6 +437,7 @@ function yard(parts, bane, set, lamps, ground) {
     const [ox, oz] = l.out;
     const [x, z] = [l.door[0] + ox * 2.1 + oz * 1.25, l.door[1] + oz * 2.1 - ox * 1.25];
     if (!free(x, z)) continue;
+    poles.push([x, z]);
     const box = carpentry(parts, bane, x, z, l.turn + (roll(i + 0.3) - 0.5) * 0.5);
     box.board(-0.045, -0.3, -0.045, 0.045, 0.92, 0.045, WOOD, { skip: 'b' });
     box.board(-0.13, 0.92, -0.22, 0.13, 1.15, 0.2, i % 2 ? WHITE : DARK);
@@ -447,6 +483,8 @@ function yard(parts, bane, set, lamps, ground) {
       along += wide + 0.12 + 0.3 * roll(k + i + 0.8);
     }
   }
+  bane.poles = [...poles, ...cloth.flatMap((c) => [-1, 1].map((s) => [c.x + Math.cos(c.turn) * 2.45 * s, c.z - Math.sin(c.turn) * 2.45 * s]))]; // så den som tegner en bane, ser hvor de står
+  // Stolpene er tynne og vanskelige å se om natten, så i historien går man rett forbi dem. På banene i duellen står de faste i duellbaner.js.
   const out = [];
   if (glow.length) out.push(new THREE.Mesh(mergeGeometries(glow), look.prop(0xffa040, { glow: 1.6 })), look.billboards(halos, set.halo));
   if (sheets.length) out.push(Object.assign(new THREE.Mesh(mergeGeometries(sheets), laundry()), { frustumCulled: false }));
@@ -487,7 +525,7 @@ function laundry() {
         vec3 light = uDaylight * vec3(0.1, 0.115, 0.105) * (0.75 + 0.35 * n.y) * mix(vec3(1.0), vec3(0.8, 0.85, 1.0) + vec3(1.5, 1.15, 0.8) * vSun * (front + 0.75 * through), uDay);
         float d = distance(cameraPosition, vWorld);
         c = mix(c * light * 1.3, uFogColour * light * 0.6, fogAmount(d));
-        gl_FragColor = vec4(finish(c), 1.0);
+        gl_FragColor = vec4(finish(c, vWorld, uDaylight * 0.12), 1.0);
         #include <colorspace_fragment>
       }`,
   });

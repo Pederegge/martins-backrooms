@@ -1,10 +1,12 @@
 // Tretoppene: den første hemmelige verdenen. Dekk av planker høyt oppe i kjempetrær, med lianer mellom.
 // Veien går i ring, så det er alltid to steder å dra, og fra den går det små avstikkere til stedene der nuggetene ligger.
 import * as THREE from 'three';
-import { Height, Secret, finish, sign } from './hemmelig.js';
+import { Height, Secret, finish, pin } from './hemmelig.js';
+import { sign } from './skilt.js';
 import { MOODS, Pile, falling, grit, gritMany, picture } from './ruinlys.js';
 import { Shade, leafy, mist, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, Steady, butterflies, idol, loadBeasts, pour } from './dyr.js';
+import { curl } from './slenge.js';
 import { rollB as roll } from './smaatt.js';
 
 const [WIDE, LONG] = [68, 72];
@@ -35,11 +37,11 @@ const LOGS = [[52.2, 53.8, 23.6, 38.4, 14, 10], [17.2, 18.8, 23.6, 40.4, 12.5, 1
 const CLIMBS = [[36, 45.6, 0.7, 15.6, 1.0], [33, 18.4, 1.05, 20.4, 1.1]];
 
 const NUGGETS = [
-  { at: [36, 16.3, 45.6] },   // i utkikkstreet
-  { at: [51.4, 10.9, 18.6] }, // på hyllen under dekket
-  { at: [33, 21.2, 18.4] },   // helt øverst
-  { at: [7.4, 13.2, 19.4] },  // bak løvet
-  { at: [45.9, 11.1, 59.8] }, // på den lille plassen
+  { at: [36, 16.3, 45.6], hint: 'Climb the lookout tree!' },   // i utkikkstreet
+  { at: [51.4, 10.9, 18.6], hint: 'Look under\nthe high deck.' }, // på hyllen under dekket
+  { at: [33, 21.2, 18.4], hint: 'Climb to the very top!' },   // helt øverst
+  { at: [7.4, 13.2, 19.4], hint: 'Look behind the leaves!' },  // bak løvet
+  { at: [45.9, 11.1, 59.8], hint: 'Swing to\nthe little deck!' }, // på den lille plassen
 ];
 
 const ROPES = [
@@ -65,7 +67,7 @@ const PERCHES = [
 
 const DOWN = -64; // så langt ned går stammene. Er de kortere, ser du at de ender i løse lufta
 
-const LEAF = { branch: [0, 0.5, 0.5, 0.5], fern: [0.5, 0.5, 0.25, 0.5], broad: [0.75, 0.5, 0.25, 0.5], vine: [0, 0, 0.25, 0.5], flower: [0.25, 0, 0.25, 0.5] };
+export const LEAF = { branch: [0, 0.5, 0.5, 0.5], fern: [0.5, 0.5, 0.25, 0.5], broad: [0.75, 0.5, 0.25, 0.5], vine: [0, 0, 0.25, 0.5], flower: [0.25, 0, 0.25, 0.5], banana: [0.5, 0, 0.25, 0.5], monstera: [0.75, 0, 0.25, 0.5] }; // de to siste finnes bare i jungel-blader-2
 
 export function map() {
   const bane = new Height({
@@ -74,12 +76,12 @@ export function map() {
       ...DECKS.map(([x0, x1, z0, z1, h]) => ({ x0, x1, z0, z1, h0: h, h1: h, along: 'x', solid: false })),
       ...LOGS.map(([x0, x1, z0, z1, h0, h1]) => ({ x0, x1, z0, z1, h0, h1, along: 'z', solid: false })),
     ],
-    trunks: CLIMBS.map(([x, z, r, top, wide]) => ({ x, z, r, top, stand: true, wide })),
+    trunks: [...CLIMBS.map(([x, z, r, top, wide]) => ({ x, z, r, top, stand: true, wide })), SHAFT, ...CRATES],
     things: [{ type: 'portal', x: 16, y: 32, turn: 0, colour: 'varm', to: 'martins-kart' }, { type: 'portal', x: 15, y: 7, turn: 2, colour: 'varm', to: 'martins-kart' }],
   });
   bane.air = 'tre';
   bane.build = (renderer) => build(bane, renderer);
-  bane.chapter = (quest) => new Secret(quest, { hello: 'Grab the vines!', nuggets: NUGGETS, slings: { list: ROPES, ...bane.vines } });
+  bane.chapter = (quest) => new Secret(quest, { hello: 'Grab the vines!', nuggets: NUGGETS, chest: { at: [30.9, 55.3], turn: 0.5 }, slings: { list: ROPES, ...bane.vines } });
   return bane;
 }
 
@@ -116,6 +118,11 @@ export function bush(pile, [x, y, z], wide, count, seed, tone = 1) {
 }
 
 // Et dekk av planker, med treet det hviler på. Svarer med midten og målene.
+// Stammen under dekket øverst i øst går opp gjennom den gjemte hyllen.
+const SHAFT = { x: 53, z: 19, r: 1.45, top: 13.6 };
+// Kassene ved starten: de to nederste, og den oppå.
+const CRATES = [{ x: 29.3, z: 64.65, r: 0.42, top: 11.04, stand: true }, { x: 29.9, z: 65.1, r: 0.32, top: 10.5, stand: true }];
+
 export function planks(wood, trunks, [x0, x1, z0, z1, h], n) {
   const [cx, cz, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
   // Plankene ligger på tvers, og stikker litt ulikt ut.
@@ -190,7 +197,7 @@ async function build(bane, renderer) {
     const across = s.way?.[0] || s.rail ? [0, 1] : [1, 0];
     if (s.rail) {
       trunks.rod([s.x + 3, s.y + 0.3, s.z], [s.rail[0] - 1.6, s.rail[1] - 0.15, s.z], 0.035, [0.8, 0.75, 0.6], 5);
-      for (const [x, y, low] of [[s.x + 3, s.y + 0.3, 13.9], [s.rail[0] - 1.6, s.rail[1] - 0.15, 12.4]]) trunks.rod([x, low, s.z], [x, y + 0.2, s.z], 0.13, [0.9, 0.86, 0.78], 7);
+      for (const [x, y, low] of [[s.x + 3, s.y + 0.3, 13.9], [s.rail[0] - 1.6, s.rail[1] - 0.15, 12.4]]) trunks.rod([x, low, s.z], [x, y + 0.2, s.z], 0.13, [0.9, 0.86, 0.78], 7), bane.trunks.push({ x, z: s.z, r: 0.13, low, top: y });
       continue;
     }
     const e = 9;
@@ -207,7 +214,7 @@ async function build(bane, renderer) {
   }
   // Et belte av løv dypt under deg, halvt nede i disen.
   for (let i = 0; i < 90; i++) bush(green, [-8 + 84 * roll(i * 1.9), -5 - 7 * roll(i * 3.1), -8 + 88 * roll(i * 2.3)], 5.5, 5, i * 31 + 4000, 0.55);
-  dwell(wood, trunks, green);
+  dwell(wood, trunks, green, bane);
 
   // Apekongen står på en pilar av stein. Vinrankene har vokst over ham.
   const [kx, ky, kz] = KING.at;
@@ -237,18 +244,17 @@ async function build(bane, renderer) {
   nothing.position.set(14.35, 13.5, 22.2);
   nothing.rotation.y = Math.PI / 2;
   const down = sign(["DON'T", 'LOOK DOWN'], { wide: 1.3, high: 0.75, tilt: -0.04 });
-  down.position.set(30, 11, 54.3);
+  down.position.set(36.6, 11, 54.4);
   for (const [s, y] of [[strong, 12.5], [nothing, 12.5], [down, 10]]) {
     group.add(s);
     const post = new Pile();
     post.box([s.position.x + (s === nothing ? -0.07 : 0), (y + s.position.y) / 2, s.position.z - (s === nothing ? 0 : 0.07)], [0.09, s.position.y - y + 0.5, 0.09], { tint: [0.6, 0.48, 0.36] });
     group.add(post.mesh(mats.wood));
+    bane.plates.push(pin(s.position.x - (s === nothing ? 0.07 : 0), s.position.z - (s === nothing ? 0 : 0.07), y, s.position.y + 0.2));
   }
   const pollen = falling(220, { speed: 0.12, wide: 15, size: 0.022, tint: [1, 0.85, 0.5], alpha: 0.8, wind: [0.9, 0.3] });
   group.add(pollen);
 
-  const knot = new THREE.IcosahedronGeometry(0.085, 1);
-  knot.setAttribute('tint', new THREE.Float32BufferAttribute(new Float32Array(knot.attributes.position.count * 3).fill(0.9), 3));
   // Blader drysser når du griper en liane, og når du lander.
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
   group.add(bits.mesh);
@@ -259,7 +265,7 @@ async function build(bane, renderer) {
     bits.burst({ x: game.head.x, y: Math.min(sling.top.y, game.head.y + 2.2), z: game.head.z }, 9 + Math.round(6 * hard), 0.7, 1);
     game.sound?.from('blader', at.toArray(), { level: 0.7, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
   };
-  bane.vines = { grabbed, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: knot, material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
+  bane.vines = { grabbed, leafy: 1, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: curl(), material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   const world = await finish(bane, renderer, group, { mood: 'tretopp', fog: [0.42, 0.36, 0.22], dispose: () => { shade.dispose(); falls.dispose(); }, update: (delta) => {
     const { game, wake = 0 } = bane;
     if (!game) return;
@@ -279,7 +285,7 @@ async function build(bane, renderer) {
 }
 
 // Sporene etter dem som bor her: flagg mellom trærne, reir av blader, bananskall, kasser og et rekkverk av tau.
-function dwell(wood, trunks, green) {
+function dwell(wood, trunks, green, bane) {
   const string = (from, to, sag, seed) => {
     const at = (t) => [0, 1, 2].map((k) => from[k] + (to[k] - from[k]) * t - (k === 1 ? sag * 4 * t * (1 - t) : 0));
     const many = Math.round(Math.hypot(to[0] - from[0], to[2] - from[2]) / 0.55);
@@ -302,6 +308,7 @@ function dwell(wood, trunks, green) {
   string([28.2, 15.6, 14.4], [37.8, 15.6, 14.4], 0.7, 80);
   for (const [x, z, h, tall] of [[28.1, 54.2, 10, 3.2], [37.9, 54.2, 10, 3.2], [28.1, 47.6, 10, 3], [37.9, 47.6, 10, 3], [38, 41, 10, 2.9], [50.1, 39.2, 10, 3], [28, 41, 10, 2.9], [21.9, 40.8, 10, 3], [28.2, 14.4, 12.5, 3.2], [37.8, 14.4, 12.5, 3.2]]) {
     trunks.rod([x, h - 0.3, z], [x, h + tall, z], 0.055, [0.85, 0.75, 0.6], 7);
+    bane.plates.push(pin(x, z, h - 0.3, h + tall));
     for (const y of [0.1, 0.22, tall - 0.12]) trunks.add(new THREE.TorusGeometry(0.075, 0.02, 5, 10).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(x, h + y, z), [1.5, 1.25, 0.9], 0.3);
   }
   // Rekkverk av tau på de sidene der det ikke er noe å slenge seg til.

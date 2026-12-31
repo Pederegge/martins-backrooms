@@ -13,8 +13,14 @@ export const CHOICES = {
   stamina: 9,       // sekunder det orker å jage før det må puste
   breath: 18,       // og så lenge går det hjemover uten å se etter deg, så veien blir fri
   reach: 0.9,       // så nær må det være for å ta deg
+  rush: 0,          // så mye fortere løper det når du er langt foran, så du ikke rister det av deg ved å løpe rett fram
+  scent: 1,         // sekunder det fortsatt vet hvor du er etter at du forsvant rundt et hjørne
+  restless: 0,      // sekunder uten å ha sett deg før det går dit du er. 0 er aldri
+  notice: 0.8,      // sekunder det stivner når det oppdager deg på nært hold
+  later: 0,         // så mye lenger venter det den aller første gangen
   calm: 18,         // sekunder fred når du begynner, og etter at det har tatt deg
   unmarked: false,  // skal det være monster også på kart uten en «monster»-plass?
+  dry: 0,           // så mange ekstra ruter er en rute med vann verdt når det velger vei, så det går rundt et basseng. Dypt vann teller dobbelt. Da lusker det heller ikke i vannet
   secretWalls: false, // kan det gå gjennom hemmelige vegger?
 };
 
@@ -22,6 +28,9 @@ const WIDTH = 0.42;
 const ROOM = 0.34; // så nær møblene går det
 const FLOAT = -1.2; // så langt under gulvet er rota på figuren når det svømmer. Da er bare øynene over vannet
 const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const HASTE = 1.25; // så mye fortere går det når det er på vei til deg
+const RUSHES = [3, 8]; // herfra begynner det å løpe fortere, og her løper det for fullt, i meter
+const STARTLES = 6; // nærmere enn dette stivner det når det får øye på deg
 const THINK = 0.12; // sekunder mellom hver gang det velger vei på nytt
 const queue = new Int16Array(SIZE * SIZE);
 
@@ -61,7 +70,7 @@ export class Hunter {
     this.x = this.z = this.y = this.turn = this.speed = 0;
     this.state = 'borte';
     this.hungry = false; // i arenaen vet det alltid hvor du er, og blir aldri sliten
-    this.stun = this.fear = this.chased = this.tired = this.think = 0;
+    this.stun = this.fear = this.chased = this.tired = this.think = this.bored = this.notice = 0;
     this.spotted = null;
     this.ring = null;    // stedet det skal vente på tur, som { x, z }
     this.held = false;   // midt i et angrep. Da styrer angrep.js hvor det er
@@ -116,6 +125,32 @@ export class Hunter {
     return out;
   }
 
+  // Det samme, men en rute med vann teller mer, så veien går rundt der det går an.
+  paths(x, y) {
+    const { dry } = this.choices;
+    if (!dry) return this.distances(x, y);
+    const out = new Int16Array(SIZE * SIZE).fill(-1);
+    if (!this.bane.floorAt(x, y)) return out;
+    const done = new Uint8Array(SIZE * SIZE);
+    const rounds = [[cellIndex(x, y)]];
+    out[rounds[0][0]] = 0;
+    for (let far = 0; far < rounds.length; far++) for (const cell of rounds[far] ?? []) {
+      if (done[cell]) continue;
+      done[cell] = 1;
+      const cx = cell % SIZE, cy = (cell - cx) / SIZE;
+      for (let side = 0; side < 4; side++) {
+        const [nx, ny] = [cx + SIDES[side][0], cy + SIDES[side][1]];
+        if (!(this.ways[cell] & (1 << side)) || !this.walkable(nx, ny)) continue;
+        const to = cellIndex(nx, ny), wet = this.bane.waterAt(nx, ny);
+        const long = far + 1 + (wet > 1 ? 2 * dry : wet ? dry : 0);
+        if (out[to] >= 0 && out[to] <= long) continue;
+        out[to] = long;
+        (rounds[long] ??= []).push(to);
+      }
+    }
+    return out;
+  }
+
   // Setter monsteret på plassen sin. Er du for nær den, eller har det ingen, velger det et sted langt unna,
   // helst der det ikke synes. Svarer nei hvis rommet er for lite.
   hide(px, pz) {
@@ -138,7 +173,10 @@ export class Hunter {
     this.z = at.z;
     this.lair = at;
     this.y = this.depth();
-    this.wait = this.choices.calm;
+    this.wait = this.choices.calm + (this.met ? 0 : this.choices.later);
+    this.met = true;
+    this.bored = this.notice = 0;
+    this.stalks = false;
     this.state = 'lusker';
     this.goal = null;
     this.speed = 0;
@@ -183,16 +221,25 @@ export class Hunter {
     return true;
   }
 
+  // Går den rette veien dit gjennom vann, når det ikke er etter deg og helst vil være tørt?
+  wades(x, z) {
+    if (!this.choices.dry || this.state === 'jager' || this.swimming) return false;
+    const [dx, dz] = [x - this.x, z - this.z];
+    const n = Math.ceil(Math.hypot(dx, dz) / 0.5);
+    for (let i = 1; i <= n; i++) if (this.bane.waterAt(Math.floor((this.x + (dx * i) / n) / CELL), Math.floor((this.z + (dz * i) / n) / CELL))) return true;
+    return false;
+  }
+
   // Neste sted å gå mot for å komme til målet rundt hjørnene.
   next(goal) {
     const gx = Math.floor(goal.x / CELL);
     const gy = Math.floor(goal.z / CELL);
     const same = gx === Math.floor(this.x / CELL) && gy === Math.floor(this.z / CELL);
-    if ((same && !this.shut(gx, gy)) || this.clear(goal.x, goal.z)) return goal;
+    if ((same && !this.shut(gx, gy)) || (this.clear(goal.x, goal.z) && !this.wades(goal.x, goal.z))) return goal;
     // Du står inntil et møbel. Da er det siste stykket for trangt til å gå fra rute til rute.
     const beside = this.bane.furniture?.way(this.bane, this, goal, this.choices.reach * 0.8, ROOM - 0.08);
     if (beside) return beside;
-    if (!this.map || this.map.gx !== gx || this.map.gy !== gy) this.map = { gx, gy, steps: this.distances(gx, gy) };
+    if (!this.map || this.map.gx !== gx || this.map.gy !== gy) this.map = { gx, gy, steps: this.paths(gx, gy) };
     const { steps } = this.map;
     let x = Math.floor(this.x / CELL);
     let y = Math.floor(this.z / CELL);
@@ -207,7 +254,7 @@ export class Hunter {
       x += step[0];
       y += step[1];
       const spot = this.spot(x, y);
-      if (best && !this.clear(spot.x, spot.z)) break;
+      if (best && (!this.clear(spot.x, spot.z) || this.wades(spot.x, spot.z))) break;
       best = spot;
     }
     // Står det for skjevt til å komme rett til neste rute, går det innom midten av sin egen først.
@@ -266,14 +313,25 @@ export class Hunter {
       this.state = 'lusker';
       this.goal = { ...this.lair };
     } else if (!calm && this.sees(player)) {
+      // Oppdager det deg på nært hold, stivner det et øyeblikk. Da rekker du å snu.
+      if (this.choices.restless && this.state !== 'jager' && Math.hypot(player.x - this.x, player.z - this.z) < STARTLES) this.notice = this.choices.notice;
       this.state = 'jager';
-      this.lost = 0;
+      this.lost = this.bored = 0;
+      this.stalks = false;
       this.goal = { x: player.x, z: player.z };
     } else if (this.state === 'jager') {
       this.lost += delta;
       // Rett etter at du forsvant, vet det fortsatt omtrent hvor du er.
-      if (this.lost < 1) this.goal = { x: player.x, z: player.z };
-      if (this.lost > memory) { this.state = 'lusker'; this.goal = null; }
+      if (this.lost < this.choices.scent) this.goal = { x: player.x, z: player.z };
+      // Det gir ikke opp med en gang, men leter rundt der det så deg sist.
+      if (this.lost > memory) { this.state = 'lusker'; this.goal = this.choices.restless ? this.near(this.goal ?? player, 1, 2) : null; this.bored = this.choices.restless * 0.4; }
+    } else if (this.choices.restless && !calm) this.stalk(delta, player);
+    if (this.notice > 0) {
+      this.notice -= delta;
+      this.speed = 0;
+      const turn = Math.atan2(player.x - this.x, player.z - this.z) - this.turn;
+      this.turn += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, delta * 7);
+      return false;
     }
     if (!this.goal || Math.hypot(this.goal.x - this.x, this.goal.z - this.z) < 0.3) this.goal = this.somewhere(player);
 
@@ -288,7 +346,9 @@ export class Hunter {
       this.spotted = this.goal && this.next(this.goal);
     }
     const spot = this.goal && this.spotted;
-    let wanted = this.state === 'lusker' && this.tired <= 0 ? walk : chase;
+    let wanted = this.state === 'lusker' && this.tired <= 0 ? (this.stalks ? HASTE * walk : walk) : chase;
+    // Er du langt foran, tar det igjen noe av det. På nært hold er farten som før, så du rekker å svinge unna.
+    if (this.choices.rush && this.state === 'jager') wanted *= 1 + this.choices.rush * Math.min(1, Math.max(0, (Math.hypot(player.x - this.x, player.z - this.z) - RUSHES[0]) / (RUSHES[1] - RUSHES[0])));
     this.y += (this.depth() - this.y) * Math.min(1, delta * (this.swimming ? 4 : 9));
     if (this.swimming) wanted *= this.choices.swim;
     else if (this.bane.waterAt(Math.floor(this.x / CELL), Math.floor(this.z / CELL))) wanted *= 0.7;
@@ -314,6 +374,17 @@ export class Hunter {
       && !this.bane.wallsBetween(this.x, this.z, player.x, player.z);
   }
 
+  // Har det ikke sett deg på en stund, går det dit du er. Det vet ikke nøyaktig hvor, men nær nok til at du må passe deg.
+  stalk(delta, player) {
+    this.bored += delta;
+    if (this.bored < this.choices.restless || player.hidden || player.sheltered) { this.stalks = false; return; }
+    if (this.stalks && this.goal && (this.scent -= delta) > 0) return;
+    const goal = this.near(player, 0, 2);
+    this.stalks = Boolean(goal);
+    this.scent = 4;
+    if (goal) this.goal = goal;
+  }
+
   // Dyttes bakover, bort fra (x, z), til det møter en vegg.
   knock(x, z, far) {
     this.spotted = null;
@@ -334,6 +405,16 @@ export class Hunter {
     if (!places.length) return null;
     const i = places[Math.floor(Math.random() * places.length)];
     return this.spot(i % SIZE, Math.floor(i / SIZE));
+  }
+
+  // Går bort fra deg i så mange sekunder, uten å gå forbi deg, og ser deg ikke så lenge.
+  leave(player, seconds) {
+    const steps = this.distances(Math.floor(this.x / CELL), Math.floor(this.z / CELL));
+    const yours = this.distances(Math.floor(player.x / CELL), Math.floor(player.z / CELL));
+    let best = -1;
+    for (const [i, n] of steps.entries()) if (n >= 0 && n < 16 && n < yours[i] && (best < 0 || yours[i] > yours[best])) best = i;
+    Object.assign(this, { state: 'lusker', wait: seconds, stalks: false, bored: 0, lost: 0, notice: 0, spotted: null });
+    if (best >= 0) this.goal = this.spot(best % SIZE, Math.floor(best / SIZE));
   }
 
   // Et sted så langt fra deg som mulig.
@@ -378,7 +459,7 @@ export class Hunter {
   somewhere(player) {
     const steps = this.distances(Math.floor(this.x / CELL), Math.floor(this.z / CELL));
     let best = null;
-    const places = [...steps.keys()].filter((i) => steps[i] > 1);
+    const places = [...steps.keys()].filter((i) => steps[i] > 1 && !(this.choices.dry && this.bane.waterAt(i % SIZE, Math.floor(i / SIZE))));
     for (let i = 0; i < 6 && places.length; i++) {
       const spot = places[Math.floor(Math.random() * places.length)];
       const at = this.spot(spot % SIZE, Math.floor(spot / SIZE));
