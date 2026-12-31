@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Figure, loadFigure, looseHead } from '../../monstre/figur.js';
 import { MOODS } from '../../monstre/liv.js';
+import { pose as showFace } from '../../monstre/mimikk.js';
 import { loadApes } from '../ape.js';
 import * as fx from '../reprisefx.js';
 import { clamp, FilmLight, lerp, smooth, Star, V } from '../reprisescene.js';
@@ -146,7 +147,8 @@ export class Take {
     });
     const pace = (T) => {
       const next = beats.find((h) => h.t > T); const was = beats.findLast((h) => h.t <= T);
-      const base = T > this.last ? 1 : next && next.t - (was?.t ?? this.from) > 1.1 ? RUSH : FAST;
+      // Når sverdet er oppe, står tiden nesten stille, så han blir stående der han vant.
+      const base = T > this.last ? clamp(1 - (T - this.last - 1.25) / 0.5, 0.05, 1) : next && next.t - (was?.t ?? this.from) > 1.1 ? RUSH : FAST;
       return beats.reduce((r, h) => {
         const keys = PACE[h.size]; const d = T - h.t; const i = keys.findIndex(([x]) => x > d);
         if (i < 1) return r;
@@ -371,10 +373,17 @@ export class Take {
       for (const p of [top, V(m[1][12], 0.35, m[1][14])]) { const k = clamp(p.clone().sub(spot).dot(line) / (far * far), 0, 1); if (k > 0.12 && spot.distanceTo(p) > 0.3 && spot.clone().addScaledVector(line, k).distanceTo(p) < 0.42) { n += 0.6; break; } }
     }
     const ray = this.ray ??= new THREE.Raycaster(); ray.set(spot, line.normalize()); ray.near = 0.3; ray.far = far + 0.25;
-    this.solid ??= this.scene.children.filter((o) => o !== this.group && !o.isCamera && o.visible);
-    if (ray.intersectObjects(this.solid, true).some(({ object: o }) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return !o.isSprite && !o.isPoints && !o.isSkinnedMesh && !o.material.transparent; })) n++;
+    if (this.hit(ray)) n++;
     return n;
   }
+
+  // Det første faste en stråle møter i arenaen.
+  hit(ray) {
+    this.solid ??= this.scene.children.filter((o) => o !== this.group && !o.isCamera && o.visible);
+    return ray.intersectObjects(this.solid, true).find(({ object: o }) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return !o.isSprite && !o.isPoints && !o.isSkinnedMesh && !o.material.transparent; });
+  }
+
+  wall(from, way, far) { const ray = this.ray ??= new THREE.Raycaster(); ray.set(from, way); ray.near = 0.3; ray.far = far; return this.hit(ray)?.distance ?? far + 0.4; }
 
   strike(list) {
     this.struck = [];
@@ -421,15 +430,18 @@ export class Take {
       blade: now.blade, edge: now.edge, feet: {}, swing: { L: this.sample(this.sling, T), R: this.sample(this.sling, T - 0.03) * 0.85 } };
   }
 
-  // Ansiktet etter det som skjer: sammenbitt i satsen, brøl gjennom hogget, pust etterpå, og et stolt smil til slutt. [smil, redd, trist eller morsk, åpen munn, halvt lukkede øyne]
+  // Ansiktet etter det som skjer: rolig og samlet, morsk i satsen, et kort rop når det treffer, pust etterpå, og stolt til slutt. Navnene står i LOOKS i monstre/mimikk.js.
   face(T) {
-    const calm = [0, 0, -0.55, 0, 0.06];
-    const mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
-    let f = calm;
-    for (const h of this.beats) { const d = T - h.t; f = mix(f, [0, 0, -0.7, h.size === 'lett' ? 0.1 : 0.42, 0], smooth(d, -0.14, -0.05) * (1 - smooth(d, 0.1, 0.3))); }
+    let f = { brave: 0.6, fierce: 0.2 };
+    const mix = (a, b, k) => { const o = {}; for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) o[n] = lerp(a[n] ?? 0, b[n] ?? 0, k); return o; };
+    for (const h of this.beats) {
+      const d = T - h.t; const much = h.size === 'lett' ? 0.4 : h.size === 'rask' ? 0.65 : 0.85;
+      f = mix(f, { fierce: 0.9 }, much * smooth(d, -0.42, -0.28) * (1 - smooth(d, -0.15, -0.09)));
+      f = mix(f, { roar: 0.85 }, much * smooth(d, -0.14, -0.06) * (1 - smooth(d, 0.12, 0.3)));
+    }
     const after = T - this.last;
-    f = mix(f, [0, 0, -0.3, 0.16, 0.12], smooth(after, 0.35, 0.6));
-    return mix(f, [0.25, 0, -0.35, 0, 0.05], smooth(after, 1.2, 1.7));
+    f = mix(f, { tired: 0.7, brave: 0.3 }, smooth(after, 0.28, 0.5));
+    return mix(f, { proud: 0.65, happy: 0.35 }, smooth(after, 1.1, 1.7));
   }
 
   // Monstrene settes knokkel for knokkel, slik de var.
@@ -493,8 +505,10 @@ export class Take {
     const way = V(Math.sin(turn) * Math.cos(el), Math.sin(el), Math.cos(turn) * Math.cos(el)); let free = far;
     const lumps = [...this.foes.values()].filter((f) => f.root.visible).flatMap(({ figure: f }) => ['Hode', 'Bryst', 'Hofte'].map((n) => f.bones[n]?.getWorldPosition(V())).filter(Boolean)).concat([...this.loose.values()].map((h) => h.position));
     for (const p of lumps) { const d = p.clone().sub(this.aim); const along = d.dot(way); if (along > 0.55 && along < far + 0.45 && d.addScaledVector(way, -along).length() < 0.42) free = Math.min(free, along - 0.42); }
+    // Det samme med det som står fast i arenaen. Der må det skje med en gang, ellers står linsa inni steinen.
+    const wall = Math.min(1, ...[0, 0.08, -0.08].map((x) => this.wall(this.aim, way.clone().applyAxisAngle(UP, x), far + 0.4) - 0.4).map((d) => Math.max(0.35, d) / far));
     free = Math.max(free, high / 2 / Math.tan(THREE.MathUtils.degToRad(39))) / far;
-    this.free = lerp(this.free ?? free, free, free < (this.free ?? 1) ? 0.45 : 0.12);
+    this.free = lerp(this.free ?? free, free, free < (this.free ?? 1) ? 0.45 : 0.12); this.free = Math.min(this.free, wall);
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(high / 2 / (far * this.free)));
     camera.position.copy(this.aim).addScaledVector(way, far * this.free).add(V(sway(0), sway(1), sway(2)).multiplyScalar(0.034 * much));
     camera.position.y = Math.max(0.1, camera.position.y);
@@ -520,10 +534,7 @@ export class Take {
     const { camera, star } = this; const eye = camera.position;
     this.crowdOf(T, dt * Math.min(1, rate), eye);
     star.pose(dt * Math.min(1, rate), this.hero(T), eye);
-    const { uMood, uBlink } = star.body.figure.uniforms; const f5 = this.face(T); uMood.value.set(...f5.slice(0, 4)); uBlink.value = f5[4];
-    // Munnen er rett og sammenbitt i kampen, og blir til det vanlige smilet når den er ferdig.
-    const { uLean, uMouth } = star.body.figure.uniforms; this.mouth ??= [uLean.value.clone(), uMouth.value.clone()]; const easy = smooth(T, this.last + 0.9, this.last + 1.4);
-    uLean.value.copy(this.mouth[0]).multiplyScalar(easy); uMouth.value.copy(this.mouth[1]); uMouth.value.z *= lerp(0.25, 1, easy);
+    showFace(star.body.figure, this.face(T)); star.body.figure.uniforms.uBlink.value = 0;
     this.film(t, T);
     // Hånden til apen kan være litt innenfor der hånden var i opptaket. Sporet følger bladet man ser.
     const real = this.at(T); const off = star.hilt.clone().sub(real.hilt); const was = this.off ?? off;
