@@ -1797,7 +1797,14 @@ export class Game {
   landed(speed) {
     if (!this.inVR) this.gait.landed(speed);
     const heavy = THREE.MathUtils.clamp((speed - 3) / 7, 0, 1);
-    this.sound?.from('kroppsfall', [this.head.x, this.head.y - 1.1, this.head.z], { level: !this.inVR && speed < 3.8 ? 0.3 : 0.7 + 1.6 * heavy, rate: 1.05 - 0.25 * heavy, reach: 3 });
+    const { atmos } = this.sound ?? {};
+    if (atmos?.wild) { // i den store jungelen hører du hva du lander på, og dyrene hører deg
+      const { x, y, z } = this.head;
+      const high = y - 1.4 > (this.bane.earth?.(x, z) ?? -99) + 0.9;
+      this.sound.from(high ? 'gren-land' : 'mose-land', [x, y - 1.1, z], { level: 0.6 + 0.5 * heavy, rate: 1.04 - 0.16 * heavy + 0.06 * Math.random(), reach: 3 });
+      if (heavy > 0.3) this.sound.from('kroppsfall', [x, y - 1.1, z], { level: 0.35 + 0.7 * heavy, rate: 0.95 - 0.2 * heavy, reach: 3 });
+      atmos.wild.startle(this.head, heavy);
+    } else this.sound?.from('kroppsfall', [this.head.x, this.head.y - 1.1, this.head.z], { level: !this.inVR && speed < 3.8 ? 0.3 : 0.7 + 1.6 * heavy, rate: 1.05 - 0.25 * heavy, reach: 3 });
     this.shudder?.(0.45 + 0.55 * heavy, 120 + 200 * heavy);
   }
 

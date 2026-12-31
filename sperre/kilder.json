@@ -1,5 +1,23 @@
 [
   {
+    "navn": "Lyden av den store jungelen: insekter, fugler, frosker, vind og vann",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 22604 (martypinso), 163115 (agarwalkunal), 188195 (SpliceSound), 192361 (jamesrodavidson), 278872 (Sandermotions), 318064 (ceich93), 330967 (deleted_user_2104797), 347557 (Kinoton), 353173 (ivolipa), 354132 (betterchinese), 398734 (Anthousai), 407583 (felix.blume), 408048 (felix.blume), 414671 (zouzmusic), 465697 (Breviceps), 501741 (DavidLamhauge), 518799 (Mateusz_Chenc), 528067 (laughatlantic), 528250 (csaszi), 535066 (derjuli), 554651 (HMTSCCSound), 563571 (Cinetony), 653742 (nonamethefish), 653743 (nonamethefish), 682102 (denkmal), 724054 (paulprit). Resten er regnet ut fra bunnen av",
+    "lisens": "CC0",
+    "bevis": "Alle kom fra søk på freesound.org begrenset til CC0 31.12.2026, og hver rad er merket med lisensen. Sidene til opptakene er ikke åpnet hver for seg. stedet.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/jungelen/stedet",
+    "filer": {
+      "verden/lyd": "jun-bakke.mp3 jun-frosk-2.mp3 jun-frosk-3.mp3 jun-frosk-4.mp3 jun-frosk.mp3 jun-frukt-2.mp3 jun-frukt-3.mp3 jun-frukt.mp3 jun-fugl-a-2.mp3 jun-fugl-a-3.mp3 jun-fugl-a-4.mp3 jun-fugl-a.mp3 jun-fugl-b-2.mp3 jun-fugl-b-3.mp3 jun-fugl-b-4.mp3 jun-fugl-b.mp3 jun-kast-2.mp3 jun-kast-3.mp3 jun-kast.mp3 jun-knak-2.mp3 jun-knak-3.mp3 jun-knak.mp3 jun-krone.mp3 jun-lagune.mp3 jun-morgen-2.mp3 jun-morgen.mp3 jun-natt.mp3 jun-nattdyr-2.mp3 jun-nattdyr-3.mp3 jun-nattdyr-4.mp3 jun-nattdyr.mp3 jun-topp.mp3 jun-vinge-2.mp3 jun-vinge-3.mp3 jun-vinge-4.mp3 jun-vinge.mp3"
+    }
+  },
+  {
+    "navn": "Lianer, bark, løv, landinger og sopp i den store jungelen",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 254735 (jergonda), 273530 (Raulitoto), 319208 (worthahep88), 347557 (Kinoton), 388307 (isbeorn), 405705 (apinasaundi), 464125 (takeabeat), 516923 (mariethompson), 518799 (Mateusz_Chenc), 521587 (Fission9), 532130 (j1987), 547862 (gear_clinkz), 734609 (Vrymaa), 827322 (qubodup). Resten er regnet ut fra bunnen av",
+    "lisens": "CC0",
+    "bevis": "Alle er CC0 på freesound.org, sett 31.12.2026 på siden til opptaket eller i søk begrenset til CC0. Hvilken av delene står ved hvert opptak i kilder.txt. bevegelse.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/jungelen/bevegelse",
+    "filer": {
+      "verden/lyd": "bark-grep-2.mp3 bark-grep-3.mp3 bark-grep-4.mp3 bark-grep.mp3 gren-land-2.mp3 gren-land-3.mp3 gren-land-4.mp3 gren-land.mp3 liane-grep-2.mp3 liane-grep-3.mp3 liane-grep-4.mp3 liane-grep.mp3 liane-slipp-2.mp3 liane-slipp-3.mp3 liane-slipp-4.mp3 liane-slipp.mp3 liane-stram-2.mp3 liane-stram-3.mp3 liane-stram-4.mp3 liane-stram.mp3 lov-sveip-2.mp3 lov-sveip-3.mp3 lov-sveip-4.mp3 lov-sveip.mp3 mose-land-2.mp3 mose-land-3.mp3 mose-land-4.mp3 mose-land.mp3 orevind.mp3 sopp-sprett-2.mp3 sopp-sprett-3.mp3 sopp-sprett-4.mp3 sopp-sprett.mp3"
+    }
+  },
+  {
     "navn": "Trommelagene og merkene i musikken i The Colosseum",
     "kilde": "Opptak fra freesound.org, klippet og satt sammen: 218890 (qubodup), 329515 (LPA134), 350414 (bevibeldesign), 464125 (takeabeat), 481787 (Crinkem), 512177 (Metamorphose), 530209 (Richard27), 546402 (szegvari), 556714 (NachtmahrTV), 593489 (Scottrex05), 669719 (vestibule-door), 784156 (loganzsound), 841804 (OOF9), 844329 (NahuelMartinez), 883375 (CaveDwellerFan26). Trommene er fra VCSL (Versilian Studios) og Virtuosity Drums på GitHub, begge CC0",
     "lisens": "CC0",
