@@ -53,7 +53,7 @@ function blended({ index, attributes: { uv, position, part } }, pictures) {
 }
 
 // Figuren slik den står nå, som én form med farge i punktene. bones velger bare det som henger på de knoklene, og uten den er alt med.
-export function frozen(root, bones = null, grain = GRAIN) {
+export function frozen(root, bones = null, grain = GRAIN, rough = false) { // rough: også ansiktet blir grovt, til dem som står langt unna
   root.updateMatrixWorld(true);
   const [position, color, eye, uv, index] = [[], [], [], [], []];
   const [p, c] = [V(), new THREE.Color()];
@@ -64,11 +64,12 @@ export function frozen(root, bones = null, grain = GRAIN) {
     const picture = pictures.every((one) => one?.data);
     const { position: at, uv: spot } = o.geometry.attributes;
     const found = new Map();
+    const spots = new Map(); // samme sted for alle fargene i en rute, ellers sprekker huden
     const to = [];
     const plain = material.color ?? c.setRGB(0.4, 0.4, 0.4);
     const flat = [plain.r, plain.g, plain.b];
     const shades = picture && spot ? blended(o.geometry, pictures) : null;
-    const fine = /øyne|Pupill|Tenner|Ansikt/i.test(o.name);
+    const fine = !rough && /øyne|Pupill|Tenner|Ansikt/i.test(o.name);
     for (let i = 0; i < at.count; i++) {
       p.fromBufferAttribute(at, i);
       if (o.isSkinnedMesh) o.applyBoneTransform(i, p);
@@ -78,7 +79,7 @@ export function frozen(root, bones = null, grain = GRAIN) {
         rgb = shades[i] ?? flat;
       }
       const key = fine || !grain ? i : [p.x / grain, p.y / grain, p.z / grain, rgb[0] * 5, rgb[2] * 5].map(Math.round).join();
-      if (!found.has(key)) { found.set(key, position.length / 3); position.push(p.x, p.y, p.z); color.push(...rgb); eye.push(0); uv.push(0, 0); }
+      if (!found.has(key)) { const cell = fine || !grain ? i : [p.x / grain, p.y / grain, p.z / grain].map(Math.round).join(); if (!spots.has(cell)) spots.set(cell, [p.x, p.y, p.z]); found.set(key, position.length / 3); position.push(...spots.get(cell)); color.push(...rgb); eye.push(0); uv.push(0, 0); }
       to.push(found.get(key));
     }
     const list = o.geometry.index ?? { count: at.count, getX: (i) => i };

@@ -116,6 +116,49 @@ export function buildSets(parent, quest) {
   halls.extra[0].push(water, clear);
   group.add(water, clear);
   let gone = false;
+  // Kroppene i glassene: fulle av detaljer nær deg, grove lenger unna, og ingen bak ryggen din.
+  const crowd = [];
+  let sorted = 0;
+  const share = (delta, { head, forward }) => {
+    if (crowd.length < 2 || !crowd[0].visible || (sorted -= delta) > 0) return;
+    sorted = 0.15;
+    const lists = [[], []];
+    for (const o of TANKS) {
+      const [dx, dy, dz] = [o.place[0] - head.x, o.place[1] - head.y, o.place[2] - head.z];
+      const far = Math.hypot(dx, dy, dz);
+      if (far > 5 && (dx * forward.x + dz * forward.z) / far < -0.1) continue;
+      lists[far < 6.5 ? 0 : 1].push(o);
+    }
+    lists.forEach((list, i) => {
+      const { geometry: g } = crowd[i];
+      list.forEach((o, k) => { g.attributes.place.setXYZW(k, ...o.place); g.attributes.tint.setXYZ(k, ...o.tint); });
+      g.instanceCount = list.length;
+      g.attributes.place.needsUpdate = g.attributes.tint.needsUpdate = true;
+    });
+  };
+  // Det som står ved kontrollrommet og der dere våkner, tegnes ikke når dere er høyt oppe i hallene. Hallene har egne vegger.
+  let hidden = null;
+  const hush = ({ game, feet, s, over }) => {
+    const { world } = game;
+    if (!world?.group) return;
+    if (!hidden) {
+      hidden = { west: [], east: [] };
+      const [box, m] = [new THREE.Box3(), new THREE.Matrix4()];
+      for (const root of [world.group, quest.group]) root.traverse((o) => {
+        if (!o.isMesh || o.isSkinnedMesh || !o.frustumCulled || o.geometry.isInstancedBufferGeometry || o.parent !== root && !o.matrixWorld.equals(m)) return;
+        o.geometry.boundingBox ?? o.geometry.computeBoundingBox();
+        box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        if (box.max.x <= 28.3 && box.max.x - box.min.x > 1) hidden.west.push(o); else if (box.min.x >= 43.5 && box.min.z >= 15.5 && box.max.z <= 44) hidden.east.push(o);
+      });
+      for (const o of [...hidden.west, ...hidden.east]) o.userData.shown = o.visible;
+    }
+    const { x, z } = game.head;
+    const up = !over && !game.trip && feet > 3 && x > 28;
+    const [west, east] = [!(up && !(z > 51 && x < 41)), !(up && x < 56)];
+    if (west !== hidden.w) { hidden.w = west; for (const o of hidden.west) o.visible = west && o.userData.shown; }
+    if (east !== hidden.e) { hidden.e = east; for (const o of hidden.east) o.visible = east && o.userData.shown; }
+    void s;
+  };
   const ready = new THREE.TextureLoader().loadAsync(PICTURE).then((map) => {
     if (gone) { map.dispose(); return; }
     map.colorSpace = THREE.SRGBColorSpace;
@@ -126,10 +169,12 @@ export function buildSets(parent, quest) {
   quest.clones?.ready?.then(() => {
     if (gone || !quest.clones.crew.length) return;
     const { root } = quest.clones.crew[0].ape;
-    const g = sized(frozen(root, null, 0.075), 1.5, 0.98);
-    const apes = mesh(instanced(g, TANKS), flesh);
-    halls.extra[0].push(apes);
-    group.add(apes);
+    for (const [grain, rough] of [[0.075, false], [0.12, true]]) {
+      const apes = mesh(instanced(sized(frozen(root, null, grain, rough), 1.5, 0.98), TANKS), flesh);
+      crowd.push(apes);
+      halls.extra[0].push(apes);
+      group.add(apes);
+    }
   }).catch(console.error);
   const fast = new THREE.Vector3();
   return {
@@ -137,6 +182,8 @@ export function buildSets(parent, quest) {
     dent: (x, z, much) => halls.dent(x, z, much),
     update(delta, flight) {
       const { rush, brawls, chase, over, game: { head } } = flight;
+      share(delta, flight.game);
+      hush(flight);
       const { gate } = brawls;
       const fences = [];
       if (gate) for (let i = 0; i < 7; i++) { const y = gate.h + 0.12 + i * 0.32 * gate.much; const [[ax, az], [bx, bz]] = gate.line; fences.push({ from: V(ax, y, az), to: V(bx, y, bz), on: gate.much }); }

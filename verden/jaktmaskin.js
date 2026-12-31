@@ -531,6 +531,7 @@ function factory() {
   for (const [y, dir] of [[-3.0, -1], [-6.3, 1]]) for (let i = 0; i < 6; i++) if (dir < 0 || i === 0 || i === 5) face(new THREE.ConeGeometry(0.27, dir < 0 ? 0.85 : 0.6, 8).rotateZ(dir < 0 ? Math.PI : 0).translate(-1.4 + i * 0.56, y - dir * -0.35, 0.55), '#c9c2a8', K.stal);
   h.tube([V(28.6, 5.95, 50.7), V(29, 6.25, 51.6), V(29.05, 6.35, 52.5), V(29, 6.25, 53.4), V(28.6, 5.95, 54.3)], 0.28, '#5a1e20', K.hud, { act: [DO.puls, 3, 0, 0.04] }, 16);
   for (const z of [50.75, 54.25]) h.tube([V(28.5, 2.2, z), V(28.9, 3.6, z), V(28.6, 5.95, z)], 0.24, '#5a1e20', K.hud, { act: [DO.puls, 3, z, 0.04] }, 12);
+  h.add(new THREE.PlaneGeometry(3.4, 2.8).rotateY(Math.PI / 2).translate(27.96, 4.75, 52.5), '#4a161a', K.hud, { act: [DO.puls, 3, 0, 0.05] }); // ganen, så man ikke ser over veggene på den andre siden
   return h;
 }
 const HOOKS = Array.from({ length: 16 }, (_, i) => ({ x: 28 + (i % 8) * 3.75, y: i < 8 ? 16.4 : 14.2, z: i < 8 ? 51.6 : 57, speed: i < 8 ? 0.9 : -0.7 }));
@@ -678,7 +679,7 @@ export function buildMachines(parent, many) {
       PRESSES.forEach((o, i) => { uniforms.uRam.value[i] = pressed(o, time); });
       rush.springs.forEach((s, i) => { uniforms.uSunk.value[i] = s.sunk; });
       const { x, z, y } = head;
-      const seen = [z < 31.5 || (y > 12 && z < 38), z > 24 && x < 57 && (z < 51 || y > 4), z > 31 && y > 9 || z > 43.5];
+      const seen = [z < 31.5 || (y > 12 && z < 38), x < 57 && (z > 24 ? z < 51 || y > 4 : x < 42.4 && y > 6), z > 43.5 || (y > 9 && (z > 24 || x < 42.4))];
       const out = x < 27.9 || (z > 22.2 && x > 45 && y < 3); // i kontrollrommet og der dere våkner
       halls.forEach((m, i) => { m.visible = seen[i] && !out; for (const o of extra[i]) o.visible = m.visible; });
       red.mesh.visible = !out;
