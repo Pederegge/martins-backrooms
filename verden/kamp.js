@@ -9,7 +9,7 @@ import { CELL } from './bane.js';
 import { Friends } from './venner.js';
 import { CALM } from '../monstre/flokk.js';
 import { earn, feat } from './laaser.js';
-import { Max, hasMax } from './max.js';
+import { callPartner, hasPartner } from './kampdyr.js';
 import { Offering } from './ofring.js';
 import { Headsman } from './boddel.js';
 import { Hack } from './hacking.js';
@@ -90,8 +90,8 @@ export class Fight {
     const ids = free ? [0, 1, 2] : THROWN;
     this.cut = free ? 3 : cut;
     this.friends = quest.friends = new Friends(quest, LANDS.map(([a, b]) => [x + a, z + b]), { home: { x, z, r: 4.5 }, ids, fights: true, thrown: Boolean(quest.game.travelling?.target.thrown) });
-    // Max er med hvis du har ham, men ikke i Ett liv, for der er det en toppliste.
-    if (hasMax() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
+    // Max eller dyret ditt er med hvis du har dem, men ikke i Ett liv, for der er det en toppliste.
+    if (hasPartner() && !quest.single) this.whistle({ x, z }).catch((error) => { console.error(error); });
     this.offering = free ? null : new Offering(this, { cut, out: wave >= RESCUE || cut > 0 });
     this.headsman = quest.game.world.arena && !quest.single && !wave ? new Headsman(this) : null;
     this.stock = readyStock(quest);
@@ -112,7 +112,7 @@ export class Fight {
     const { game, group } = this.quest;
     const { place } = this.friends;
     const spots = [1.4, -1.4, 2.2, -2.2, 3.1].map((a) => ({ x: x + 1.5 * Math.sin(a), z: z + 1.5 * Math.cos(a), heading: a + Math.PI }));
-    const max = await Max.make(game, group, place, spots.find((s) => place.free(s.x, s.z)) ?? { x, z });
+    const max = await callPartner(game, group, place, spots.find((s) => place.free(s.x, s.z)) ?? { x, z });
     if (this.gone) { max.dispose(); return; }
     this.max = max;
     max.cheer();

@@ -3,7 +3,7 @@
 // De andre i rommet ser dyret ditt også. Hver maskin går med det selv, så ingenting om hvor det er blir sendt, bare hvilket det er.
 import * as THREE from 'three';
 import { SmallPet, loadPet } from '../monstre/smaadyr.js';
-import { petKind, petWear, sizeOf } from './dyret.js';
+import { growth, petKind, petWear, playPet, sizeOf } from './dyret.js';
 import { PetBall } from './dyreball.js';
 import { dressPet, undressPet } from './dyrepynt.js';
 import { stamp } from './oppgaver.js';
@@ -381,6 +381,7 @@ const along = (Kind) => class Companion extends Kind {
         this.show(delta, { look: there ? head : null, happy: 1 });
         ball.at.copy(this.mouth);
         if (there || ball.time > 12) {
+          if (there && this.mine && playPet()) { this.goalSize = sizeOf(this.kind); this.game.say(growth(), 3); }
           const to = V(head.x - this.x, 0, head.z - this.z).normalize();
           ball.drop(this.kind === 'klone' ? to.multiplyScalar(1.7).add(V(0, 2.4, 0)) : to.multiplyScalar(0.7)); // klonen kaster den til deg
           if (this.kind === 'klone') this.wave();
@@ -539,6 +540,7 @@ export class PetsAlong {
       this.pet = pet;
       dressPet(pet, petWear());
       pet.goalSize = sizeOf(kind);
+      pet.mine = true;
       pet.ball = this.ball;
       pet.scent = this.trackTo ?? null;
       this.ball.dress(pet.figure);

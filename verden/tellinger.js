@@ -21,7 +21,7 @@ export const WARES = {
   is: 'Ice hands', lava: 'Lava hands', gullhender: 'Gold hands', and: 'Duckling', bobler: 'Bubble trail', salamander: 'Salamander', stjerner: 'Star trail',
   drage: 'Baby dragon', frosk: 'Frog suit', skjelett: 'Skeleton suit', ninja: 'Ninja suit', romfarer: 'Space suit', gull: 'Gold suit', max: 'Max',
   'pet-bell': 'Bell collar', 'pet-bandana': 'Blue bandana', 'pet-bow': 'Bow tie', 'pet-flowers': 'Flower necklace', 'pet-acorn': 'Acorn cap', 'pet-straw': 'Straw hat', 'pet-propeller': 'Tiny propeller',
-  'pet-crown': 'Tiny crown', 'pels-zebra': 'Zebra fur', 'pels-rainbow': 'Rainbow fur', 'pels-frost': 'Frost fur', 'pels-glow': 'Glow dots', 'pels-lava': 'Lava fur', godteri: 'Candy pack',
+  'pet-crown': 'Tiny crown', 'pet-armor': 'Pet armor', 'pet-helmet': 'Pet helmet', 'pels-zebra': 'Zebra fur', 'pels-rainbow': 'Rainbow fur', 'pels-frost': 'Frost fur', 'pels-glow': 'Glow dots', 'pels-lava': 'Lava fur', godteri: 'Candy pack',
   godteridrakt: 'Cupcake suit', sukkerstav: 'Candy sword', strossel: 'Sprinkle trail', kremtopp: 'Cream top', godterideler: 'Candy building', pirat: 'Pirate pack', piratdrakt: 'Pirate suit',
   sabel: 'Ruby cutlass', mynter: 'Coin trail', pirathatt: 'Pirate hat', piratdeler: 'Pirate building', robot: 'Robot pack', robotdrakt: 'Robot suit', kretsblad: 'Circuit sword',
   piksler: 'Pixel trail', robothode: 'Robot head', robotdeler: 'Robot building',

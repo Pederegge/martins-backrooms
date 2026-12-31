@@ -1,0 +1,81 @@
+// Dyret ditt i kampen. Er det stort nok, slåss det sammen med deg i arenaen, og i Gladiator og Bossjakt tar det plassen til en av apene, akkurat som Max.
+// Det slåss aldri bedre enn Max. Er det lenge siden det fikk mat, treffer det sjeldnere og hviler oftere, og setter seg ned innimellom. Det blir aldri sykt eller borte, og ingen maser om det. Regnet i petPower() i dyret.js.
+// Først ute er katten. De andre dyrene står i FIGHTERS i dyret.js når de kan det samme.
+import { SmallPet, loadPet } from '../monstre/smaadyr.js';
+import { fighter, growth, nameOfPet, petPower, petWear, playPet, sizeOf } from './dyret.js';
+import { dressPet, undressPet } from './dyrepynt.js';
+import { Max, SKILL, beside, hasMax } from './max.js';
+import { gap } from './smaatt.js';
+
+const VOICES = { katt: { call: 'katt-mjau', calls: 'katt-mjau', growl: 'katt-murr', cry: 'katt-klynk', pant: 'katt-maling', bite: 'katt-fres' } };
+const BRISTLE = 1.3;         // så mye større det blir når det reiser bust
+const TIRED = 0.8;           // slåss det dårligere enn dette, ser du at det er sultent
+let told = false;            // tipset om mat kommer høyst én gang, til du laster siden på nytt
+
+// Har du med en som slåss?
+export const hasPartner = () => hasMax() || Boolean(fighter());
+export async function callPartner(game, group, place, at) {
+  const kind = hasMax() ? null : fighter();
+  if (!kind) return Max.make(game, group, place, at);
+  const file = await loadPet(kind);
+  game.sound?.prepare?.(...new Set(Object.values(VOICES[kind])));
+  return new FightPet(game, place, file, kind, game.figureLight, group, { ...at, ground: place.ground(at.x, at.z), size: sizeOf(kind) });
+}
+
+class FightPet extends beside(SmallPet) {
+  constructor(...all) {
+    super(...all);
+    Object.assign(this, { calm: this.size, puffed: 0 });
+    dressPet(this, petWear());
+  }
+
+  get skill() {
+    const power = (this.power ??= petPower()); // leses én gang, for det går ingen dager midt i en kamp
+    const { force, hits, rest } = SKILL;
+    return (this.skilled ??= { force, hits: hits * power, rest: rest.map((s) => s / power), health: power < TIRED ? 2 : SKILL.health });
+  }
+  get voices() { return VOICES[this.kind]; }
+  get name() { return nameOfPet(this.kind); }
+  get arm() { return 0.1 * (this.puffed ?? 0); }
+  get back() { return 0.27 * this.size; }
+  get mouth() { return this.spot(0, 0.30 * this.size, 0.42 * this.size); }
+  get hungry() { return this.power < TIRED; }
+
+  snap() { this.swipe = 0; this.paw = -this.paw; }
+  woof() { this.jump(); }
+
+  fight(delta, foes, keen) {
+    if (this.hungry && !told) { told = true; this.game.say(`${this.name} fights better\nafter some fruit`, 3); }
+    // Et sultent dyr setter seg ned og ser på deg mellom slagene, når ingen er i nærheten.
+    if (this.hungry && !this.floored && !this.bout && this.wait > 0.8 && !foes.some((m) => gap(m.hunter, this) < 2.2) && gap(this.game.head, this) < 5) {
+      this.wait -= delta;
+      this.pace = 0;
+      this.mood = 0.2;
+      this.show(delta, { pose: 'sit', look: this.game.head });
+      return;
+    }
+    super.fight(delta, foes, keen);
+  }
+
+  land(m) { this.fought = true; super.land(m); }
+
+  // Dere slo bølgen sammen, og det vokser litt av det.
+  cheer() {
+    super.cheer();
+    if (!this.fought) return;
+    this.fought = false;
+    this.jump();
+    if (!playPet()) return;
+    this.calm = sizeOf(this.kind);
+    this.game.say(growth(), 3);
+  }
+
+  show(delta, how = {}) {
+    this.puffed += ((how.angry ? 1 : 0) - this.puffed) * (1 - Math.exp(-5 * delta));
+    this.size = this.calm * (1 + (BRISTLE - 1) * this.puffed);
+    const pose = how.pose === 'bow' ? 'stand' : how.pose;
+    super.show(delta, { ...how, pose });
+  }
+
+  dispose() { undressPet(this); super.dispose(); }
+}

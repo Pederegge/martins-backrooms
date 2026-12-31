@@ -10,4 +10,7 @@ export const PETWEAR = [
   { id: 'pet-propeller', slot: 'pethat', name: 'Tiny propeller', price: 160 },
   { id: 'pet-crown', slot: 'pethat', name: 'Tiny crown', price: 300 },
   { id: 'pet-detective', slot: 'pethat', name: 'Detective cap' }, // ikke til salgs, den ligger i gaven dyret snuser seg fram til i jungelen
+  // Rustning er bare til pynt, dyret slåss like godt uten.
+  { id: 'pet-armor', slot: 'petneck', name: 'Pet armor', price: 240 },
+  { id: 'pet-helmet', slot: 'pethat', name: 'Pet helmet', price: 240 },
 ];

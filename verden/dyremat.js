@@ -2,7 +2,7 @@
 // Du tar den med hånda, eller går bort til den på skjermen, og så kommer dyret og hopper opp etter den. Selve måltidet står i dyrevenn.js, og veksten i dyret.js.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { feedPet, fullPet, nameOfPet, petKind } from './dyret.js';
+import { feedPet, fullPet, growth, nameOfPet, petKind } from './dyret.js';
 import { Pile, gritMany } from './ruinlys.js';
 import { gap } from './smaatt.js';
 
@@ -95,7 +95,7 @@ export class PetFood {
     const grew = feedPet();
     const name = nameOfPet(petKind());
     game.sound?.once('liv');
-    if (grew) game.say(`${name} is growing!`, 3); else if (fullPet()) game.say(`${name} is full!\nMore tomorrow.`, 4);
+    if (grew) game.say(growth(), 3); else if (fullPet()) game.say(`${name} is full!\nMore tomorrow.`, 4);
   }
 
   update(delta) {
