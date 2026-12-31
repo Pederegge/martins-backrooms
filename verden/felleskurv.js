@@ -15,7 +15,7 @@ export const FULL = 400;      // så mange poeng til sammen fyller den
 export const MOST = 3;        // så mange kurver gir noe på en dag
 const EVERY = 2;              // sekunder mellom hver gang du sier fra om din del
 const APES = 0.5;             // så mye legger apene i for hvert poeng du tjener alene
-const PHONE = 60;             // og så mye den på mobilen legger i for en runde den var med på
+export const PHONE = 60;             // og så mye den på mobilen legger i for en runde den var med på
 const count = (n) => (Number.isInteger(n) && n > 0 ? n : 0);
 const whole = (n) => (Number.isFinite(n) && n > 0 ? Math.min(FULL, Math.floor(n)) : 0);
 
