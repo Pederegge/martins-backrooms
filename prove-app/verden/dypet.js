@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
+import { coarse } from './grovt.js';
 import { CELL, SEA, SIZE } from './bane.js';
 import * as look from './flater.js';
 import { Massive } from './massiv.js';
@@ -11,6 +12,7 @@ import { rollC as roll } from './smaatt.js';
 export const DROP = 25;       // så høyt over vannet du slippes, i meter
 
 // Skjelettet, apehodet, det havarerte skipet og porten. colour er lyset der, og reach er hvor langt det når.
+const FAR = 24; // meter unna før de store tingene på bunnen tegnes med færre flater
 const WHALE = { colour: [0.12, 0.75, 0.95], reach: 13 };
 const IDOL = { colour: [0.95, 0.34, 0.75], reach: 21, lamp: [-1.2, 4.2, 2.6] };
 const WRECK = { colour: [0.35, 1, 0.6], reach: 13 };
@@ -282,10 +284,21 @@ export function buildDeep(bane, { shapes, stone, rust, bone }) {
   if (stones.length) out.push(new THREE.Mesh(mergeGeometries(stones), rocky));
   // Alt som ligger på bunnen, er fast. Hendene stopper også mot det.
   bane.massive = new Massive(out, cliffs.map((g) => new THREE.Mesh(g)));
+  // Langt unna tar vannet detaljene, så da er vraket, skjelettet, hodet og porten lettere å tegne.
+  for (const [i, mesh] of out.entries()) {
+    if (!(mesh.geometry.index?.count > 40000) || mesh.material === rocky) continue; // steinene ligger overalt
+    const far = new THREE.LOD();
+    far.position.copy(mesh.position);
+    far.quaternion.copy(mesh.quaternion);
+    mesh.position.set(0, 0, 0);
+    mesh.rotation.set(0, 0, 0);
+    far.addLevel(mesh, 0).addLevel(new THREE.Mesh(coarse(mesh.geometry, 2), mesh.material), FAR, 0.05);
+    out[i] = far;
+  }
   if (cliffs.length) out.push(new THREE.Mesh(mergeGeometries(cliffs), rocky));
   bane.solidAt = (x, y, z) => bane.massive.touches(x, y, z, 0.05);
   if (all.gate) {
-    bane.seaDoor = new SeaDoor(all.gate.at, relic(GATE, all.gate.at.clone().add(new THREE.Vector3(0, 2.6, 2.4)), { map: rust, size: 1.6, metal: true, colour: [1.5, 1.35, 1.1], grown: 0.5 }), bane.things.filter((t) => t.type === 'perle').map((_, i) => glowOf(i)));
+    bane.seaDoor = new SeaDoor(all.gate.at, relic(GATE, all.gate.at.clone().add(new THREE.Vector3(0, 2.6, 2.4)), { map: rust, size: 1.6, colour: [1.5, 1.2, 0.8], grown: 0.5 }), bane.things.filter((t) => t.type === 'perle').map((_, i) => glowOf(i)));
     out.push(bane.seaDoor.group);
   }
   out.push(...swarms(bane, all), moon());
@@ -385,7 +398,7 @@ export class Plunge {
 }
 
 // Skyer med eget, svakt lys. Røyken ellers i spillet tar fargen fra tåka, og den er nesten svart her.
-const cloudLook = () => new THREE.ShaderMaterial({
+export const cloudLook = () => new THREE.ShaderMaterial({
   uniforms: look.shared, transparent: true, depthWrite: false,
   vertexShader: /* glsl */`
     uniform float uTime;

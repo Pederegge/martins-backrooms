@@ -228,7 +228,9 @@ export class Attack {
     if (gap < 0.05) away.set(-Math.sin(m.hunter.turn), 0, -Math.cos(m.hunter.turn)); else away.divideScalar(gap);
     across.set(-away.z, 0, away.x); // mot venstre side av monsteret, som er høyre for deg
     const far = Math.min(0.95, Math.max(0.5, gap * 0.62));
-    for (const side of (how.arms[nth] ?? how.arms[0])) {
+    for (const used of (how.arms[nth] ?? how.arms[0])) {
+      const side = m.lost?.[used] ? (used === 'L' ? 'R' : 'L') : used; // mangler armen, slår den med den andre
+      if (m.lost?.[side]) continue;
       const palm = bones[`Hånd${side}`];
       const upper = bones[`Overarm${side}`];
       if (!palm || !upper) continue;

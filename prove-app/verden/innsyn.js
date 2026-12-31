@@ -386,7 +386,6 @@ export class InView {
     for (const { shown, body } of together?.guests.values() ?? []) if (shown && body) yield [body.root, APE];
     for (const m of [...(lobby?.pals?.mates ?? []), ...(lobby?.pals?.place?.pals ?? [])]) if (m.chimp?.root) yield [m.chimp.root, APE * Math.max(1, m.size ?? 1)];
     for (const d of lobby?.shop?.dolls ?? []) if (d.ape?.root) yield [d.ape.root, APE, true];
-    if (lobby?.max?.max?.root) yield [lobby.max.max.root, 1];
     if (mate?.group?.parent && mate.group.parent !== camera) yield [mate.group, 0.8]; // Mango på skulderen din
     for (const m of monsters ?? []) if (m.shadow?.mesh) yield [m.shadow.mesh, 1.6];
   }
