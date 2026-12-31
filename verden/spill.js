@@ -49,6 +49,7 @@ import { ScreenGait } from './skjermgang.js';
 import { PictureStore } from './bildelager.js';
 import { LIGHT } from './svake.js';
 import { thinFoes } from './grovt.js';
+import { Light } from './lys.js';
 
 const WALK = 2.5;             // meter i sekundet på skjerm, omtrent som med stikka i brillene. Over 2,7 hører monstrene deg, se jaktspill.js
 const RUN = 4.1;
@@ -415,6 +416,7 @@ export class Game {
     this.onScreen.reset();
     this.around.reset();
     this.world = world;
+    this.figureLight = world.light ?? new Light(bane); // før kapitlene lager figurene sine. Ellers får de lyset fra forrige bane, og er nesten svarte her
     this.screening = new Screening(bane, world, this); // det som står bak vegger, tegnes ikke
     this.around.screening = this.screening;
     for (const tint of [shared.uShade, shared.uGrade]) tint.value.set(1, 1, 1); // banen setter sin egen fargetone

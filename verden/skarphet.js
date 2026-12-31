@@ -70,11 +70,12 @@ export class Sharpness {
 
 // Det samme på en datamaskin: en stor skjerm har opptil fire ganger så mange punkter som en liten, og da rekker ikke alle maskiner å tegne jevnt.
 // Bildet begynner så skarpt som skjermen er, og blir litt grovere når det hakker. Hjelper det ikke, er det noe annet som er tregt, og da går det tilbake.
-// En stor skjerm med ett punkt per punkt på siden gir hakkete kanter. Der prøver det seg oppover når alt går jevnt, og går tilbake for godt hvis det hakker.
+// En stor skjerm med ett punkt per punkt på siden gir hakkete kanter. Der prøver det seg oppover, og går tilbake hvis det blir tregere av det.
 const RATIOS = [1, 0.8, 0.65, 0.5];
 const FINER = [1.5, 2];   // trinn -1 og -2: punkter per punkt på siden
 const DOTS = 20e6;        // så mange punkter tegnes det høyst
-const SMOOTH = 0.02;      // så få bilder kan komme for sent før det prøver et finere trinn
+const HEAVIER = 1.15;     // så mye lengre tid kan det gå mellom bildene på et finere trinn før det er for tungt
+const PLAYABLE = 22;      // millisekunder mellom bildene. Går det tregere, prøves ikke noe finere
 const LOWEST = 0.8;       // aldri færre punkter enn dette per punkt på siden
 const WINDOW = 3;         // sekunder det måles over
 const EVEN = 1.12;       // så like må bildene på forsiden være for at de viser takten til skjermen
@@ -136,7 +137,7 @@ export class ScreenSharpness {
   reset() {
     if (this.step > 0) this.step--;
     this.before = null;
-    this.trying = false;
+    this.trying = 0; // tiden mellom bildene før det finere trinnet, mens det prøves
     this.stuck = navigator.webdriver === true; // prøvene våre skal ha samme bilde hver gang
     this.wait = 2; // det første som tegnes på et nytt sted, er alltid tregere
     this.clear();
@@ -151,23 +152,28 @@ export class ScreenSharpness {
     if (this.wait > 0) { this.wait -= gap / 1000; return; }
     this.gaps.push(gap);
     this.time += gap / 1000;
-    if (this.time < WINDOW && !(this.trying && this.time > 0.7 && this.gaps.filter((g) => g > (this.own ?? STEADY) * LATE).length > this.gaps.length * 0.2)) return; // et finere trinn som hakker, slippes med en gang
+    if (this.time < WINDOW && !(this.trying && this.time > 0.7 && this.time * 1000 > this.gaps.length * Math.max(this.trying * 1.4, PLAYABLE))) return; // et finere trinn som er altfor tungt, slippes med en gang
     const sorted = [...this.gaps].sort((a, b) => a - b);
     const usual = Math.min(this.own ?? STEADY, sorted[Math.floor(sorted.length / 4)]); // det skjermen klarer når alt går bra
     if (this.own && usual < this.own * 0.8) this.own = null; // vinduet er flyttet til en raskere skjerm
     const late = sorted.filter((g) => g > usual * LATE).length / sorted.length;
-    const mean = this.time / this.gaps.length;
+    const mean = (1000 * this.time) / this.gaps.length;
     this.clear();
-    if (this.step < 0 && late > (this.trying ? 0.05 : 0.1)) { this.finest = ++this.step; this.trying = false; this.wait = 0.5; this.apply(); return; }
-    this.trying = false;
-    if (this.before === null && late <= SMOOTH && this.finer()) { this.step--; this.trying = true; this.wait = 0.5; this.apply(); return; }
+    // Var det finere trinnet for tungt? Da går det tilbake. En ujevn skjerm eller et opptak er like ujevnt på begge trinn, og teller ikke.
+    if (this.trying) {
+      const worse = mean > Math.max(this.trying * HEAVIER, STEADY * 1.06);
+      this.trying = 0;
+      if (worse) { this.finest = ++this.step; this.wait = 0.5; this.apply(); return; }
+    }
+    if (this.before === null && mean < PLAYABLE && this.finer()) { this.step--; this.trying = mean; this.wait = 0.5; this.apply(); return; }
     if (this.before !== null) { // var det verdt det?
       const { before } = this;
       this.before = null;
-      if (mean > before * 0.92) { this.vain = before; this.step--; this.stuck = true; this.apply(); return; }
+      if (mean > before * 0.92) { this.vain = before; this.step--; this.apply(); return; }
     }
+    if (this.step < 0 && late > 0.1 && mean > Math.max(this.vain * 1.2, PLAYABLE)) { this.finest = ++this.step; this.wait = 0.5; this.apply(); return; } // et tungt sted
     // Er det skjermen eller kabelen som er ujevn, hjelper det ikke å tegne grovere. Da prøves det bare én gang, og på nytt hvis det blir mye tregere.
-    if (late > 0.1 && mean > this.vain * 1.2 && this.step < RATIOS.length - 1 && this.ratioAt(this.step + 1) < this.ratioAt(this.step)) {
+    if (this.step >= 0 && late > 0.1 && mean > this.vain * 1.2 && this.step < RATIOS.length - 1 && this.ratioAt(this.step + 1) < this.ratioAt(this.step)) {
       this.before = mean;
       this.step++;
       this.wait = 0.5;
