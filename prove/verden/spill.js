@@ -834,7 +834,7 @@ export class Game {
   frame(time) {
     const now = this.inVR || !(Math.abs(time - performance.now()) < 100) ? performance.now() : time;
     const gap = Math.max(0, now - this.last) / 1000;
-    const delta = Math.min(0.1, gap);
+    const delta = Math.min(0.1, Math.max(0.001, gap)); // etter et hakk kan to bilder få samme tid, og gangen på skjerm deler på delta
     this.last = now;
     if (this.asleep) {
       this.meter?.rest();
