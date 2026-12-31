@@ -59,7 +59,7 @@ const THROUGH = (kind) => {
   return title || size > 1.35 ? 'stor' : 'liten';
 };
 const KEEN = 0.8;         // så mye fortere løper den som kom fra en dør, når den er langt unna deg
-const COSTUMES = { ...FIGURES, titan: './figurer/titan-lett.glb', bamsejeger: './figurer/bamse-2.glb' }; // de du kan være
+const COSTUMES = { ...FIGURES, titan: './figurer/titan-lett-2.glb', bamsejeger: './figurer/bamse-2.glb' }; // de du kan være
 const GIANT = './figurer/romvesen-2.glb';
 const GIANT_ARM = './figurer/romvesen-arm.glb';
 // Hvilke monstre som er på hvert kart, der ikke kartet selv sier noe annet.

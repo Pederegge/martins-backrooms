@@ -5,7 +5,7 @@ import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { CELL } from '../verden/bane.js';
 import { FILM, shared } from '../verden/flater.js';
 import { Sway } from './fjaer.js';
-import { EYE, FACE, leanOf, livingEye, livingMouth, lidOf, mouthOf } from './liv.js';
+import { EYE, FACE, leanOf, lipsOf, livingEye, livingMouth, lidOf, mouthOf } from './liv.js';
 import { chosenApe } from './valgt.js';
 import { ink, toon } from './strek.js';
 import { sew } from './sy.js';
@@ -310,7 +310,7 @@ export function looseHead(figure) {
 }
 
 // Lyset på en figur, og alt annet materialet trenger å vite om den.
-export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uMine: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uLid: { value: lidOf() }, uLean: { value: leanOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uRot: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() }, uDye: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: new THREE.Vector2() } });
+export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uMine: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uLid: { value: lidOf() }, uLean: { value: leanOf(chosenApe()) }, uLips: { value: lipsOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uRot: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() }, uDye: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: new THREE.Vector2() } });
 
 export class Figure {
   // Med own: true får figuren sin egen kopi, så det kan være flere av samme slag i rommet.
