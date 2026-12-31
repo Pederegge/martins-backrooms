@@ -13,38 +13,110 @@ const READER = { up: 0.95, out: 0.15, wide: 0.26, high: 0.36 }; // leseren på p
 const SLOT = { side: 0.2, out: 0.07 };              // sporet på høyre side av den, der kortet skal ned
 const SWIPE = { near: 0.17, long: 0.2, waits: 8 };  // så nær sporet må kortet være, så langt må du dra det, og så mange sekunder prøver du før den tar det likevel
 export const COLOURS = ['#35d6ff', '#ffb02e', '#ff4fa0']; // fargen på kortet til hver mur, fra stranden og innover
-const [CARD, TALL] = [0.15, 0.23];                  // kortet, i meter
+export const [CARD, TALL] = [0.15, 0.23];                  // kortet, i meter
 
-// Forsiden av kortet: en ramme, et øye, streker som bare vaktene kan lese, og en brikke.
-function print(colour) {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 192, height: 296 });
+// Kortet er et ordentlig adgangskort: hvit plast med bilde av vakten, brikke og strekkode foran, og magnetstripe bak. Fargen på porten står øverst på begge sidene.
+const [ACROSS, DOWN] = [300, 460]; // bildepunkter
+function print(colour, back) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: ACROSS, height: DOWN });
   const pen = canvas.getContext('2d');
-  pen.fillStyle = '#0c1416';
-  pen.fillRect(0, 0, 192, 296);
-  pen.fillStyle = pen.strokeStyle = colour;
-  pen.fillRect(0, 0, 192, 44);
-  pen.lineWidth = 7;
-  pen.strokeRect(9, 9, 174, 278);
-  pen.beginPath(); pen.moveTo(36, 118); pen.quadraticCurveTo(96, 58, 156, 118); pen.quadraticCurveTo(96, 178, 36, 118); pen.stroke();
-  pen.beginPath(); pen.ellipse(96, 118, 9, 25, 0, 0, 7); pen.fill();
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 6; i++) if ((row * 7 + i * 5) % 4) pen.fillRect(30 + i * 14, 184 + row * 19, 8, i % 2 ? 13 : 7);
-  pen.fillStyle = '#e8c56a';
-  pen.fillRect(122, 188, 42, 42);
-  pen.fillStyle = '#6b5216';
-  for (const n of [0, 1]) { pen.fillRect(122, 200 + n * 15, 42, 3); pen.fillRect(134 + n * 15, 188, 3, 42); }
-  pen.fillStyle = '#04080a';
-  for (const s of [66, 126]) pen.fillRect(s - 15, 16, 30, 9); // hullet til kjedet
+  const box = (tone, ...at) => { pen.fillStyle = tone; pen.fillRect(...at); };
+  const [ink, dull] = ['#1b2226', '#7d868a'];
+  const eye = (x, y, r, tone, hole) => {
+    pen.fillStyle = tone;
+    pen.beginPath(); pen.moveTo(x - r, y); pen.quadraticCurveTo(x, y - r * 1.15, x + r, y); pen.quadraticCurveTo(x, y + r * 1.15, x - r, y); pen.fill();
+    pen.fillStyle = hole;
+    pen.beginPath(); pen.ellipse(x, y, r * 0.17, r * 0.5, 0, 0, 7); pen.fill();
+  };
+  box('#d9d6cb', 0, 0, ACROSS, DOWN);
+  // Skjelene og ripene etter et langt liv i et belte.
+  for (let i = 0; i < 46; i++) { pen.strokeStyle = i % 3 ? 'rgba(70,64,50,0.10)' : 'rgba(255,255,255,0.3)'; pen.lineWidth = 1 + (i % 2); const [x, y] = [(i * 97) % ACROSS, (i * 151) % DOWN]; pen.beginPath(); pen.moveTo(x, y); pen.lineTo(x + ((i * 37) % 60) - 30, y + ((i * 53) % 46)); pen.stroke(); }
+  box(colour, 0, 0, ACROSS, 104);
+  box('rgba(0,0,0,0.22)', 0, 98, ACROSS, 6);
+  pen.textAlign = 'left';
+  pen.fillStyle = ink;
+  if (back) {
+    box('#15181a', 0, 132, ACROSS, 70);
+    box('#f3f1e8', 24, 226, 252, 40);
+    pen.strokeStyle = '#2c3b66'; pen.lineWidth = 4; pen.beginPath(); pen.moveTo(40, 252); for (let i = 0; i < 9; i++) pen.quadraticCurveTo(52 + i * 18, 224 + (i % 2) * 30, 62 + i * 18, 248); pen.stroke();
+    eye(150, 338, 62, colour, '#d9d6cb');
+    for (const [i, w] of [200, 236, 170].entries()) box(dull, 30, 396 + i * 16, w, 6);
+  } else {
+    pen.font = '800 40px sans-serif';
+    pen.fillText('GUARD', 24, 90);
+    eye(248, 74, 30, ink, colour);
+    // Bildet av ham: hetta, skuldrene og to røde øyne.
+    box('#8fa3ab', 24, 126, 118, 146);
+    pen.fillStyle = '#17191c';
+    pen.beginPath(); pen.moveTo(24, 272); pen.quadraticCurveTo(30, 222, 62, 216); pen.quadraticCurveTo(50, 156, 83, 144); pen.quadraticCurveTo(116, 156, 104, 216); pen.quadraticCurveTo(136, 222, 142, 272); pen.fill();
+    pen.fillStyle = '#ff3b25';
+    for (const s of [-1, 1]) { pen.beginPath(); pen.ellipse(83 + s * 11, 184, 6, 4, s * 0.35, 0, 7); pen.fill(); }
+    pen.strokeStyle = ink; pen.lineWidth = 3; pen.strokeRect(24, 126, 118, 146);
+    // Navnet hans i skrift bare de kan lese, og brikken av gull.
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 6; i++) if ((row * 7 + i * 5) % 4) box(row ? dull : ink, 160 + i * 20, 134 + row * 24, 13, i % 2 ? 14 : 8);
+    box('#c99a3c', 166, 212, 72, 58);
+    for (const n of [0, 1]) { box('#7d5a1a', 166, 230 + n * 19, 72, 3); box('#7d5a1a', 189 + n * 23, 212, 3, 58); }
+    let x = 24;
+    for (let i = 0; x < 268; i++) { const w = 2 + ((i * 7) % 5); if (i % 2) box(ink, x, 306, w, 92); x += w + 1; }
+    pen.font = '600 25px monospace';
+    pen.fillStyle = ink;
+    pen.fillText(`${LEVELS[COLOURS.indexOf(colour)] ?? 'A'}-4471-09`, 24, 432);
+  }
   const picture = new THREE.CanvasTexture(canvas);
   picture.colorSpace = THREE.SRGBColorSpace;
   picture.anisotropy = 4;
   return picture;
 }
+const LEVELS = ['A', 'B', 'C'];
 
-// Et nøkkelkort. Begge sidene er like, så du ser hva det er uansett hvilken vei det henger.
+// Blank plast. Det lyser svakt av fargen øverst, så du finner kortet i mørket, og resten tar imot lyset fra himmelen.
+const plastic = (map, colour) => new THREE.ShaderMaterial({
+  uniforms: { map: { value: map }, uOwn: { value: new THREE.Color(colour) } },
+  vertexShader: 'varying vec2 vUv; varying vec3 vN, vW; void main() { vUv = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `uniform sampler2D map; uniform vec3 uOwn; varying vec2 vUv; varying vec3 vN, vW;
+    void main() {
+      vec3 n = normalize(vN), eye = normalize(cameraPosition - vW), back = reflect(-eye, n);
+      vec3 c = texture2D(map, vUv).rgb;
+      float band = smoothstep(0.76, 0.78, vUv.y) * step(0.0, vUv.x);
+      float shine = pow(max(dot(back, normalize(vec3(0.5, 0.62, -0.6))), 0.0), 26.0) * 0.55 + 0.16 * smoothstep(0.1, 0.8, back.y) * pow(1.0 - abs(dot(n, eye)), 1.5);
+      vec3 tone = c * vec3(0.34, 0.38, 0.45) * (0.85 + 0.3 * n.y) + c * band * 0.5 + shine * vec3(0.8, 0.9, 1.0);
+      gl_FragColor = vec4(tone, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+
+// Et nøkkelkort med runde hjørner og hull til klypa. Origo er i midten, og forsiden vender mot pluss z.
 export function keyCard(colour) {
-  const face = new THREE.MeshBasicMaterial({ map: print(colour), fog: false });
-  const edge = new THREE.MeshBasicMaterial({ color: new THREE.Color(colour).multiplyScalar(0.45), fog: false });
-  return new THREE.Mesh(new THREE.BoxGeometry(CARD, TALL, 0.009), [edge, edge, edge, edge, face, face]);
+  const [x, y, r, thick] = [CARD / 2, TALL / 2, 0.014, 0.004];
+  const s = new THREE.Shape();
+  s.moveTo(-x + r, -y).lineTo(x - r, -y).quadraticCurveTo(x, -y, x, -y + r).lineTo(x, y - r).quadraticCurveTo(x, y, x - r, y).lineTo(-x + r, y).quadraticCurveTo(-x, y, -x, y - r).lineTo(-x, -y + r).quadraticCurveTo(-x, -y, -x + r, -y);
+  const [a, b, h] = [0.02, y - 0.018, 0.0045];
+  s.holes.push(new THREE.Path().moveTo(-a, b - h).lineTo(-a, b + h).lineTo(a, b + h).lineTo(a, b - h).lineTo(-a, b - h));
+  const side = (turned) => {
+    const g = new THREE.ShapeGeometry(s, 5);
+    const { position: p, uv } = g.attributes;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / CARD + 0.5, p.getY(i) / TALL + 0.5);
+    return (turned ? g.rotateY(Math.PI) : g).translate(0, 0, turned ? -thick / 2 : thick / 2);
+  };
+  const rim = new THREE.ExtrudeGeometry(s, { depth: thick - 0.0006, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, -thick / 2 + 0.0003);
+  const m = new THREE.Mesh(side(false), plastic(print(colour, false), colour));
+  m.add(new THREE.Mesh(side(true), plastic(print(colour, true), colour)), new THREE.Mesh(rim, new THREE.MeshBasicMaterial({ color: new THREE.Color(colour).multiplyScalar(0.3), fog: false })));
+  return m;
+}
+
+// Remmen kortet henger i: en løkke av lær rundt beltet, en klype av stål og et bånd ned til hullet. Origo er der løkka sitter på beltet.
+export const STRAP = 0.062; // fra beltet og ned til toppen av kortet, i meter
+export function strap() {
+  const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  const g = new THREE.Group();
+  g.add(
+    new THREE.Mesh(look.join([box(0.042, 0.082, 0.01, 0, 0, 0.004), box(0.05, 0.012, 0.014, 0, 0.022, 0.006), box(0.05, 0.012, 0.014, 0, -0.026, 0.006)]), look.prop('#5b3a22', { light: [0.6, 0.64, 0.7] })),
+    new THREE.Mesh(look.join([
+      new THREE.CylinderGeometry(0.008, 0.008, 0.008, 12).rotateX(Math.PI / 2).translate(0, 0, 0.013), new THREE.TorusGeometry(0.012, 0.0028, 6, 16).translate(0, -0.046, 0.008),
+      box(0.016, 0.03, 0.009, 0, -0.068, 0.006), box(0.022, 0.007, 0.012, 0, -0.056, 0.006),
+    ]), look.prop('#9aa3a8', { light: [0.7, 0.75, 0.82], shine: 0.8 })),
+  );
+  return g;
 }
 
 // Én port. live er sant når leseren har strøm.
