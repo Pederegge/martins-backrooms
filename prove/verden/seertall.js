@@ -229,12 +229,12 @@ export class ArenaRatings extends Ratings {
     if (['en', 'raseri'].includes(k)) this.tilt(0.12); else if (['liv', 'evne'].includes(k)) this.tilt(-0.15);
   }
 
-  // look har i tillegg state: sverd, pause, slag eller premie. foes har name, swing (det slår nå), open (det mistet balansen) og strain.
-  turns({ state, floor, lives, time, over, boss }) {
+  // look har i tillegg state: sverd, pause, slag eller premie, og full når alle bølgene i en kort sending er tatt (tvalene.js). foes har name, swing (det slår nå), open (det mistet balansen) og strain.
+  turns({ state, floor, lives, time, over, boss, full = false }) {
     const { wave, names } = this;
     if (wave && (floor < wave || over) && !this.done) {
       this.done = true;
-      this.moment(this.book.t < SOON ? 'early' : 'final');
+      this.moment(this.book.t < SOON && !full ? 'early' : 'final');
       this.book.x = 1;
       this.wave = 0;
     } else if (this.done && floor > 0 && !over && state === 'slag') this.fresh();

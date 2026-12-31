@@ -47,7 +47,7 @@ export class PauseMenu extends MenuBoard {
     if (this.page === 'tale') this.people.voicePage.paint(write);
     if (this.page !== 'root') return;
     const [next, crew] = [nextGood(), basket()];
-    write(`\u2605 ${points()} points${crew ? `  \u00b7  Friends' basket ${crew.have}/${crew.full}` : next ? `  \u00b7  ${next.left ? `${next.name} in ${next.left}` : `Get the ${next.name}!`}` : ''}`, DOTS / 2, 114, 30, '#ffffff');
+    write(`\u2605 ${points()} points${crew && !crew.alone ? `  \u00b7  Friends' basket ${crew.have}/${crew.full}` : next ? `  \u00b7  ${next.left ? `${next.name} in ${next.left}` : `Get the ${next.name}!`}` : ''}`, DOTS / 2, 114, 30, '#ffffff');
   }
 
   // De du er sammen med: demp, blokker eller meld fra der du står.

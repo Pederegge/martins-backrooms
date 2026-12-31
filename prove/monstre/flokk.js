@@ -41,11 +41,15 @@ export const CALM = { together: 1, pause: 1, windup: 1, steady: 0, firm: 1, tric
 // Er den lammet, eller er det bare et rykk etter et slag?
 export const reels = (m) => m.hunter.stun > (m.kind.title ? FLINCH : 0) || m.opened > 0 || m.roar > 0;
 
+// De som holder avstand, står ikke i køen for å slå.
+const shy = (m) => Boolean(m.kind.spits || m.kind.throws);
+
 export class Crowd {
   // slam(at) kalles når noen slår i bakken, så spillet kan sprute støv og riste i kontrolleren.
   // onDust(sted, størrelse) er støv uten støt, og onShoot(monster, volley) sender av gårde skudd.
   constructor(scene, slam = () => {}) {
-    this.onDust = this.onShoot = this.onHeave = () => {};
+    this.onDust = this.onShoot = this.onHeave = this.onThrow = () => {};
+    this.placeOf = () => null; // hvor skytterne skal stå, se skyttere.js
     this.rocks = new Rocks(scene, (o) => { if (o.rock) slam(o, true); else if (o.burst) this.onDust(o, 0.8); });
     this.active = [];
     this.pace = { ...CALM };
@@ -72,7 +76,7 @@ export class Crowd {
     const { hunter } = m;
     this.bane = bane;
     m.rest = Math.max(0, (m.rest ?? 0) - delta);
-    if (hunter.swimming || m.kind.shoots) { if (m.attack) this.stop(m); return reached; }
+    if (hunter.swimming || m.kind.shoots || m.kind.throws) { if (m.attack) this.stop(m); return reached; }
     if (hunter.stun > 0 || m.away > 0 || m.sunk > 0 || !m.root.visible) { if (m.attack) this.stop(m); return false; }
     if (!m.attack) {
       if (hunter.state !== 'jager' || hunter.notice > 0 || m.rest > 0 || player.hidden || player.sheltered) return false;
@@ -95,7 +99,7 @@ export class Crowd {
   room(delta, monsters, player, look) {
     for (const m of monsters) {
       const { hunter, kind } = m;
-      if (m.twin || m.attack || !m.root.visible || m.sunk > 0 || m.away > 0 || hunter.stun > 0 || hunter.held || hunter.swimming || kind.shoots || m.friendly > 0) { m.berth = null; continue; }
+      if (m.twin || m.attack || !m.root.visible || m.sunk > 0 || m.away > 0 || hunter.stun > 0 || hunter.held || hunter.swimming || kind.shoots || kind.throws || m.friendly > 0) { m.berth = null; continue; }
       const behind = (hunter.x - player.x) * look.x + (hunter.z - player.z) * look.z < 0;
       m.berth ??= new Berth();
       const to = m.berth.step(delta, hunter, player, m.prey ? Math.max(PASSING, holds(kind)) : holds(kind), (x, z) => hunter.clear(x, z), behind && !player.hidden);
@@ -200,7 +204,7 @@ export class Crowd {
 
   // Du viftet mot den, og nå er det dens tur med en gang.
   provoke(m, dazed = false) {
-    if (m.attack || m.twin || m.kind.spits || (m.hunter.stun > 0 && !dazed)) return;
+    if (m.attack || m.twin || shy(m) || (m.hunter.stun > 0 && !dazed)) return;
     if (!this.active.includes(m)) this.active.push(m);
     m.rest = this.pause = m.hunter.wait = 0;
     m.hunter.ring = null;
@@ -250,7 +254,7 @@ export class Crowd {
       }
       attack.stood = [hunter.x, hunter.z];
     }
-    const ready = (m) => !m.kind.spits && !m.fetch && m.hunter.state === 'jager' && (stands(m) ? !reels(m) : m.hunter.stun <= 0) && !(m.rest > 0);
+    const ready = (m) => !shy(m) && !m.fetch && m.hunter.state === 'jager' && (stands(m) ? !reels(m) : m.hunter.stun <= 0) && !(m.rest > 0);
     const side = (m) => wrap(Math.atan2(m.hunter.x - player.x, m.hunter.z - player.z) - facing);
     const gap = (m) => Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z);
     for (const m of up) {
@@ -280,7 +284,8 @@ export class Crowd {
       const behind = Math.abs(at) > SIGHT + 0.35;
       if (m.attack) { hunter.ring = null; return; }
       const turn = this.active.includes(m) && m.clock > GROWL;
-      if (m.kind.spits) this.keepAway(m, at, away, facing, player);
+      if (m.kind.throws) hunter.ring = hunter.state === 'jager' ? this.placeOf(m, player) : null;
+      else if (m.kind.spits) this.keepAway(m, at, away, facing, player);
       else if (m.fetch) hunter.ring = m.fetch; // på vei til våpenet sitt
       else if (turn && !(behind && away < BEHIND + 0.6)) hunter.ring = null;
       else if (hunter.state === 'jager' && (away < WAIT + 2.5 || turn)) {
@@ -306,7 +311,7 @@ export class Crowd {
         if (a.hunter.clear(x, z)) { a.hunter.x = x; a.hunter.z = z; }
       }
       // Den som venter, viker når du kommer mot den.
-      if (!this.active.includes(a) && a.hunter.ring && !a.kind.spits) {
+      if (!this.active.includes(a) && a.hunter.ring && !shy(a)) {
         const [dx, dz] = [a.hunter.x - player.x, a.hunter.z - player.z];
         const d = Math.hypot(dx, dz) || 0.01;
         if (d < 1.9 && !a.fetch) {

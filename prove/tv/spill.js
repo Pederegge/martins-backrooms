@@ -1,5 +1,6 @@
 // Kortspillet i APEduction TV: skjermene. Reglene er i kort.js, studioet i lager.js, og hva som går an i app.js. Her er bare det man ser og trykker på.
 // Kampen er et kart sett ovenfra (kartet.js). Man trykker på et kort nederst og så på stedet, eller drar kortet dit. Det spilleren ser, ligger i hjørnet, se eyes i tv.js.
+import { canFilm, fileOf, save, share as shares } from './filmen.js';
 import { COMBOS, SKINS, crowdText, listOf, power, starsOf } from '../verden/tvting.js';
 import { app, store } from './app.js';
 import { CARDS, READY, RULES, STAGES, autoDeck, card, deckOf, has, messageOf, placeOf, wrong } from './kort.js';
@@ -7,6 +8,7 @@ import { rank, stars } from './lager.js';
 import { FRAME, I, back, body, costOf, face, kindOf, mon, nameOfCard, pic, priceToGet, saysOf } from './kortet.js';
 import { DYE, Field, picture } from './kartet.js';
 import { album } from './avis.js';
+import { Help } from './hjelp.js';
 import { at as frameAt, lasts } from './reprise.js';
 import { themeOf } from '../verden/klestema.js';
 
@@ -58,9 +60,14 @@ const pairs = (k) => COMBOS.some((c) => !had.has(c.k) && late.some((o) => (suits
 // Hva kortet må legges på: en plass, en av stiene, sanden, et monster eller ingenting.
 const wants = (k) => (isGear(k) ? 'plass' : k.startsWith('a_') ? (stage === 'build' ? 'sti' : 'sand') : k.startsWith('m_') ? (d?.x?.s === 'slag' ? 'monster' : null) : k === 'skall' ? (stage === 'build' ? 'sti' : 'sand') : ['liv', 'evne'].includes(k) ? 'sand' : null);
 const asks = (k) => ({ plass: GEAR[k]?.path ? 'Put it on a glowing spot on a path' : 'Put it on a glowing spot beside a path', sti: k === 'skall' ? 'Drop it on a path' : 'Put it on the path it should come down', sand: k.startsWith('a_') ? 'Put it where it should dig itself up' : 'Put it where it should land', monster: 'Put it on the monster to change' }[wants(k)] ?? '');
-const hint = (() => { let t; return (words, bad = false, ms = 2600) => { const h = $('#sier'); h.textContent = words; h.className = bad ? 'bad' : ''; clearTimeout(t); if (words && ms) t = setTimeout(() => { h.textContent = chosen ? asks(chosen.k) : ''; h.className = ''; }, ms); }; })();
-const shoutIn = (r, big1, small = '') => { r.hidden = true; void r.offsetWidth; r.innerHTML = '<b></b>'; $('b', r).textContent = big1; r.append(small); r.hidden = false; clearTimeout(r.t); r.t = setTimeout(() => { r.hidden = true; }, 2200); };
-const shout = (big1, small) => shoutIn($('#rop'), big1, small);
+const hint = (() => { let t; return (words, bad = false, ms = 2600) => { const h = $('#sier'); h.textContent = words; h.className = bad ? 'bad' : ''; clearTimeout(t); if (words && ms) t = setTimeout(() => { said = false; advise(); }, ms); said = Boolean(words); if (!words) advise(); }; })();
+// Hjelpen underveis, fra hjelp.js: ett råd om gangen, og det den peker på, lyser. En beskjed om noe du nettopp gjorde, går foran.
+const help = new Help(); let said = false;
+const NEAR = { kort: '#rad', bytte: '#bytte', start: '#aapne', mynter: '.pung', seere: '.se', kart: '#kart' };
+function advise() { const o = chosen || !stage ? null : help.hint, h = $('#sier'), at = o && $(NEAR[o.near]); for (const e of $$('.pek')) if (e !== at) e.classList.remove('pek'); at?.classList.add('pek'); if (said) return; const words = chosen ? asks(chosen.k) : o?.says ?? ''; if (h.textContent !== words) h.textContent = words; h.className = o ? 'raad' : ''; }
+const NAMES = { arena: 'Gladiator', boss: 'Boss rush', build: 'Build to survive' }; const goal = (words) => { if (words) shout(NAMES[stage], words, 6000); };
+const shoutIn = (r, big1, small = '', ms = 2200) => { r.classList.toggle('lenge', ms > 3000); r.hidden = true; void r.offsetWidth; r.innerHTML = '<b></b>'; $('b', r).textContent = big1; r.append(small); r.hidden = false; clearTimeout(r.t); r.t = setTimeout(() => { r.hidden = true; }, ms); };
+const shout = (big1, small, ms) => shoutIn($('#rop'), big1, small, ms);
 
 const gearCard = (k) => { const g = GEAR[k]; return `<button type="button" class="c help bygg ${g.path ? 'sti' : ''}" data-k="${k}" aria-label="${g.name}, ${priceOf(k)} bananas. ${g.note}"><span class="art"><span class="tn" style="background-position: 0 ${LOOKS.indexOf(k) * 25}%"></span></span>${FRAME.show}<b class="navn"><span>${g.name}</span></b><span class="pris"><b>${priceOf(k)}</b></span><span class="bunn"><span class="ord">${g.note}</span></span></button>`; };
 const building = () => stage === 'build' && tab === 0;
@@ -81,7 +88,7 @@ function dim() {
 // Det kortet vi peker på når ingen har gjort noe på en stund.
 function tipCard() { const able = (app.hand?.cards ?? []).map((k, i) => [k, i]).filter(([k]) => k && !stops(k)); const need = d.x.s !== 'slag' ? (d.x.v?.length ? null : (k) => mon(k)) : (d.v ?? 0) > 40 || d.h <= 1 ? (k) => card(k).helps : d.v < -40 ? (k) => mon(k) || k.startsWith('m_') || k === 'raseri' : null; return need ? able.find(([k]) => need(k))?.[1] ?? -1 : -1; }
 
-const drop = () => { chosen = null; if (!$('#sier').className) hint(''); };
+const drop = () => { chosen = null; if (!said || !$('#sier').className) hint(''); };
 function choose(k, i) {
   idle = 0; spot = null; built();
   if (swapping) { swapMode(false); if (i === 'boss' || isGear(k)) return; if (app.swap(i)) buzz(10); else hint('You can swap again in a moment', true); return; }
@@ -127,7 +134,7 @@ function target(px, py, k = chosen?.k) {
 }
 const here = (e) => { const r = $('#kart').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; return x > 0 && y > 0 && x < r.width && y < r.height ? [x, y] : null; };
 // Kartet og det spilleren ser, bytter plass. Rammen er den samme, så bildet slipper å bygges på nytt.
-function swap() { big = big === 'kart' ? 'oyne' : 'kart'; for (const k of ['kart', 'oyne']) { $(`#${k}`).classList.toggle('stor', big === k); $(`#${k}`).classList.toggle('liten', big !== k); } $('#bytte').setAttribute('aria-label', big === 'kart' ? "Make the player's view big" : 'Make the map big'); field?.fit(); if (big !== 'kart') { drop(); spot = null; built(); dim(); } share(); }
+function swap() { big = big === 'kart' ? 'oyne' : 'kart'; for (const k of ['kart', 'oyne']) { $(`#${k}`).classList.toggle('stor', big === k); $(`#${k}`).classList.toggle('liten', big !== k); } $('#bytte').setAttribute('aria-label', big === 'kart' ? "Make the player's view big" : 'Make the map big'); field?.fit(); if (big !== 'kart') { help.did('oyne'); drop(); spot = null; built(); dim(); } share(); }
 // Når spillet selv tegner kartet, ligger rammen bak alt, og får vite hvilket bilde som er stort, hvilket utsnitt av kartet som vises, og hvor det lille bildet er. Lerretet over har bare merkene.
 const cutOf = () => { if (!field?.w) return null; const { ox, oy, k, w, h } = field, m = $('#midten').getBoundingClientRect(), t = $(big === 'kart' ? '#oyne' : '#kart').getBoundingClientRect(), n = (v) => Math.round(v * 100) / 100; return { stor: big, kart: [-ox / k, -oy / k, w / k, h / k].map(n), liten: $('#oyne').hidden || $('#spill').classList.contains('drar') ? null : [t.left - m.left, t.top - m.top, t.width, t.height].map(n) }; };
 function share() { const c = cutOf(), key = JSON.stringify(c); if (c && key !== share.key) { share.key = key; link.cut?.(c); } }
@@ -217,12 +224,12 @@ function volleys(was) { if (!was?.x?.d?.length) return; for (const m of d.m) { c
 const named = (n = d.e) => (stage === 'boss' ? `Boss ${n}` : `Wave ${n}`);
 function pause() {
   $('#spill').classList.toggle('velger', chosen !== null);
-  const p = $('#pause'), { s } = d.x, calm = s !== 'slag' && !chosen && spot === null; p.hidden = !calm || !$('#gjett').hidden; if (p.hidden) return;
+  const p = $('#pause'), { s } = d.x, calm = s !== 'slag' && !chosen && spot === null; p.hidden = !calm || !$('#gjett').hidden || clockNow() - wonAt < 9; if (p.hidden) return;
   const v = d.x.v ?? [], build = stage === 'build', most = stage === 'boss' ? 2 : 3; $('span', p).textContent = d.z ? 'Paused' : s === 'sverd' ? 'Waiting for the sword' : s === 'premie' && !build ? 'The ape picks a prize' : build ? '' : v.length ? `${v.length} of ${most} waiting` : d.x.b && stage === 'arena' ? 'Boss wave next' : 'Pick who comes next';
   $('#aapne').hidden = s !== 'pause'; $('#aapne').textContent = `Start ${named(d.e + 1).toLowerCase()} (${d.x.w})`; const l = $('.roligere', p); l.hidden = !(build && d.x.l?.[1]); if (!l.hidden) l.textContent = `Level ${d.x.l[0]}`;
 }
 function numbers(was) {
-  if (d.f) $('#seere').textContent = crowdText(d.f[0]); if (d.y && d.y[0] !== was?.y?.[0]) { const [, words, n] = d.y, h = $('#hvorfor'); h.textContent = `${n ? (n > 0 ? '+' : '−') + crowdText(Math.abs(n)) + ' ' : ''}${words}`; h.className = n < 0 ? 'ned' : ''; }
+  if (d.f) $('#seere').textContent = crowdText(d.f[0]); if (d.y && d.y[0] !== numbers.why && clockNow() - (numbers.at ?? -9) > 3) { numbers.why = d.y[0]; numbers.at = clockNow(); const [, words, n] = d.y, h = $('#hvorfor'); h.textContent = `${n ? (n > 0 ? '+' : '−') + crowdText(Math.abs(n)) + ' ' : ''}${words}`; h.className = n < 0 ? 'ned' : ''; }
   const a = d.x.a ?? 0, g = $('#gira'); $('i', g).style.transform = `scaleX(${a / 100})`; $('b', g).textContent = MOOD.find(([n]) => a >= n)[1]; g.classList.toggle('vill', a > 79); $('[role=meter]', g).setAttribute('aria-valuenow', a);
   const n = Math.max(1, d.e), goal = d.x.u?.[2]; const html = stage === 'build' ? `<span aria-label="${d.x.g[0]} golden coconuts"><i class="nut"></i>${d.x.g[0]}</span><span aria-label="${d.x.g[2]} bananas"><i class="ban"></i>${d.x.g[2]}</span><span aria-label="Wave ${n}">${n > 5 ? n : `${n}/5`}</span>` : `<span class="hj" aria-label="${d.h} lives">${I.hjerte}${d.h}</span><span aria-label="${named(n)}">${stage === 'boss' ? `${n}${goal ? `/${goal}` : ''}` : `W${n}`}</span>`; if (html !== numbers.html) { numbers.html = html; $('#stand').innerHTML = html; }
 }
@@ -236,40 +243,44 @@ function view(now) {
   if (d.x.c && d.x.c !== chiefs.at(-1)) chiefs.push(d.x.c); idle++;
   field.set(d); field.crowd = d.x.a ?? 0; field.board = field.crowd > 79 ? 'WILD!' : named(Math.max(1, d.x.s === 'slag' ? d.e : d.e + 1)).toUpperCase(); numbers(was);
   if (chosen && (stops(chosen.k) || (!isGear(chosen.k) && chosen.i !== 'boss' && app.hand?.cards[chosen.i] !== chosen.k))) { const why = stops(chosen.k); drop(); if (why) hint(why, true); }
-  if (row.key !== keyOf()) row(); else dim(); if (spot !== null) built(); pause(); naa();
+  if (row.key !== keyOf()) row(); else dim(); if (spot !== null) built(); pause(); naa(); if (!levels && !open() && clockNow() - wonAt > 9) help.see(d, app.hand?.cards ?? []); advise();
   if (!was?.x) return; const lives = (o) => (stage === 'build' ? o.x.g[0] : o.h), home2 = stage === 'build' ? [61, 114] : d.p[0] ?? [33, 33], less = lives(was) - lives(d);
   if (less > 0 && less < 9) { field.say(home2[0], home2[1], stage === 'build' ? `-${less}` : '-1 life', '#ff8d7c', 1.5); field.shake = 8; buzz([40, 30, 40]); } else if (less < 0 && was.e === d.e) field.say(home2[0], home2[1], '+1', '#a8f07a', 1.5);
   if (stage === 'build') { volleys(was); const more = d.x.g[2] - was.x.g[2]; if (more > 0 && d.n > was.n) field.say(home2[0], home2[1] + 3, `+${more}`, '#ffe27a', .3); }
+  if (levels && !d.x.l?.[1]) { levels(); hint(`They started already. Level ${d.x.l?.[0] ?? 2}`, false, 4000); }
   if (d.x.s === was.x.s) return;
-  if (d.x.s === 'slag') { shout(d.x.c ? 'Here comes the boss!' : stage === 'build' && d.x.b ? 'The GIANT is coming!' : named(), stage === 'build' ? 'Hold the nest' : 'Lay cards while they fight'); buzz(20); } else if (was.x.s === 'slag') { shout(was.x.c ? 'Boss down!' : `${named()} beaten!`, stage === 'build' ? 'More bananas. Build!' : 'Pick who comes next'); buzz(30); }
+  if (d.x.s === 'slag' && ['replay', 'aviser', 'slutt'].includes(open()) && !ending) { page(null); later(); }
+  if (d.x.s === 'slag') { shout(d.x.c ? 'Here comes the boss!' : stage === 'build' && d.x.b ? 'The GIANT is coming!' : named(), stage === 'build' ? 'Hold the nest' : 'Lay cards while they fight'); buzz(20); } else if (was.x.s === 'slag' && stage === 'build' && d.e === 5 && d.x.g[0] > 0) { wonAt = clockNow(); help.pause(); shout(WINS[(d.x.l?.[0] ?? 2) - 1], 'All five waves beaten. You did it!', 7000); $('#gjett').hidden = true; field.ring(61, 114, '#ffd06a', 6); field.poof(61, 114, '#ffd06a', 40); buzz([40, 60, 40, 60, 120]); $('#pause').hidden = true; } else if (was.x.s === 'slag') { shout(was.x.c ? 'Boss down!' : `${named()} beaten!`, stage === 'build' ? 'More bananas. Build!' : 'Pick who comes next'); buzz(30); }
 }
 
 // Kartet bygges når apen kommer inn, og hver gang det blir et annet sted.
 function setting(where) {
   stage = where; at = where; stand.deck = null; tab = 0; late = []; idle = 0; numbers.html = ''; spot = null; built(); chosen = null; $('#gjett').hidden = true; $('#rop').hidden = true; if (swapping) swapMode(false); hint(''); if (big !== 'kart') swap();
   $('#spill').className = where; const c = document.createElement('canvas'); $('#kart canvas').replaceWith(c); field = new Field(c, where, look()); Object.assign(field, { fresh: {}, glow: under, over: above, lean, live: $('#midten').classList.contains('levende'), fitted: share }); share();
-  row(); if (where === 'build' && d.x.l?.[1] && asked !== run) grades(); else hint(where === 'build' ? 'Drag a tower out to a glowing spot' : 'Drag a monster out onto the sand', false, 6000);
+  row(); if (where === 'build' && d.x.l?.[1] && asked !== run) grades(); else goal(help.start(where));
 }
-function leaves() { stage = null; field = null; chosen = null; spot = null; if (swapping) swapMode(false); $('#nivaa').className = 'valg2'; $('#spill').inert = false; }
+function leaves() { levels = null; stage = null; field = null; chosen = null; spot = null; if (swapping) swapMode(false); $('#nivaa').className = 'valg2'; $('#spill').inert = false; }
 // Hvor vanskelig det skal være. Kan endres fram til den første bølgen.
 function grades() {
   let level = d?.x?.l?.[0] ?? 2; const box = $('#nivaa'); box.innerHTML = `<div class="board"><h1>How hard?</h1><p>Five waves, and a giant at the end. The harder it is, the more people watch, and the bigger the win.</p><div class="grader">${LEVELS.map(([name, says, tone], i) => `<button type="button" data-l="${i + 1}" aria-pressed="${i + 1 === level}" style="--g: ${tone}"><b>${name}</b><span>${says}</span><em>If you win<span>${I.stjerne.repeat(i + 1)}</span></em></button>`).join('')}</div><button type="button" class="key">Start building</button></div>`; box.className = 'valg2 paa'; box.scrollTop = 0; $('#spill').inert = true;
-  box.onclick = (e) => { const b = e.target.closest('[data-l]'); if (b) { level = Number(b.dataset.l); $$('[data-l]', box).forEach((o) => o.setAttribute('aria-pressed', o === b)); buzz(8); } else if (e.target.closest('.key')) { app.tell?.({ a: 'gjor', k: 'niva', v: level }); asked = run; box.className = 'valg2'; $('#spill').inert = Boolean(open()); hint('Drag a tower out to a glowing spot', false, 6000); } };
+  levels = () => { levels = null; asked = run; box.className = 'valg2'; $('#spill').inert = Boolean(open()); goal(help.start('build')); };
+  box.onclick = (e) => { const b = e.target.closest('[data-l]'); if (b) { level = Number(b.dataset.l); $$('[data-l]', box).forEach((o) => o.setAttribute('aria-pressed', o === b)); buzz(8); } else if (e.target.closest('.key')) { app.tell?.({ a: 'gjor', k: 'niva', v: level }); levels(); } };
 }
 
 app.on('er', view); app.on('kort', () => { idle = 0; if (stage) row(); });
 app.on('spilt', ({ k, ok, why }) => { if (!stage) return; if (!ok) { hint(why, true); return; } late = [...late.filter((o) => clockNow() - o.t < 20), { k, t: clockNow() }]; const says = { liv: 'The extra life is out there', evne: 'The power card is out there', skall: 'Banana peel is out', raseri: 'Now they are angry!', jubel: 'Listen to that crowd!', tips: 'Bananas on the way', nott: 'One more golden coconut' }[k]; if (says) hint(says); else if (k.startsWith('m_') && d.x.s === 'slag') hint(`${nameOfCard(k)}! Look at it now`); else if (mon(k)) hint(d.x.s === 'slag' ? `${nameOfCard(k)} is coming in` : `${nameOfCard(k)} waits for the next one`); });
 app.on('kombo', ({ k, fresh }) => { had.add(k); if (stage) shout('Combo!', `${COMBOS.find((c) => c.k === k).name}${fresh ? '. New one: +1 star' : ''}`); buzz([20, 40, 20]); });
-app.on('bok', (b) => { book = b; if (b.r !== run) { run = b.r; late = []; had = new Set(); chiefs = []; } });
-app.on('slutt', (s) => { mine.shows++; keep(); if (!s.real) return; ending = true; clearTimeout(ending.t); setTimeout(() => { ending = false; if (document.body.dataset.page === 'vent') return; after(s); }, leaving ? 0 : 1500); });
+app.on('bok', (b) => { book = b; if (b.r !== run) { if (kept) kept.films ??= link.reel().top(); link.reel().clear(); run = b.r; late = []; had = new Set(); chiefs = []; } });
+app.on('slutt', (s) => { mine.shows++; keep(); if (!s.real) { setTimeout(() => link.more?.(), 1600); return; } kept = Object.assign(s, { run, where: at }); ending = true; clearTimeout(ending.t); setTimeout(() => { ending = false; if (document.body.dataset.page === 'vent') return; if (d?.x?.s === 'slag') later(); else after(s); }, leaving ? 0 : 1500); });
 app.on('minne', () => { if (open() === 'start') front(); });
 // Gjetningene: litt budsjett for å ha rett.
 app.on('gjett', ({ what, words, answers, right }) => { const box = $('#gjett'); if (what === 'spor') { box.innerHTML = `<p>${words}</p><button type="button" data-ja>${answers[0]}</button><button type="button" data-nei>${answers[1]}</button>`; box.hidden = false; } else if (what === 'svart') { box.innerHTML = '<p>Let us see...</p>'; setTimeout(() => { box.hidden = true; }, 1500); } else { box.hidden = true; if (what === 'fasit' && stage) hint(right ? 'You guessed right! More coins' : 'Wrong guess this time'); } });
-let ending = false, leaving = false;
+let ending = false, leaving = false, wonAt = -99, kept = null, halt = null, levels = null;   // den siste sendingen, som ligger i menyen, det som stopper reprisen, og det som lukker spørsmålet om nivå
+const later = () => hint('The replay and papers wait in the menu', false, 5000);
 const goals = (b) => `<ul class="maal">${listOf(b).map((s) => `<li class="${s.much(b) >= 1 ? 'on' : ''}">${I.stjerne}<span>${s.words}</span><b>${s.says(b)}</b></li>`).join('')}</ul>`;
 const open = () => $('.ark.paa')?.id ?? null;
 // Apen er i kamp mens du ser på noe annet.
-const naa = () => { $('#naa').hidden = !(d?.x?.s === 'slag' && ['kortene', 'replay', 'aviser', 'slutt'].includes(open())) || ending; };
+const naa = () => { $('#naa').hidden = !(d?.x && (d.x.s === 'slag' || (run && run !== kept?.run)) && ['kortene', 'replay', 'aviser', 'slutt', 'filmen'].includes(open())) || ending; };
 const home = () => { if (!app.live) { page(null); link.page('kode'); } else if (d?.x) page(null); else front(); };
 
 // --- Etter sendingen: reprise, aviser og stjerner ---
@@ -278,10 +289,10 @@ function after(s) {
   link.page('spill'); const clips = s.clips.filter((c) => c.frames.some((f) => f.d.x));
   if (!clips.length) { press(s); return; }
   const box = $('#replay'); box.innerHTML = `<header><h2>The best moments</h2><span class="nr"></span></header><div class="scenen"><canvas></canvas><span class="rep">Replay</span><div class="rop2" hidden></div></div><footer><p><b></b></p><button type="button" class="quiet">Skip</button></footer>`; page('replay');
-  let show = null, c = 0, i = 0, stop = false; const done = () => { if (stop) return; stop = true; clearInterval(timer); if (show) show.gone = true; press(s); };
+  let show = null, c = 0, i = 0, stop = false; const done = () => { if (stop) return; stop = true; halt(); press(s); };
   const start = () => { if (show) show.gone = true; const q = clips[c], sheet = document.createElement('canvas'); $('.scenen canvas', box).replaceWith(sheet); show = new Field(sheet, placeOf(q.frames.find((f) => f.d.x).d), look()); show.lean = lean; $('.nr', box).textContent = `${c + 1} of ${clips.length}`; $('footer p', box).innerHTML = `<b></b><br>+${crowdText(q.gain)} viewers`; $('footer b', box).textContent = q.words; };
   let told = false; start(); const timer = setInterval(() => { const q = clips[c], now = i * .12; if (now < lasts(q)) { const f = frameAt(q, now); if (f.x) { show.set(f); show.crowd = f.x.a ?? 0; show.board = 'REPLAY'; } if (f.now && !told) { told = true; shoutIn($('.rop2', box), q.words, `+${crowdText(q.gain)}`); } i++; } else if (now > lasts(q) + 1.4) { i = 0; told = false; if (++c >= clips.length) done(); else start(); } else i++; }, 120);
-  $('footer button', box).onclick = done;
+  halt = () => { halt = null; stop = true; clearInterval(timer); if (show) show.gone = true; }; $('footer button', box).onclick = done;
 }
 function press(s) {
   const box = $('#aviser'); const n = starsOf(s.book);
@@ -290,13 +301,46 @@ function press(s) {
 }
 function result(s) {
   const money = purse(); const locked = CARDS.filter((c) => (c.places.includes(at) || (c.kind === 'bosses' && at !== 'build')) && !own()[c.k] && priceToGet(c.k)).sort((a, b) => priceToGet(a.k) - priceToGet(b.k)); const can = locked.filter((c) => priceToGet(c.k) <= money); const from = can.length >= 3 ? can : locked; const turn = (l, n) => l[(mine.shows + n) % Math.max(1, l.length)]; const three = [...new Set([turn(from.filter((c) => c.k.startsWith('a_')), 0), turn(from.filter((c) => !mon(c.k)), 0), turn(from.filter((c) => c.kind === 'bosses' && priceToGet(c.k) < 12), 0), ...from].filter(Boolean).map((c) => c.k))].slice(0, 3);
-  const all = s.got + (s.bonus ?? 0), box = $('#slutt'); box.innerHTML = `<div class="rull"><div class="board ${s.bonus ? 'seier' : ''}">${s.bonus ? `<h1>${WINS[s.bonus - 1]}</h1><div class="stj">${Array.from({ length: s.bonus }, (_, n) => I.stjerne.replace('<svg', `<svg style="--n:${n}"`)).join('')}</div><p>You held the nest on <b>${LEVELS[s.bonus - 1][0]}</b>. ${s.bonus} extra ${s.bonus === 1 ? 'star' : 'stars'}!</p>` : `<h1>${all ? `${all} ${all === 1 ? 'star' : 'stars'} tonight` : 'Off the air'}</h1>`}${goals(s.book)}${s.awards.length ? `<p><b>New prize:</b> ${s.awards.map((w) => w.name).join(', ')}</p>` : ''}<p class="kasselinje">You have ${starry(money)}</p>${three.length ? `<h2>${can.length ? 'Pick a new card' : 'Coming up'}</h2><div class="tre">${three.map((k) => face(k, { get: true, cls: priceToGet(k) > money ? 'vent' : '' })).join('')}</div>` : ''}<button type="button" class="key" data-igjen>${app.live ? 'One more show' : 'Done'}</button><button type="button" class="quiet" data-hjem>My cards</button></div></div>`;
-  page('slutt'); if (s.bonus && result.last !== s) party(s.bonus); result.last = s; box.onclick = (e) => { const c = e.target.closest('.c'); if (c) one(c.dataset.k, 'slutt'); else if (e.target.closest('[data-igjen]')) home(); else if (e.target.closest('[data-hjem]')) deckPage('stokk'); };
+  const all = s.got + (s.bonus ?? 0), box = $('#slutt'); box.innerHTML = `<div class="rull"><div class="board ${s.bonus ? 'seier' : ''}">${s.bonus && s.book.w === 'arena' ? `<h1>${link.solo?.() ?? 'The ape'} made it!</h1><p>All the waves are down. One extra star! The next show is harder.</p>` : s.bonus ? `<h1>${WINS[s.bonus - 1]}</h1><div class="stj">${Array.from({ length: s.bonus }, (_, n) => I.stjerne.replace('<svg', `<svg style="--n:${n}"`)).join('')}</div><p>You held the nest on <b>${LEVELS[s.bonus - 1][0]}</b>. ${s.bonus} extra ${s.bonus === 1 ? 'star' : 'stars'}!</p>` : `<h1>${all ? `${all} ${all === 1 ? 'star' : 'stars'} tonight` : 'Off the air'}</h1>${link.solo?.() ? `<p>${link.solo()} remembers what happened. Try again!</p>` : ''}`}${goals(s.book)}${basketOf()}${s.awards.length ? `<p><b>New prize:</b> ${s.awards.map((w) => w.name).join(', ')}</p>` : ''}<p class="kasselinje">You have ${starry(money)}</p>${three.length ? `<h2>${can.length ? 'Pick a new card' : 'Coming up'}</h2><div class="tre">${three.map((k) => face(k, { get: true, cls: priceToGet(k) > money ? 'vent' : '' })).join('')}</div>` : ''}<button type="button" class="key" data-igjen>${app.live ? 'One more show' : 'Done'}</button>${filmsOf(s).length ? '<button type="button" class="quiet" data-film>Make a film to share</button>' : ''}<button type="button" class="quiet" data-hjem>My cards</button></div></div>`;
+  page('slutt'); if (s.bonus && result.last !== s) party(s.bonus); result.last = s; box.onclick = (e) => { const c = e.target.closest('.c'); if (c) one(c.dataset.k, 'slutt'); else if (e.target.closest('[data-igjen]')) home(); else if (e.target.closest('[data-film]')) films(s); else if (e.target.closest('[data-hjem]')) deckPage('stokk'); };
+}
+
+// Kurven alle i rommet fyller sammen. Den på mobilen legger i sin del når den har vært med på en runde, se verden/felleskurv.js.
+let shared = null;
+const inBasket = ([have, full, each, done, left, gift]) => `<p><b>Your basket</b><span>${have} of ${full}</span></p><div class="lages"><i style="transform:scaleX(${Math.min(1, have / full)})"></i></div><small>${done ? 'You have filled all of today. More tomorrow!' : gift && left === 1 ? `Fill it together. Next up for all of you: ${gift}` : `You all fill it, you too. Full means ${each} points each`}</small>`;
+const basketOf = () => (shared ? `<div class="kurv">${inBasket(shared)}</div>` : '');
+app.on('er', ({ kurv }) => {
+  const was = shared; shared = Array.isArray(kurv) && kurv.length === 6 && kurv.slice(0, 5).every(Number.isFinite) && kurv[1] > 0 ? [...kurv.slice(0, 5), String(kurv[5]).replace(/[^\w' -]/g, '').slice(0, 40)] : null;
+  if (!shared || String(was) === String(shared)) return;
+  if (was && shared[0] < was[0] - was[1] / 4 && was[0] > was[1] / 3) { shout('Basket full!', `${shared[2]} points for each of you`); buzz([20, 40, 20, 40, 60]); }
+  for (const box of $$('.kurv')) box.innerHTML = inBasket(shared);
+});
+
+// Filmen å dele: velg et øyeblikk, vent mens den lages, og se den før du deler den. Den lages på mobilen, se filmen.js.
+const filmsOf = (s) => (canFilm() ? s.films ?? link.reel().top() : []);
+function films(s) {
+  const clips = filmsOf(s), box = $('#filmen'); let file = null, url = null, busy = false;
+  const board = (words) => { box.innerHTML = `<div class="rull"><div class="board">${words}</div></div>`; };
+  const pick = () => { busy = false; board(`<h1>Make a film</h1><p>The game films it again with a new camera. No names, voices or codes.</p><div class="velg">${clips.map((c, i) => `<button type="button" class="${i ? 'quiet' : 'key'}" data-klipp="${i}">${c.words}<small>+${crowdText(c.gain)} viewers</small></button>`).join('')}</div><button type="button" class="quiet" data-ut>Back</button>`); };
+  const make = async (clip) => {
+    busy = true; board('<h1>Filming</h1><p>Keep this page open. It takes about 20 seconds.</p><div class="lages"><i></i></div>');
+    try {
+      const blob = await link.film(clip, (p) => { const bar = $('.lages i', box); if (bar) bar.style.transform = `scaleX(${p})`; });
+      busy = false; file = fileOf(blob); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
+      board(`<video src="${url}" playsinline autoplay loop controls></video><button type="button" class="key" data-del>Share</button><button type="button" class="quiet" data-lagre>Save to this device</button>${clips.length > 1 ? '<button type="button" class="quiet" data-annen>Pick another moment</button>' : ''}<button type="button" class="quiet" data-ut>Back</button>`);
+    } catch { busy = false; board('<h1>No film this time</h1><p>This phone or computer could not make it.</p><button type="button" class="quiet" data-ut>Back</button>'); }
+  };
+  box.onclick = (e) => {
+    const c = e.target.closest('[data-klipp]'), on = (k) => e.target.closest(`[data-${k}]`);
+    if (busy) return;
+    if (c) make(clips[c.dataset.klipp]); else if (on('del')) shares(file); else if (on('lagre')) save(file); else if (on('annen')) pick(); else if (on('ut')) result(s);
+  };
+  pick(); page('filmen');
 }
 
 // --- Forsiden og kortene mine ---
 
-const page = (id) => { if (id) link.page('spill'); $$('.ark').forEach((e) => e.classList.toggle('paa', e.id === id)); if (id) $(`#${id} .rull`)?.scrollTo(0, 0); $('#spill').inert = Boolean(id); naa(); };
+const page = (id) => { if (!id) link.more?.(); if (id !== 'replay') halt?.(); if (id) link.page('spill'); $('#naa').textContent = d?.x?.s === 'slag' ? 'They are fighting! Watch' : 'They are back! Watch'; $$('.ark').forEach((e) => e.classList.toggle('paa', e.id === id)); if (id) $(`#${id} .rull`)?.scrollTo(0, 0); $('#spill').inert = Boolean(id); naa(); };
 const same = (a, b) => [...a].sort().join() === [...b].sort().join();
 const readyDeck = (r) => autoDeck(at, own(), r.mix); const deck = () => deckOf(store.now, at);
 const SAYS = { jevn: 'Monsters and help in balance. Start here.', fest: 'As many monsters as we could fit.', snill: 'Plenty of help for the ape.' };
@@ -349,8 +393,8 @@ function one(k, from) {
   box.onclick = (e) => { if (e.target.closest('[data-kjop]')) { if (store.buy(k)) { if (k.startsWith('b_')) store.lead(k); if (stand.deck === null) stand.deck = [...deck()]; box.classList.remove('paa'); buzz([20, 40, 20]); if (from === 'slutt') { result(result.last); } else deckPage('stokk', $('#kortene .rull')?.scrollTop ?? 0); } return; } if (e.target.closest('[data-av]') || !e.target.closest('.midt > *')) { box.classList.remove('paa'); if (from === 'spill') { page(null); } } };
 }
 function menu() {
-  const box = $('#ett'), sees = mine.eyes !== false; drop(); box.innerHTML = `<div class="midt"><h2>The show goes on</h2>${book ? `<div class="board"><h2>Tonight's stars</h2>${goals(book)}</div>` : ''}<div class="kn"><button type="button" class="key" data-av>Back to the fight</button><button type="button" class="quiet" data-kort>My cards</button><button type="button" class="quiet" data-ser>${sees ? 'Hide' : 'Show'} the player's eyes</button><button type="button" class="quiet" data-slutt>Leave the studio</button></div></div>`; box.classList.add('paa'); $('#spill').inert = true;
-  box.onclick = (e) => { if (e.target.closest('[data-slutt]')) { box.classList.remove('paa'); page(null); link.leave(); } else if (e.target.closest('[data-kort]')) deckPage('stokk'); else if (e.target.closest('[data-ser]')) { mine.eyes = !sees; keep(); if (big !== 'kart') swap(); page(null); } else if (e.target.closest('[data-av]')) page(null); };
+  const box = $('#ett'), sees = mine.eyes !== false; drop(); box.innerHTML = `<div class="midt"><h2>The show goes on</h2>${book ? `<div class="board"><h2>Tonight's stars</h2>${goals(book)}</div>` : ''}${basketOf()}<div class="kn"><button type="button" class="key" data-av>Back to the fight</button><button type="button" class="quiet" data-hjelp>How to play</button><button type="button" class="quiet" data-kort>My cards</button>${kept ? '<button type="button" class="quiet" data-forrige>Last show</button>' : ''}<button type="button" class="quiet" data-ser>${sees ? 'Hide' : 'Show'} the player's eyes</button><button type="button" class="quiet" data-slutt>Leave the studio</button></div></div>`; box.classList.add('paa'); $('#spill').inert = true;
+  box.onclick = (e) => { if (e.target.closest('[data-slutt]')) { box.classList.remove('paa'); page(null); link.leave(); } else if (e.target.closest('[data-kort]')) deckPage('stokk'); else if (e.target.closest('[data-hjelp]')) { const words = help.again(); page(null); goal(words); } else if (e.target.closest('[data-forrige]')) after(kept); else if (e.target.closest('[data-ser]')) { mine.eyes = !sees; keep(); if (big !== 'kart') swap(); page(null); } else if (e.target.closest('[data-av]')) page(null); };
 }
 $('#meny').onclick = menu; $('#aapne').onclick = () => { app.openGate(); buzz(20); }; $('#pause .roligere').onclick = grades;
 
@@ -366,7 +410,7 @@ document.addEventListener('error', ({ target: e }) => { if (e.tagName === 'IMG' 
 
 // Svarene fra spillet på det som bygges, og det som skjedde på kartet.
 function did(m) {
-  if (!field || !d?.x) return; const { k, x, z, i } = m, there = Number.isFinite(x) && x > 0;
+  help.did(m.k); if (!field || !d?.x) return; const { k, x, z, i } = m, there = Number.isFinite(x) && x > 0;
   if (k === 'bygg') { field.fresh[i] = field.time; delete field.ends[i]; field.poof(x, z, '#ffe2a8', 12); hint(''); }
   else if (k === 'opp') { const b = d.x.d.find((o) => o[5] === i); field.fresh[i] = field.time; const n = b ? Object.keys(GEAR[b[2]].ends).indexOf(m.t) : -1; if (n >= 0) field.ends[i] = n; if (b) field.ring(b[0], b[1], '#ffd06a', 3); }
   else if (k === 'niva') hint(`${LEVELS[m.v - 1]?.[0] ?? 'Level'} it is`); else if (k === 'raseri') { field.shake = 8; shout('They are ANGRY!'); } else if (k === 'jubel') shout('Listen to that crowd!');
@@ -389,5 +433,5 @@ export const spill = {
   // Tegner spillet kartet selv? Da skjules bakgrunnen, figurene og tårnene våre.
   live(on) { $('#midten').classList.toggle('levende', on); if (field) field.live = on; if (!on) share.key = ''; },
   get cut() { const c = cutOf(); share.key = JSON.stringify(c); return c; },
-  get field() { return field; }, after, front,
+  get field() { return field; }, after, front, films,
 };
