@@ -24,7 +24,11 @@ const STORIES = {
   klem: [['You four always\nstick together.', 2.8, PIP, 'latter']],
   ufo: [['What is THAT?', 1.6, PIP, 'redd', 'redd'], ['That is not the moon!', 1.6, BO, 'redd', 'redd']],
   // Mango slipper ut av buret og viser deg lobbyen, se mangobur.js.
-  fri: [['Free! Thank you!', 1.8, 'mango', 'latter'], ['I am Mango!', 1.6], ['I do not know\nwhy we are here.', 2.6, null, null, 'urolig'], ['I think the aliens\nare testing us!', 2.8, null, null, 'urolig'], ['But why take your legs?\nStrange test.', 2.8, null, null, 'urolig'], ['You have a bracelet too!\nIt can give you powers.', 2.8], ['We just need to find\nmemory cards for it.', 2.6], ['Come on!\nI will show you around.', 2.4]],
+  fri: [['Free! Thank you!', 1.8, 'mango', 'latter'], ['I am Mango!', 1.6], ['I do not know\nwhy we are here.', 2.6, null, null, 'urolig'], ['I think the aliens\nare testing us!', 2.8, null, null, 'urolig'], ['But why take your legs?\nStrange test.', 2.8, null, null, 'urolig'], ['You have a bracelet too!\nIt can give you powers.', 2.8], ['We just need to find\nmemory cards for it.', 2.6]],
+  // Så spør den hva dere skal gjøre først, se mangovalg.js. Den ene går rett til døra, den andre er omvisningen.
+  valg: [['Help our friends?\nOr look around first?', 3]],
+  hjelp: [['Yes! Follow me!', 1.8, 'mango', 'jubel']],
+  titt: [['Come on!\nI will show you around.', 2.4]],
   garderobe: [['The wardrobe! Try on\nanyone you have met.', 2.8]],
   portaler: [['These doors are games.\nWalk right in!', 2.8], ['Ape battles! Coconut fights!\nMore doors open soon!', 2.8, 'mango', 'latter']],
   stue: [['And a sofa with TV games!\nMy favourite.', 2.6]],
