@@ -359,7 +359,7 @@ function closes(f, t, delta) {
   for (const [i, g] of f.crew.entries()) {
     const far = ENDS[i] + RUNS * (LASTS - t);
     const [at, to] = [f.siege.trek(far), f.siege.trek(far - 1)];
-    const aside = [0, 0.9, -0.8, 0.4][i];
+    const aside = [0, 0.9, -0.8, 0.4, -0.5][i];
     g.time += delta;
     g.heading = Math.atan2(to.x - at.x, to.z - at.z);
     Object.assign(g, { x: at.x + aside * Math.cos(g.heading), z: at.z - aside * Math.sin(g.heading) });
