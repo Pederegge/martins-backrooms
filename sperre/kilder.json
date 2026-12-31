@@ -1,11 +1,19 @@
 [
   {
+    "navn": "Fantasylydene til buen og sverdet",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 490556 (Paveroux), 95260 (Department64), 676988 (NearTheAtmoshphere), 559079 (Nox_Sound), 886823 (Qvantor), 384918 (Ali_6868), 394180 (saturdaysoundguy), 542559 (matthewHoldenSound), 536068 (EminYILDIRIM), 394004 (DigPro120), 534956 (JoeDinesSound), 205938 (Twisted_Euphoria), 802473 (Sadiquecat), 179996 (calvarychurchatlanta), 507470 (Danjocross), 507466 (Danjocross), 581594 (SamsterBirdies), 468695 (ethanchase7744), 591155 (ultraaxvii), 471095 (spycrah), 518992 (Amaiguri), 574821 (Wenpire), 882994 (Ontrar-dd), 825864 (Alliare), 211072 (taylorb_123). Klang, luft og tyngde er regnet ut fra bunnen av",
+    "lisens": "CC0",
+    "bevis": "Lisensen er sett på siden til hvert opptak 31.12.2026. fantasi.py og opptakene i prosjektmappen musikk/vaapen-31-12",
+    "filer": {
+      "verden/lyd": "bue-ladet.mp3 bue-slipp-2.mp3 bue-slipp-3.mp3 bue-slipp.mp3 bue-spenn.mp3 fkraft.mp3 fsus-2.mp3 fsus-3.mp3 fsus-4.mp3 fsus.mp3 ftreff-2.mp3 ftreff-3.mp3 ftreff-4.mp3 ftreff.mp3 ftrekk.mp3 pil-sus-2.mp3 pil-sus.mp3 pil-treff-2.mp3 pil-treff-3.mp3 pil-treff.mp3"
+    }
+  },
+  {
     "navn": "Mer sus og metall i sverdet, og smellet i bazookaen",
     "kilde": "Skrevet for spillet. Suset har også litt av opptaket 263595 (PorkMuncher, CC0) fra freesound.org, og smellet litt av eksplosjon.mp3 fra spillet",
     "lisens": "CC0",
     "bevis": "runde-31-12.py i prosjektmappen musikk/lydeffekter",
     "filer": {
-      "monstre/lyd": "staalspinn.mp3 staalsus-2.mp3 staalsus-3.mp3 staalsus-4.mp3 staalsus.mp3",
       "verden/lyd": "rakettskudd.mp3 rakettsmell-2.mp3 rakettsmell-3.mp3 rakettsmell.mp3"
     }
   },
@@ -15,7 +23,7 @@
     "lisens": "CC0",
     "bevis": "Lisensen er sett på siden til hvert opptak 28.12.2026. sverdlyd.py og opptakene i prosjektmappen musikk/lydeffekter",
     "filer": {
-      "monstre/lyd": "sverdhugg-2.mp3 sverdhugg-3.mp3 sverdhugg-4.mp3 sverdhugg.mp3 sverdsus-2.mp3 sverdsus-3.mp3 sverdsus-4.mp3 sverdsus.mp3"
+      "monstre/lyd": "sverdsus-2.mp3 sverdsus-3.mp3 sverdsus-4.mp3 sverdsus.mp3"
     }
   },
   {

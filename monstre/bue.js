@@ -12,6 +12,8 @@ const NEAR = 0.42;       // så nær strengen må hånden være for å få tak
 const LEAST = 0.25;      // trekker du mindre enn dette, går det ikke noe skudd
 const FAST = [13, 30];   // farten på pila ved lite og fullt trekk, i meter i sekundet
 export const DROP = 3.2;        // hvor fort den faller. Mye mindre enn i virkeligheten, så det er lett å treffe
+export const BOW_SOUNDS = ['bue-spenn', 'bue-ladet', 'bue-slipp', 'bue-slipp-2', 'bue-slipp-3', 'pil-sus', 'pil-sus-2', 'pil-treff', 'pil-treff-2', 'pil-treff-3'];
+const TONE = [1.15, 1.05, 0.95, 0.85]; // en stor bue er dypere enn en liten
 const HELP = 0.1;        // så skjevt kan du sikte og fortsatt treffe, i radianer
 const AGAIN = 0.55;      // sekunder før neste pil er lagt på
 const SNAP = 0.4;        // et kort klikk på skjermen trekker så mye før pila går
@@ -60,7 +62,7 @@ function fireball() {
 }
 
 export class Bow {
-  // onSound(navn, styrke, tone) og onBang(sted, pilas vei) tar spillet seg av.
+  // onSound(navn, styrke, tone), som kan svare med kilden, og onBang(sted, pilas vei) tar spillet seg av.
   constructor(scene, { onSound, onBang }) {
     Object.assign(this, { scene, onSound, onBang, owned: false, holding: false });
     this.model = null; // hentes først når noen finner buen
@@ -84,6 +86,7 @@ export class Bow {
   }
 
   reset() {
+    this.relax?.();
     for (const f of this.flying) f.mesh.removeFromParent();
     this.flying.length = 0;
     for (const m of this.balls) m.visible = false;
@@ -109,7 +112,7 @@ export class Bow {
       if (!L) return null; // hånden er ute av syne et øyeblikk
       const lift = L.up ?? up;
       const reach = R ? a.copy(R.position).sub(L.position).length() : 0;
-      if (pulls && !this.gripped && !this.was && R && !this.wait && R.position.distanceTo(this.nock(b)) < NEAR * big) { this.gripped = true; this.onSound('knirk', 0.5, 1.5); }
+      if (pulls && !this.gripped && !this.was && R && !this.wait && R.position.distanceTo(this.nock(b)) < NEAR * big) { this.gripped = true; this.strain(); }
       this.was = pulls;
       if (this.gripped && R) {
         // Pila peker fra den ene hånden til den andre, akkurat som på en ekte bue.
@@ -142,6 +145,7 @@ export class Bow {
       // Et kort klikk er også et skudd: buen trekkes litt av seg selv før den slipper.
       if (this.holding) this.asked = true;
       const pulls = this.holding || this.asked;
+      if (pulls && !this.wait && !this.straining) this.strain();
       this.draw = pulls && !this.wait ? Math.min(1, this.draw + delta / QUICK) : pulls ? 0 : this.draw;
       if (this.draw >= SNAP) this.asked = false;
       camera.getWorldQuaternion(q);
@@ -154,6 +158,8 @@ export class Bow {
       this.speed.copy(way).multiplyScalar(1.5);
       if (!this.holding && !this.asked && this.draw > 0) { this.eyes = camera.getWorldPosition(new THREE.Vector3()); shot = this.loose(targets); }
     }
+    if (this.draw < 0.8) this.ripe = false;
+    if (this.draw >= 0.97 && !this.ripe) { this.ripe = true; this.onSound('bue-ladet', 0.6, this.tone); }
     model.pose(this.draw, this.left > 0 && !this.wait, this.left, this.shiver * 0.02 * Math.sin(this.shiver * 60));
     if (this.left === 0 && !this.wait) {
       // Tom. Du hiver den fra deg.
@@ -166,9 +172,20 @@ export class Bow {
     return shot;
   }
 
+  get tone() { return TONE[this.model?.level ?? 2]; }
+
+  // Treet knaker mens du trekker. Lyden stanser når strengen slippes.
+  strain() {
+    const mine = this.straining = {};
+    Promise.resolve(this.onSound('bue-spenn', 0.7, this.tone)).then((sound) => { if (this.straining === mine) mine.stop = () => sound?.stop?.(); else sound?.stop?.(); });
+  }
+
+  relax() { this.straining?.stop?.(); this.straining = null; }
+
   // Slipper strengen.
   loose(targets) {
     const { draw } = this;
+    this.relax();
     this.gripped = this.holding = false;
     this.draw = 0;
     if (draw < LEAST || !this.left || !this.model?.arrow) return null;
@@ -199,7 +216,8 @@ export class Bow {
     this.scene.add(mesh);
     this.flying.push(flight);
     this.aim(flight);
-    this.onSound('kast', 0.9, 1.35);
+    this.onSound('bue-slipp', 0.5 + 0.35 * draw, this.tone);
+    this.onSound('pil-sus', 0.2 + 0.35 * draw, 0.95 + 0.15 * draw);
     return flight;
   }
 

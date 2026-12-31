@@ -21,7 +21,7 @@ const LOUDNESS = { vifte: 0.4, summing: 0.06, vann: 0.5, ild: 0.9, vind: 0.7, po
 
 // Beskjeder midt i hodet skal høres, men ikke være sterkere enn slagene og stemmene i rommet.
 const NOTICE = { alarm: 0.5, metall: 0.6, bit: 0.7, nokkel: 0.75, jubel: 0.7, feltav: 0.6, gjennom: 0.65, ping: 0.65, port: 0.7, liv: 0.8, horn: 0.8, kast: 0.8, hvisking: 0.8, loft: 0.8, sirene: 0.6 };
-const TAKES = { kroppsfall: 3, nottsus: 3, nottdunk: 3, nottskudd: 4, nottreff: 3, rakettsmell: 3 }; // finnes i flere utgaver
+const TAKES = { kroppsfall: 3, nottsus: 3, nottdunk: 3, nottskudd: 4, nottreff: 3, rakettsmell: 3, 'bue-slipp': 3, 'pil-sus': 2, 'pil-treff': 3, fsus: 4, ftreff: 4 }; // finnes i flere utgaver
 const take = (name) => { const i = TAKES[name] ? 1 + Math.floor(Math.random() * TAKES[name]) : 1; return i > 1 ? `${name}-${i}` : name; };
 
 const buffers = new Map();
@@ -249,10 +249,10 @@ export class Soundscape {
     source.onended = () => { this.going.set(name, this.going.get(name) - 1); done?.(); };
   }
 
-  // En lyd som spilles én gang fra et bestemt sted.
+  // En lyd som spilles én gang fra et bestemt sted. Svarer med kilden når den er i gang, så den kan stanses.
   from(name, at, { level = 1, rate = 1, reach = 3 } = {}) {
-    load(this.context, take(name)).then((buffer) => {
-      if (this.stopped || this.crowded(name)) return;
+    return load(this.context, take(name)).then((buffer) => {
+      if (this.stopped || this.crowded(name)) return null;
       const gain = this.context.createGain();
       gain.gain.value = level;
       const panner = this.way(at, reach);
@@ -263,7 +263,8 @@ export class Soundscape {
       const source = playOnce(this.context, buffer, name, gain);
       source.playbackRate.value = rate;
       this.count(name, source, () => panner.disconnect());
-    }).catch(() => {});
+      return source;
+    }).catch(() => null);
   }
 
   // Noe som skjer på den andre siden av veggen eller taket. dull er hvor dump lyden er, i hertz, og late er sekunder til den kommer.

@@ -1,10 +1,10 @@
 // Buen i Build to survive. Du har den fra du begynner, og pilene tar aldri slutt. X (G på skjerm) bytter mellom buen og klubba.
 import * as THREE from 'three';
 import { elvenBow } from '../monstre/alvebue.js';
-import { Bow, DROP } from '../monstre/bue.js';
+import { BOW_SOUNDS, Bow, DROP } from '../monstre/bue.js';
 import { gap } from './smaatt.js';
 
-const SPARE = 5;          // piler man ser på buen
+const SPARE = 5;          // piler du alltid har igjen
 const SWIFT = 1.25;       // pilene er så mye raskere enn i den store buen, for her er det langt til fiendene
 const HELP = 0.075;        // så skjevt kan du sikte og fortsatt treffe, i radianer
 const REACH = 45;         // og så langt unna
@@ -18,8 +18,9 @@ export class Archery {
   constructor(chapter, { horde, onHit, onLand = null, strength = () => ({}) }) {
     const { game } = chapter;
     Object.assign(this, { chapter, game, horde, onHit, onLand, strength, drawn: false });
-    this.bow = new Bow(chapter.group, { onSound: (name, level, rate) => { const { x, y, z } = game.head; game.sound?.from(name, [x, y - 0.2, z], { level, rate, reach: 3 }); }, onBang: () => {} });
-    this.bow.model = elvenBow({ spare: SPARE, endless: true });
+    this.bow = new Bow(chapter.group, { onSound: (name, level, rate) => { const { x, y, z } = game.head; return game.sound?.from(name, [x, y - 0.2, z], { level, rate, reach: 3 }); }, onBang: () => {} });
+    game.sound?.prepare?.(...BOW_SOUNDS);
+    this.bow.model = elvenBow({ level: 0, endless: true });
     this.bow.root.add(this.bow.model.root);
     this.bow.bang = (at) => this.landed(at);
     // På skjermen slipper du pila når du slipper knappen.
@@ -32,7 +33,7 @@ export class Archery {
     bow.model.root.removeFromParent();
     bow.model.root.traverse((o) => o.geometry?.dispose());
     bow.model.material.dispose();
-    bow.model = elvenBow({ spare: SPARE, endless: true, level });
+    bow.model = elvenBow({ level, endless: true });
     bow.root.add(bow.model.root);
   }
 
@@ -71,7 +72,7 @@ export class Archery {
       if (shot?.at) this.spread(shot);
       if (shot?.at) game.shudder?.(0.9, 70);
       else if (bow.gripped && before < 0.97 && bow.draw >= 0.97) game.shudder?.(0.9, 45);
-    } else { bow.gripped = bow.holding = bow.asked = false; bow.draw = 0; }
+    } else { bow.relax(); bow.gripped = bow.holding = bow.asked = false; bow.draw = 0; }
     this.beat = delta;
     bow.fly(delta, (from, to) => this.meets(from, to));
   }
@@ -125,6 +126,7 @@ export class Archery {
     const flight = this.bow.flying.find((f) => f.at === to) ?? {};
     const hit = this.horde.pierced(from, to, flight.through);
     if (hit) {
+      this.game.sound?.from('pil-treff', hit.at.toArray(), { level: 0.9, rate: 0.95 + 0.1 * Math.random(), reach: 9 });
       this.onHit(hit.foe, to.clone().sub(from).normalize(), to.distanceTo(from) > FULL * SWIFT * this.beat, hit.at, hit.head || hit.foe.eyed, flight.part);
       // En sterk bue skyter gjennom, og pila fortsetter til den neste.
       const { through = [] } = flight;
@@ -140,7 +142,7 @@ export class Archery {
 
   landed(at) {
     this.onLand?.(at);
-    this.game.sound?.from('kokos', at.toArray(), { level: 0.6, rate: 1.7, reach: 5 });
+    this.game.sound?.from('pil-treff', at.toArray(), { level: 0.5, rate: 1.2, reach: 6 });
     this.game.world.puffs?.ring(at.x, at.y, at.z, 0.15, { many: 3, size: 0.2, seconds: 0.5, up: 0.1 });
   }
 

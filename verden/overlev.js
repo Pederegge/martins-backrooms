@@ -610,6 +610,7 @@ export class Survival extends Secret {
       f.hurt((1.2 + this.boost.sword) * (force > 1.1 ? 1.5 : 1) * (f.sticky ? STICKY : 1), push, 1.2);
     }
     this.struck(at);
+    if (this.armoury.sword) this.game.sound?.from('ftreff', at.toArray(), { level: 0.75, rate: 1.1 - 0.05 * this.armoury.sword, reach: 5 });
     this.game.struck?.(foe.life, foe.full);
     this.armoury.flash();
     this.game.shudder?.(0.9, 90, 'R');

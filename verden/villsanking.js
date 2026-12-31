@@ -316,6 +316,12 @@ export class Gathering {
     return best?.n ?? null;
   }
 
+  // Suset når du slår. Sverdet skjærer gjennom lufta, og klubba er bare et kast.
+  whoosh() {
+    const { game, forged } = this;
+    if (forged) game.sound?.from('fsus', game.head.clone().addScaledVector(game.forward, 0.6).toArray(), { level: 1, rate: 1.12 - 0.05 * forged, reach: 3 }); else game.sound?.once('kast');
+  }
+
   // Slår på skjermen. Svarer ja når det var noe å slå på.
   click() {
     const { game } = this;
@@ -323,7 +329,7 @@ export class Gathering {
     if (game.inVR || !ready || this.swing || this.chapter.armedWith?.() || this.chapter.use?.resting) return ready;
     this.swing = STROKE;
     this.struck = false;
-    game.sound?.once('kast');
+    this.whoosh();
     return true;
   }
 
@@ -419,6 +425,8 @@ export class Gathering {
     if (this.rest) return;
     if (game.inVR) {
       const quick = this.speed.length();
+      if (quick < FAST * 0.6) this.heard = false;
+      else if (this.forged && quick > FAST * 1.2 && !this.heard) { this.heard = true; this.whoosh(); }
       if (quick < FAST || quick > 30) return;
       // Hele den ytterste delen av skaftet treffer, ikke bare tuppen.
       for (const part of [0, 0.3, 0.55]) if (this.chapter.smite?.(at.clone().lerp(tool.position, part), this.speed, 0.22, Math.min(1.4, quick / 5))) { this.rest = REST; return; }
