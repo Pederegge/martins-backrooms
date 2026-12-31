@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { CELL, GRASS, HEIGHT, HOUSE, SAND, SIZE, cellIndex, edgeIndex } from './bane.js';
 import { halo } from './flater.js';
+import { LIGHT } from './svake.js';
 
 const RAYS = 360;
 const REACH = 0.35;        // så langt til siden for hodet begynner noen av strålene, for øynene står ikke midt i det, og du er i fart
@@ -75,7 +76,7 @@ function wrap(mesh, info) {
   mesh.frustumCulled = true;
 }
 
-const FAR = [6.5, 13];     // lenger unna enn dette, i meter, tegnes utgavene med færre flater der de finnes, se fit i ombord.js
+const FAR = LIGHT ? [4, 8] : [6.5, 13];     // lenger unna enn dette, i meter, tegnes utgavene med færre flater der de finnes, se fit i ombord.js
 const TINY = [0.6, 12];    // og er en ting mindre enn det første, synes den ikke lenger unna enn det andre der banen har hides. Skinnet rundt den synes fortsatt
 const BACK = 0.8;          // så mange meter bak øynene må en bit av en stor form være før den tas bort
 const WIDE = [Math.sin(1.31), Math.cos(1.31)]; // det du ser, og litt til: 75 grader ut til hver side og opp og ned. Brillene ser ikke 60
