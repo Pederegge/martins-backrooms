@@ -405,11 +405,10 @@ export class Tally {
       pen.restore();
       if (many) return;
       const [left, room] = [x + 176, w - 200];
-      this.words('STORY PRIZE', left, top + (t ? 40 : 79), 32, t ? LEAF : CREAM, 'left', room);
+      this.words('STORY PRIZE', left, top + (t ? 52 : 79), 32, t ? LEAF : CREAM, 'left', room);
       if (!t) return;
       pen.globalAlpha = t;
-      this.words(good.name.toUpperCase(), left, top + 84, won.length > 1 ? 44 : 60, GOLD, 'left', room);
-      this.words('NOW IN THE SHOP', left, top + 128, 28, CREAM, 'left', room);
+      this.words(good.name.toUpperCase(), left, top + 102, won.length > 1 ? 44 : 60, GOLD, 'left', room);
       pen.globalAlpha = 1;
     });
   }
