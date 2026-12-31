@@ -1,7 +1,7 @@
 // Lekene i den store jungelen: rutsjebanene, løftelianene, husken og tauet som snurrer. Her står bare hvor alt er, i meter som i villmark.js.
 // Hvordan de virker står i rutsje.js og slenge.js, og hvordan de ser ut i lekebygg.js. De er bare med i den vanlige jungelen,
 // og er borte mens historien begynner, se spare() i villdag.js.
-import { CatmullRomCurve3, Vector3 } from 'three';
+import { along, laid } from './sklietur.js';
 
 const deck = (x0, z0, x1, z1, h, more = {}) => ({ x0, z0, x1, z1, h0: h, h1: h, along: 'x', solid: false, kind: 'dekk', course: true, toy: true, ...more });
 const LOOKOUT = 22; // det samme som TOWER.high i villferd.js
@@ -10,25 +10,15 @@ const LOOKOUT = 22; // det samme som TOWER.high i villferd.js
 export const SLIDES = [
   { name: 'skog', pace: 10.5, points: [ // fra det midterste dekket over trærne og ned i leiren
     [64.5, 33.3, 62], [70.5, 31, 63.2], [77.5, 27.6, 66.8], [82.8, 24.2, 73.4], [83.4, 20.9, 81.4], [79.4, 17.6, 88.4], [72.2, 14.4, 90.4], [66.4, 11.3, 86.6],
-    [66.2, 8.4, 80.4], [70.6, 5.6, 76.2], [77, 3.2, 74.6], [83.4, 1.6, 75.4], [86, 1.3, 76.2]] },
+    [66.2, 8.4, 80.4], [70.6, 5.6, 75.7], [77, 3.2, 74], [83.4, 1.6, 74], [86, 1.3, 74.4]] },
   { name: 'lagune', pace: 9.5, points: [ // fra utkikken, i en sving over vannet og ned i lagunen
     [59.2, 21.8, 52.5], [61.2, 20.6, 48.4], [66, 18.2, 43.6], [70.2, 15.4, 37.6], [68.6, 12.4, 31], [62.6, 9.6, 27], [60.8, 7.4, 23.6], [65, 5.2, 21.2], [72, 3.2, 23], [77.6, 1.7, 26.6], [81.6, 1.3, 30.4]] },
 ];
-const STEP = 0.5; // så tett ligger punktene, i meter
-
-for (const s of SLIDES) {
-  const curve = new CatmullRomCurve3(s.points.map((p) => new Vector3(...p)), false, 'centripetal');
-  curve.arcLengthDivisions = 600;
-  s.long = curve.getLength();
-  s.count = Math.round(s.long / STEP);
-  s.path = curve.getSpacedPoints(s.count);
-}
-// Stedet på banen etter så mange meter.
-export function along(slide, far, into) {
-  const t = Math.min(slide.count - 0.001, Math.max(0, (far / slide.long) * slide.count));
-  const i = Math.floor(t);
-  return into.copy(slide.path[i]).lerp(slide.path[i + 1], t - i);
-}
+SLIDES.forEach(laid);
+export { along };
+// Hvor lavt undersiden av en rutsjebane er rett over dette stedet, eller Infinity. Den som er høyere enn det, ville stått inni renna.
+const LOW = SLIDES.flatMap((s) => s.path.filter((p) => p.y < 4.5));
+export const chuteAt = (x, z, far = 0.95) => LOW.reduce((low, p) => (p.y < low && Math.abs(p.x - x) < far && Math.hypot(p.x - x, p.z - z) < far ? p.y : low), Infinity) - 0.12;
 
 // Løftelianene: tar du tak nede, drar de deg rett opp og setter deg av på dekket. at er bakken de henger over.
 // Med hung henger den fra det nærmeste treet, og ikke fra en egen stamme.

@@ -70,6 +70,7 @@ const HELP = vr ? [
   ['Next power', 'X'],
   ['Reload', 'Squeeze again when empty, or click the right stick'],
   ['Swap ammo', 'Click the left stick'],
+  ['Get help', 'Look at Mango on your shoulder, then nod'],
 ] : [
   ['Move', 'W A S D. Tap W twice to run'],
   ['Look', 'Trackpad, mouse or arrow keys'],
@@ -84,6 +85,7 @@ const HELP = vr ? [
   ['Reload', 'R'],
   ['Swap ammo', 'B'],
   ['Turn around', 'X'],
+  ['Get help from Mango', 'N. Press it again to stop'],
   ['Full screen', 'U'],
   ['Game sound on or off', 'O'],
   ['Gamepad', 'Works too. Just press a button'],

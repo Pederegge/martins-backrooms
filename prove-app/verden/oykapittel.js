@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import * as look from './flater.js';
 import { PipFilm } from './gjensyn.js';
 import { CELL } from './bane.js';
-import { CONSOLE, FENCES, GATEWAY, GRASS, LAMPS, LINES, PALMS, ROUTES, ground } from './oya.js';
+import { CONSOLE, FENCES, FRONT, GATEWAY, GRASS, LAMPS, LINES, PALMS, ROUTES, ground } from './oya.js';
 import { Cage } from './bur.js';
 import { ShoreFilm } from './strandfilm.js';
 import { pillar } from './strom.js';
@@ -23,7 +23,7 @@ import { Siege } from './holdut.js';
 import { LaptopTheft } from './laptoptyveri.js';
 import { AimFilm, Console, HackFilm } from './peilefilm.js';
 import { talk } from './venneprat.js';
-import { COLOURS, Gates } from './porter.js';
+import { Gates, STRAP, TALL, strap } from './porter.js';
 import { beat } from './ror.js';
 import { Pile } from './ruinlys.js';
 import { hull } from './baat.js';
@@ -38,11 +38,14 @@ const LOOSE = [[29.5, 49], [35, 46.5], [21, 43.6], [29.4, 37], [37, 32.6], [46.4
 // først når porten til venstre har strøm, og så når den til høyre har det. Den på stranden holder seg på sin side, se SIDES.
 const BEARERS = [[5, 5], [1, 0], [3, 2]];
 const SIDES = [[[33.5, 43.7], [44.6, 43.8], [50.6, 46], [44.6, 43.8]], [[31, 43.6], [20.4, 43.5], [14, 45.8], [20.4, 43.5]]];
-const BELT = { back: 0.27, side: 0.2, up: 0, big: 1 }; // så langt bak og til siden for hofta henger kortet, i meter, og hvor stort det er
+// Kortet henger i beltet bak på høyre hofte. at er stedet på beltet, målt fra hofteknokkelen, turn er veien det vender, tall er hvor langt ned det henger, lean følger skjørtet utover, og big er hvor stort det er.
+const BELT = { at: new THREE.Vector3(-0.07, 0.085, -0.163), turn: Math.PI + 0.4, lean: 0.21, big: 0.78 };
+const TURNED = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), BELT.turn);
 const STEAL = { hand: 0.34, body: 0.95, screen: 1.55 };    // så nær må hånden din være, eller hodet ditt i brillene og på skjerm
 const SCREENED = 6;      // nærmere enn dette tegnes en vakt alltid
 const FALLS_OFF = 1.5;                                     // sekunder etter at en vakt er slått ut, ligger kortet på bakken
-const KEYLIGHT = [1.4, 0.8];                               // lyset rundt det mens det henger der: hvor bredt og hvor sterkt
+const FALLS = 0.75;                      // sekunder gjerdet bruker på å velte
+const [hung, swung] = [new THREE.Vector3(), new THREE.Quaternion()];
 // Der du begynner igjen når du er tatt: under hvilken z det gjelder, og ruta. På flukten begynner du der du var kommet til på vei ut.
 const BACK = [[19, { x: 7, y: 11 }], [29, { x: 24, y: 16 }]];
 const OUT = [[20, { x: 14, y: 5 }], [30, { x: 7, y: 11 }], [99, { x: 24, y: 16 }]];
@@ -114,9 +117,10 @@ export class Island {
     if (game.wrecked) this.wake();
     loadGuards().then((file) => {
       if (this.gone) return;
-      const wires = FENCES.flatMap(({ z, gaps }) => [0, ...gaps.flat(), bane.wide * CELL].reduce((out, x, i, all) => (i % 2 ? out : [...out, [x, z, all[i + 1], z]]), []));
+      const wires = FENCES.flatMap(({ z, gaps }) => [0, ...gaps.flat(), bane.wide * CELL].reduce((out, x, i, all) => (i % 2 || x === FRONT[0] ? out : [...out, [x, z, all[i + 1], z]]), []));
       const ways = new Ways(bane, bane.wide * CELL, bane.long * CELL, wires, ROUTES[0][0]);
       this.ways = ways;
+      ways.shut(this.front = [FRONT[0], FENCES[0].z, FRONT[1], FENCES[0].z]); // den delen av gjerdet kan velte
       for (const l of this.gates) for (const w of l.walls) if (!l.free) ways.shut(w);
       this.company(ways);
       this.guards = this.rounds.slice(0, GUARDS).map((route) => new Watch(file, game, bane, this.group, route, { ground: ground.at, veiled: this.veiled, ways }));
@@ -153,7 +157,7 @@ export class Island {
     const { game, quest } = this;
     const wrecked = this.waking != null;
     this.waking = null;
-    quest.finale = new ShoreFilm(game, this, [...(wrecked ? ['lids'] : []), 'washed', 'camp', 'hides', 'passes', 'gate', 'vows', 'cage', 'key'], () => {
+    quest.finale = new ShoreFilm(game, this, [...(wrecked ? ['lids'] : []), 'washed', 'camp', 'hides', 'passes', 'gate', 'robs', 'vows', 'cage', 'key'], () => {
       this.owned = true; // bladene tok du med deg
       this.shine.visible = this.bush.visible = false;
       this.hello = this.after;
@@ -262,30 +266,36 @@ export class Island {
 
   // --- Kortene på vaktene ---
 
-  // Hvert kort får vakten sin. Der henger det i beltet bak, med et lite lys rundt.
+  // Hvert kort får vakten sin. Der henger det i en rem i beltet bak.
   hangs() {
     for (const k of this.keyring) {
       if (k.taken) continue;
       k.on = this.guards[k.bearer] ?? this.guards[0];
-      const [wide, much] = KEYLIGHT;
-      k.halo = look.billboards([{ place: [0, 0, 0, 0], size: [wide, wide], tint: [...new THREE.Color(COLOURS[k.id]).multiplyScalar(much).toArray(), 0] }], look.halo());
       k.wide.visible = false;
-      this.quest.group.add(k.halo);
+      this.quest.group.add(k.strap = strap());
       k.mesh.scale.setScalar(BELT.big);
     }
   }
 
   // Vakten er slått ut, og kortet ligger på bakken ved siden av den. Der kan alle ta det.
   lays(k, at = k.home) {
-    if (k.on) { k.halo.removeFromParent(); k.halo = k.wide; }
+    this.loose(k);
     k.on = null;
     k.stowed = false;
-    k.mesh.rotation.set(0, 0, 0);
+    k.mesh.rotation.set(-1.42, Math.random() * 6, 0.06, 'YXZ'); // flatt på sanden
+    k.lies = true;
     k.mesh.scale.setScalar(k.big);
     const [x, z] = [at.x, at.z];
-    const y = ground.at(x, z) + 0.55;
+    const y = ground.at(x, z) + 0.05;
     this.quest.move(k, x, y, z);
-    k.halo.position.y = y - k.halo.geometry.attributes.place.getY(0);
+    k.halo.position.y = y + 0.1 - k.halo.geometry.attributes.place.getY(0);
+  }
+
+  // Kortet er tatt eller mistet, og remmen er ikke der lenger.
+  loose(k) {
+    k.strap?.removeFromParent();
+    k.strap?.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    k.strap = null;
   }
 
   // Kortene følger vaktene, og du kan ta dem når du står bak ryggen på dem. I en film er det ingen som tar dem.
@@ -308,17 +318,22 @@ export class Island {
         continue;
       }
       if (g.state === 'borte' || (g.state === 'nede' && g.time > FALLS_OFF)) { this.lays(k, { x: g.x, z: g.z }); game.sound.from('metall', k.home.toArray(), { level: 0.5, rate: 2.2, reach: 4 }); continue; }
-      const [s, c] = [Math.sin(g.heading), Math.cos(g.heading)];
-      const { mesh, home } = k;
-      g.figure.bones.Hofte.getWorldPosition(home);
-      home.x += -s * BELT.back - c * BELT.side;
-      home.z += -c * BELT.back + s * BELT.side;
-      home.y += BELT.up;
-      k.swing = (k.swing ?? 0) + delta * (g.going ? 7 : 2);
-      mesh.position.copy(home);
-      mesh.rotation.set(0.1 * Math.sin(k.swing * 0.7), g.heading, (g.going ? 0.2 : 0.07) * Math.sin(k.swing));
-      k.halo.position.copy(home);
-      mesh.visible = k.halo.visible = g.root.visible && Math.hypot(home.x - head.x, home.z - head.z) < 24;
+      const { mesh, home, strap: held } = k;
+      const { Hofte: hip } = g.figure.bones;
+      // Løkka sitter på beltet og følger hofta. Kortet henger rett ned fra den, ligger mot skjørtet og svinger litt når han går.
+      hip.updateWorldMatrix(true, false);
+      hip.localToWorld(home.copy(BELT.at));
+      k.swing = (k.swing ?? 0) + delta * (g.going ? 7 : 1.6);
+      const sway = (g.going ? 0.13 : 0.02) * Math.sin(k.swing);
+      const out = BELT.lean + (g.going ? 0.05 + 0.05 * Math.sin(k.swing * 2) : 0);
+      held.position.copy(home);
+      held.quaternion.copy(hip.getWorldQuaternion(swung)).multiply(TURNED);
+      mesh.rotation.set(-out, held.rotation.setFromQuaternion(held.quaternion, 'YXZ').y, sway, 'YXZ');
+      mesh.position.copy(home).addScaledVector(hung.set(0, -1, 0).applyEuler(mesh.rotation), STRAP + (mesh.scale.x * TALL) / 2).add(hung.set(0, 0, 0.008).applyEuler(mesh.rotation));
+      home.copy(mesh.position);
+      const away = Math.hypot(home.x - head.x, home.z - head.z);
+      mesh.visible = g.root.visible && away < 24;
+      held.visible = mesh.visible && away < 9;
       if (film || g.state === 'nede' || g.mad || !behind(g, head)) continue;
       const far = Math.hypot(home.x - head.x, home.z - head.z);
       const [side, hand] = hands.sort((a, b) => a[1].position.distanceTo(home) - b[1].position.distanceTo(home))[0] ?? [];
@@ -326,7 +341,7 @@ export class Island {
         if (far < 4.5 && !this.creeps && !this.alarm) { this.creeps = true; game.say('Sneak up behind him.\nTake the card!', 3.5); }
         continue;
       }
-      k.halo.removeFromParent();
+      this.loose(k);
       k.on = null;
       Object.assign(g, { slow: 1, stands: 1 });
       this.quest.fetch(k, side ?? null);
@@ -559,6 +574,7 @@ export class Island {
     const { x, z, heading } = this.bane.cage;
     const { front } = this.cage;
     const clear = { x: front.x + 1.2 * Math.sin(heading), z: front.z + 1.2 * Math.cos(heading) }; // et par skritt unna gitteret
+    this.quest.game.outfit?.pops?.clear();
     this.quest.finale = new PipFilm(game, { spot: clear, avoid: { x, z, r: 1.5 }, from: { x: head.x, z: head.z }, mates: friends.mates, laptop: this.theft.got }, () => { game.arrive(true); this.flee(); });
   }
 
@@ -576,6 +592,8 @@ export class Island {
   // Det neste stedet på veien ut: rett bak hver port, og så pulten ved portalen.
   ahead(mate, head) {
     this.stops ??= [...LINES.map((l) => l.z).reverse(), null];
+    const { way } = this.theft;
+    if (way) return way; // først inn etter laptopen
     const [z] = this.stops;
     if (z === null) return { x: CONSOLE[0] - 0.7, z: CONSOLE[1] + 0.2 };
     if (this.turn?.z !== z + 1.6) {
@@ -604,14 +622,40 @@ export class Island {
     for (const g of this.guards) g.root.visible = false;
     this.eye.update(1, 0, false);
     this.siege = new Siege(this, LINES[0], () => { this.siege.dispose(); this.siege = null; this.arrive(); });
+    this.quest.game.outfit?.pops?.clear();
     this.quest.finale = new HackFilm(this.game, this, this.siege, () => { this.siege.faces(); this.game.arrive(true); this.aims(); });
     this.aims();
+  }
+
+  // Vaktene river ned gjerdet foran høyden. Etterpå er det åpen strand fra leiren og bort til dere.
+  breaks() {
+    const { game, bane, front } = this;
+    if (!front || this.broken) return;
+    this.broken = 0.001;
+    const z = FENCES[0].z;
+    for (let x = FRONT[0] / CELL; x < FRONT[1] / CELL; x++) bane.shut.delete(`h ${x} ${z / CELL}`);
+    this.ways.unshut(front);
+    const x = (FRONT[0] + FRONT[1]) / 2;
+    for (const [name, level, rate] of [['piggtraad', 2.4, 0.7], ['stalbrak', 1.5, 0.8], ['kroppsfall', 2, 0.6]]) game.sound.from(name, [x, 1, z], { level, rate, reach: 22 });
+    game.shudder?.(1, 420);
+    game.sound.punch?.(0.7);
+  }
+
+  // Det går over ende og spretter litt når det treffer sanden.
+  topples(delta) {
+    if (!this.broken || this.broken > 1.6) return;
+    const was = this.broken;
+    this.broken += delta;
+    const t = this.broken / FALLS;
+    this.world.falls(t < 1 ? t ** 2.4 : 1 - 0.05 * Math.abs(Math.sin((t - 1) * 9)) * Math.exp(-(t - 1) * 5));
+    if (was < FALLS && this.broken >= FALLS) for (let x = FRONT[0] + 1; x < FRONT[1]; x += 2) this.world.puffs.puff(x, ground.at(x, FENCES[0].z + 2) + 0.15, FENCES[0].z + 1.8, 1, 1.6, 0, 0.5, 0.7);
   }
 
   // Han er inne. Vennen din vet hvor de andre er, og stiller inn portalen.
   arrive() {
     const { game } = this;
     for (const g of this.guards) g.root.visible = g.state !== 'borte';
+    this.quest.game.outfit?.pops?.clear();
     this.quest.finale = new AimFilm(game, this, this.portal, () => {
       this.unlocked = true;
       for (const g of this.guards) if (g.up) g.reset(Math.floor(Math.random() * g.route.length));
@@ -754,10 +798,11 @@ export class Island {
     for (const g of this.guards) {
       if (g.state === 'borte' && !g.off && g.rested > RELIEF && !alarm) this.relieve(g, head);
       if (g.update(delta, you, { alarm, chase: near.includes(g), known, lost }) === 'tatt') {
-        if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Shock!', 2.5); continue; }
+        if (game.skills?.use?.('sjokk')) { g.hit({ x: g.x - head.x, z: g.z - head.z }); game.say('Your Shock Skin\ngot him!', 3.5); g.zapped = 1; game.spark(g.position, 50); game.shudder(1, 260); game.sound.from('stromstot', g.position.toArray(), { level: 1.2, reach: 6 }); continue; }
         this.taken('A guard got you!');
         return;
       }
+      if (g.zapped > 0) { g.zapped = Math.max(0, g.zapped - 0.7 * delta); g.figure.uniforms.uAura.value.set(0.12, 0.42, 1).multiplyScalar(g.zapped * (0.75 + 0.25 * Math.sin(g.zapped * 60))); } // huden din ga ham støt
       if (g.strength > much) { much = g.strength; saw = g; }
     }
     this.screens(head);
@@ -773,7 +818,7 @@ export class Island {
     // Piggtråden rasler når du kommer borti den.
     this.wire = Math.max(0, this.wire - delta);
     if (!this.wire && head.y - ground.at(head.x, head.z) < 1.6) for (const f of FENCES) {
-      if (Math.abs(head.z - f.z) > 0.42 || f.gaps.some(([a, b]) => head.x > a && head.x < b)) continue;
+      if (Math.abs(head.z - f.z) > 0.42 || f.gaps.some(([a, b]) => head.x > a && head.x < b) || (this.broken && head.x > FRONT[0] && head.x < FRONT[1])) continue;
       this.wire = 2.6;
       game.sound.from('piggtraad', [head.x, ground.at(head.x, f.z) + 0.7, f.z], { level: 1.8, reach: 3 });
       game.shudder(0.6, 160);
