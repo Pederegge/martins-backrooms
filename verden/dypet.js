@@ -385,7 +385,7 @@ export class Plunge {
 }
 
 // Skyer med eget, svakt lys. Røyken ellers i spillet tar fargen fra tåka, og den er nesten svart her.
-const cloudLook = () => new THREE.ShaderMaterial({
+export const cloudLook = () => new THREE.ShaderMaterial({
   uniforms: look.shared, transparent: true, depthWrite: false,
   vertexShader: /* glsl */`
     uniform float uTime;
