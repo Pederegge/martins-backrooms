@@ -9,7 +9,6 @@ export const SONGS = {
   havet: { file: 'hav-laat', parts: [0, 12.05, 24.05, 48.05], level: 1.1, first: [1, 2], rest: [3, 6], safe: 6, calm: 0.3, alone: true },
   oya: { file: 'oy-snik', parts: bars(82, 8, 16, 24, 28), level: 1.1, first: [1, 2], rest: [3, 6], safe: 4, calm: 0.97, alone: true },
   romskip: { file: 'romskip-laat', parts: bars(86, 8, 16, 24), level: 1, first: [5, 8], rest: [20, 35], safe: 8, calm: 0.5 },
-  overlev: { file: 'bygg-laat', parts: bars(98, 6, 14, 24, 32), level: 1, first: [2, 4], rest: [30, 50], safe: 6, calm: 0.7 },
   krone: { file: 'traer-laat', parts: bars(88, 4, 12, 20, 28), level: 1, first: [2, 4], rest: [40, 60], safe: 5, calm: 0.4 }, // også i jungelen om natten
   sandbox: { file: 'lek-laat', parts: bars(124, 8, 16, 24, 36), level: 1, first: [2, 4], rest: [30, 50], safe: 6, calm: 0.4 },
   maane: { file: 'maane-laat', parts: bars(80, 4, 12, 20, 28), level: 1, first: [2, 4], rest: [40, 60], safe: 5, calm: 0.7 },

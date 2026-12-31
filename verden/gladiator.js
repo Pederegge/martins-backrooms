@@ -416,10 +416,10 @@ export class Gladiator {
     if (!company) tide.set(0);
     const boss = this.wave % BOSS === 0;
     this.chief = boss ? this.booker?.chief(this.wave, company) ?? chiefOf(this.wave, company ? new Set([...this.bodies].filter((k) => !(k in HUGE))) : this.bodies, Math.random, this.met) : null;
-    if (boss) this.chief = { ...this.chief, blows: this.chief.blows * rules().tough * (1 + TEAM.gladiator.boss * others) };
+    if (boss) this.chief = { ...this.chief, blows: this.chief.blows * (this.booker?.weight ?? 1) * rules().tough * (1 + TEAM.gladiator.boss * others) };
     if (this.wave === 2 * BOSS && this.chief.kind in HUGE) try { localStorage.setItem(MET, this.chief.kind); } catch { /* da kommer den samme først neste gang */ }
     const booked = this.booker?.picks() ?? null; // Produsenten kan ha valgt hvem som kommer
-    const kinds = foesOf(this.wave, Math.random, booked ?? this.kinds, this.chief?.kind, company ? TEAM.gladiator.foes * (others + 1) * tide.foes : MORE, this.shieldless && this.kinds.has('skjold'), Boolean(booked));
+    const kinds = foesOf(this.wave, Math.random, booked ?? this.kinds, this.chief?.kind, (company ? TEAM.gladiator.foes * (others + 1) * tide.foes : MORE) * (this.booker?.weight ?? 1), this.shieldless && this.kinds.has('skjold'), Boolean(booked));
     this.open(this.chief);
     this.huge?.clear();
     this.huge = this.giants[this.chief?.kind] ?? null;

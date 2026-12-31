@@ -19,6 +19,7 @@ const FIRST = [1.6, 2.8];      // sekunder fra den er oppe til den sikter først
 const BETWEEN = 1.5;           // sekunder mellom to skudd, også når de er flere
 const [STEP, STALE] = [0.35, 2.2]; // hvor mye den flytter seg om gangen i radianer, og hvor lenge den venter bak en søyle før den går et annet sted
 const [FALLS, LIES, MOST] = [0.9, 5, 4]; // så mye pila faller, så lenge sitter den der den traff, og så mange får sitte
+const [POST, HOLDS] = [4, 6000]; // så nær må du for at en som er satt ut, flytter seg, og så mange tusendels sekunder den venter når den ikke ser deg
 const BURNS = 0.75;            // så lenge kan du stå i lavaen
 const [at, way, side, elbow, hand, b, c] = Array.from({ length: 7 }, () => new THREE.Vector3());
 const [turn, face] = [new THREE.Quaternion(), new THREE.Quaternion()];
@@ -687,6 +688,14 @@ export class Shooters {
     const { keeps, over } = WEAPONS[m.kind.throws];
     const [dx, dz] = [hunter.x - player.x, hunter.z - player.z];
     const far = Math.hypot(dx, dz);
+    // Produsenten kan ha satt den på et bestemt sted. Der blir den til du kommer nær, eller til den ikke ser deg derfra. Se verden/tvarena.js.
+    if (m.post && far < POST) m.post = null;
+    if (m.post) {
+      const { post } = m;
+      post.lost = over || !hunter.bane.wallsBetween(post.x, post.z, player.x, player.z) ? 0 : post.lost || performance.now();
+      if (post.lost && performance.now() - post.lost > HOLDS) m.post = null;
+      else if (hunter.clear(post.x, post.z) && Math.hypot(post.x - player.x, post.z - player.z) < WEAPONS[m.kind.throws].far) return { x: post.x, z: post.z };
+    }
     if (far > keeps[2] - 0.8 && far < keeps[0] + 1.5 && !((o?.blind ?? 0) > STALE)) return { x: hunter.x, z: hunter.z };
     if (m.spot && (m.spotted ?? 0) > performance.now() && hunter.clear(m.spot.x, m.spot.z)) return m.spot;
     const now = Math.atan2(dx, dz);
