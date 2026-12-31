@@ -45,8 +45,6 @@ import { Pad, worded } from './handkontroll.js';
 import { Typing } from './tastatur.js';
 import { ScreenGait } from './skjermgang.js';
 import { PictureStore } from './bildelager.js';
-import { LIGHT } from './svake.js';
-import { thinFoes } from './grovt.js';
 
 const WALK = 2.5;             // meter i sekundet på skjerm, omtrent som med stikka i brillene. Over 2,7 hører monstrene deg, se jaktspill.js
 const RUN = 4.1;
@@ -867,7 +865,6 @@ export class Game {
     this.touches();
     this.traces.update(delta);
     this.pushGrass();
-    if (LIGHT) thinFoes([...(this.monsters ?? []), ...(this.quest?.chapter?.horde?.foes ?? []).map((f) => f.m)], this.head);
     this.comfort.update(delta, this, Math.min(1, Math.max(this.carried ?? 0, this.trip ? 0 : this.dragged ?? 0)), this.inVR && !this.light ? setting('comfort') : 0);
     this.world.update(now / 1000, delta, this.head);
     this.atmosphere.update(delta, this.head);

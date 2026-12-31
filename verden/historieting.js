@@ -5,15 +5,15 @@ import { paint } from './formfarge.js';
 import { rollB as roll } from './smaatt.js';
 
 const V = (p) => new THREE.Vector3(...p);
-export const ball = (r, [x, y, z], [a, b, c] = [1, 1, 1], n = 18) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7)).scale(a, b, c).translate(x, y, z);
-export const tube = (points, r, n = 10, around = 7) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(V)), n, r, around);
+const ball = (r, [x, y, z], [a, b, c] = [1, 1, 1], n = 18) => new THREE.SphereGeometry(r, n, Math.round(n * 0.7)).scale(a, b, c).translate(x, y, z);
+const tube = (points, r, n = 10, around = 7) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(V)), n, r, around);
 const [low, high] = [new THREE.Color(), new THREE.Color()];
-export const mix = (a, b, t) => `#${low.set(a).lerp(high.set(b), Math.min(1, Math.max(0, t))).getHexString()}`;
+const mix = (a, b, t) => `#${low.set(a).lerp(high.set(b), Math.min(1, Math.max(0, t))).getHexString()}`;
 const step = (t, n = 6) => Math.round(Math.min(1, Math.max(0, t)) * n) / n; // få farger, så det går fort å lese dem
-export const lathe = (points, n = 40) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
+const lathe = (points, n = 40) => new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), n);
 
 // Som paint, men fargen går jevnt over i den neste i stedet for å bytte ved kanten av hver trekant. tone svarer med 0 til 1 mellom de to fargene.
-export function soft(g, from, to, tone) {
+function soft(g, from, to, tone) {
   const out = paint(g, '#ffffff', 0);
   const { position: at, color } = out.attributes;
   low.set(from); high.set(to);
@@ -23,7 +23,7 @@ export function soft(g, from, to, tone) {
 }
 
 // Et rør som smalner av. r(t) er tykkelsen fra 0 til 1.
-export function taper(points, r, n = 18, around = 8) {
+function taper(points, r, n = 18, around = 8) {
   const line = new THREE.CatmullRomCurve3(points.map(V));
   const g = new THREE.TubeGeometry(line, n, 1, around);
   const at = g.attributes.position;
@@ -48,13 +48,13 @@ function slab(w, h, d, round = 0.012, edge = 0.004) {
   s.lineTo(-a, -b + round); s.quadraticCurveTo(-a, -b, -a + round, -b);
   return new THREE.ExtrudeGeometry(s, { depth: d - 2 * edge, bevelEnabled: true, bevelSize: edge, bevelThickness: edge, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -d / 2 + edge);
 }
-export const flat = (points, depth, edge = 0.002) => {
+const flat = (points, depth, edge = 0.002) => {
   const s = new THREE.Shape();
   points.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y));
   s.closePath();
   return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: edge, bevelThickness: edge, bevelSegments: 1 });
 };
-export const look = (x, y, z, r, white = '#ffffff') => [paint(ball(r, [x, y, z], [1, 1, 1], 14), '#14101c', 0), paint(ball(r * 0.36, [x + r * 0.25, y + r * 0.42, z + r * 0.78], [1, 1, 1], 8), white, 0)];
+const look = (x, y, z, r, white = '#ffffff') => [paint(ball(r, [x, y, z], [1, 1, 1], 14), '#14101c', 0), paint(ball(r * 0.36, [x + r * 0.25, y + r * 0.42, z + r * 0.78], [1, 1, 1], 8), white, 0)];
 
 const HATS = {
   // Labyrinten: en lue av den gule tapeten, med det grønne skiltet alle leter etter.

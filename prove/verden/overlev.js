@@ -482,6 +482,7 @@ export class Survival extends Secret {
   // Alle bølgene du valgte, er slått. Sola står opp, og så begynner det på nytt.
   won() {
     const { game, waves } = this;
+    if (this.net.leads) this.net.all('vant', { w: waves });
     this.over = true;
     this.table.hide();
     this.night.jump(DAWN);
