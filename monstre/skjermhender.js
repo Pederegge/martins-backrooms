@@ -57,6 +57,16 @@ export function screenHands(game, base = {}) {
     hands.L = around('L', root, fingers, thumb, fingers, thumb, new THREE.Vector3());
     if (bow.draw > 0) hands.R = around('R', { position: bow.nock(new THREE.Vector3()), scale: root.scale }, fingers, thumb, fingers, thumb, new THREE.Vector3());
   }
+  // Nøttekanonen: høyre neve rundt grepet bak, og venstre på sveiven. Den følger knotten rundt. Se maskingevaer.js.
+  const { chapter } = game.quest ?? {};
+  const gat = [chapter?.siege?.gat, chapter?.arms?.gat, chapter?.gat].find((g) => g?.owned && g.root.visible);
+  if (gat && !hands.R && yours(gat.root)) {
+    const { root } = gat;
+    const [fingers, thumb] = [way(root, 0, 0, -1), way(root, 0, 1, 0)];
+    hands.R = around('R', root, fingers, thumb, fingers, thumb, new THREE.Vector3());
+    const across = way(root, 1, 0, 0);
+    hands.L = around('L', { position: gat.knob(new THREE.Vector3()), scale: ONE }, fingers, across, fingers, across, new THREE.Vector3());
+  }
   if (!hands.R && racket?.visible && racket.parent) {
     // Bordtennisracketen: bladet er utover z, og håndflaten ligger langs flata. Se bordtennis.js.
     const root = { position: racket.getWorldPosition(new THREE.Vector3()), quaternion: racket.getWorldQuaternion(new THREE.Quaternion()), scale: ONE };

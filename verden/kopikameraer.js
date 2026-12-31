@@ -24,6 +24,9 @@ const PLACES = [
   { at: [44.5, 27.5], way: [[53, 24.5], [49, 22], [54, 18], [48, 17]], speed: 1.6, stop: 0.6 },                    // det andre rommet
   { at: [39.5, 20.5], way: [[29.5, 23], [36.5, 23]], speed: 2.1, stop: 1.2 },                                      // hallen mot nord
   { at: [22.5, 17.5], way: [[33, 15.4], [33, 11], [27, 13]], speed: 1.4, stop: 0.8 },                              // det siste rommet
+  // Låsene på dørene videre. from er hvor mange rom som er løst før det slås på, så veien blir vanskeligere for hvert rom (Peder 31.12.2026).
+  { at: [39.4, 36.6], way: [[38.6, 39.6], [31, 40.6]], speed: 1.5, stop: 0.8, from: 1 },
+  { at: [26.6, 36.6], way: [[34.4, 37.5], [28.6, 38.8]], speed: 1.9, stop: 0.7, from: 2 },
 ];
 
 const down = new THREE.Vector3(0, -1, 0), way = new THREE.Vector3(), place = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Quaternion(), flat = new THREE.Quaternion(), matrix = new THREE.Matrix4();
@@ -70,12 +73,13 @@ class CopyGuards extends ShipGuards {
 }
 
 export class Cameras {
-  constructor(chapter) {
+  // På romskipet henger de andre steder, og vaktene er de som alt er der, se jakten.js. low: de ser bare den som er nede på gulvet.
+  constructor(chapter, { places = PLACES, guards = null, low = false } = {}) {
     const { game, quest } = chapter;
-    Object.assign(this, { chapter, game, quest, time: 0, alarm: 0, rest: 0, told: false });
-    this.guards = new CopyGuards(quest);
+    Object.assign(this, { low, chapter, game, quest, time: 0, alarm: 0, rest: 0, told: false });
+    this.guards = guards ?? new CopyGuards(quest);
     this.group = new THREE.Group();
-    this.eyes = PLACES.map((p, i) => ({ ...p, x: p.way[0][0], z: p.way[0][1], to: 1, wait: i * 0.4, seen: 0, colour: new THREE.Color(...CALM) }));
+    this.eyes = places.map((p, i) => ({ ...p, x: p.way[0][0], z: p.way[0][1], to: 1, wait: i * 0.4, seen: 0, colour: new THREE.Color(...CALM) }));
     const many = this.eyes.length;
     const light = (geometry, code) => {
       const material = new THREE.ShaderMaterial({
@@ -131,10 +135,12 @@ export class Cameras {
   }
 
   // De slås av når Bo er i den siste strålen, for da kommer det andre ting.
-  get on() { const { rooms, free } = this.chapter; return !free && !rooms.at(-1).done; }
+  get on() { const { rooms, free } = this.chapter; if (!rooms) return this.chapter.watched; return !free && !rooms.at(-1).done; }
+
+  wakes(e) { return !((e.from ?? 0) > (this.chapter.freed ?? Infinity)); }
 
   // Er det lys der, eller kommer det snart? Brukes av testrobotene.
-  lit(x, z, more = 0) { return this.on && !this.alarm ? this.eyes.find((e) => Math.hypot(e.x - x, e.z - z) < WIDE + more) : undefined; }
+  lit(x, z, more = 0) { return this.on && !this.alarm ? this.eyes.find((e) => this.wakes(e) && Math.hypot(e.x - x, e.z - z) < WIDE + more) : undefined; }
 
   sweep(delta, e) {
     const { head, bane } = this.game;
@@ -157,7 +163,7 @@ export class Cameras {
   watch(delta, e) {
     const { game } = this;
     const { head } = game;
-    const inside = Math.hypot(e.x - head.x, e.z - head.z) < WIDE && !game.skills?.active('usynlig') && !this.rest && !this.chapter.hunters.length;
+    const inside = Math.hypot(e.x - head.x, e.z - head.z) < WIDE && !game.skills?.active('usynlig') && !this.rest && !this.chapter.hunters?.length && !(this.low && this.chapter.high);
     const before = e.seen;
     e.seen = inside ? e.seen + delta : Math.max(0, e.seen - delta * FORGET);
     if (!before && inside) { game.sound.from('ping', [e.at[0], HIGH, e.at[1]], { level: 1.2, rate: 1.5, reach: 7 }); game.shudder?.(0.4, 90); }
@@ -181,6 +187,7 @@ export class Cameras {
     const { head } = game;
     this.group.visible = this.on;
     if (!this.on) { if (!this.off) { this.off = true; this.hush(); guards.clear(); } return; }
+    this.off = false;
     if (game.trip) { if (this.alarm || guards.up.length || guards.due) { this.hush(); guards.clear(); } return; }
     if (game.scare) return;
     guards.update(delta);
@@ -190,14 +197,15 @@ export class Cameras {
     if (!this.alarm) { this.caught = null; if (!guards.up.length && !guards.due) this.rest = Math.max(0, this.rest - delta); }
     const hot = this.alarm || guards.up.length;
     this.eyes.forEach((e, i) => {
-      this.sweep(delta, e);
-      if (!this.alarm) this.watch(delta, e);
+      const wakes = this.wakes(e);
+      if (wakes) this.sweep(delta, e);
+      if (wakes && !this.alarm) this.watch(delta, e);
       const far = Math.hypot(e.at[0] - head.x, e.at[1] - head.z);
-      if (!this.told && far < NEAR + 2 && Math.hypot(e.x - head.x, e.z - head.z) < NEAR && !game.note.visible && !game.bane.wallsBetween(e.at[0], e.at[1], head.x, head.z)) { this.told = true; game.say('Cameras!\nStay out of the light.', 3.5); }
+      if (wakes && !this.told && far < NEAR + 2 && Math.hypot(e.x - head.x, e.z - head.z) < NEAR && !game.note.visible && !game.bane.wallsBetween(e.at[0], e.at[1], head.x, head.z)) { this.told = true; game.say('Cameras!\nStay out of the light.', 3.5); }
       const [r, g, b] = hot ? RED : e.seen ? WARY : CALM;
       const k = Math.min(1, delta * 14);
       e.colour.r += (r - e.colour.r) * k; e.colour.g += (g - e.colour.g) * k; e.colour.b += (b - e.colour.b) * k;
-      const much = far < SEEN ? (hot ? 0.75 + 0.35 * Math.sin(this.time * 9) : 1) * (this.rest && !hot ? 0.35 : 1) : 0;
+      const much = far < SEEN && wakes ? (hot ? 0.75 + 0.35 * Math.sin(this.time * 9) : 1) * (this.rest && !hot ? 0.35 : 1) : 0;
       for (const m of [this.rays, this.pools]) m.geometry.attributes.tone.setXYZ(i, e.colour.r * much, e.colour.g * much, e.colour.b * much);
       this.lens.setColorAt(i, e.colour);
       place.set(e.at[0], HIGH, e.at[1]);

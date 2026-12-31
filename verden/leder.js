@@ -7,6 +7,7 @@ import { FRIENDS, Mate } from './apeliv.js';
 import { tell } from './fortell.js';
 import { CURTAIN, LOG } from './jungel.js';
 import { solid } from './kosmos.js';
+import { wear } from './pynt.js';
 import { FACING, SOFT, SUN } from './sitteplass.js';
 import { gap, roll } from './smaatt.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
@@ -147,7 +148,12 @@ export class Friend extends Mate {
   }
 }
 
-export const friends = (file, light, group, place, sound, spots) => FRIENDS.map((who) => Object.assign(new Friend(file, light, group, place, { x: spots[who.id][0], z: spots[who.id][1], heading: who.id, who, legs: true, sound }), { id: who.id }));
+// Bare i åpningen. Pip har laptopen på ryggen, så du har sett den før den blir borte.
+export const friends = (file, light, group, place, sound, spots) => FRIENDS.map((who) => {
+  const m = Object.assign(new Friend(file, light, group, place, { x: spots[who.id][0], z: spots[who.id][1], heading: who.id, who, legs: true, sound }), { id: who.id });
+  if (who.name === 'Pip') wear(m.chimp, 'laptop');
+  return m;
+});
 
 // Den aller første gangen du møter en av dem, forteller Mango hvem det er, se fortell.js.
 export function present(cuddle, m) {

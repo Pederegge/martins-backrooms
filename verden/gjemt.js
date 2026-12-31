@@ -10,10 +10,10 @@ import { freeCells } from './steder.js';
 // kinds er det som finnes på banen, share hvor mye av hvert slag ting som ligger gjemt, fra 0 til 1, og empty hvor mange som er tomme.
 // Det lyser svakt av dem det er noe i. De tomme er mørke.
 const PLACES = {
-  'martins-kart': { kinds: ['kasse', 'tonne'], share: { bit: 0.5, evne: 0.7, liv: 0.7 }, empty: 5 },
-  havet: { kinds: ['kiste'], share: { evne: 1, liv: 1 }, empty: 3 },
-  bum: { kinds: ['tonne', 'kasse', 'kiste'], share: { evne: 0.7, liv: 0.7 }, empty: 6 },
-  romskip: { kinds: ['skrin'], share: { celle: 0.5, evne: 0.7, liv: 0.7 }, empty: 3 },
+  'martins-kart': { kinds: ['kasse', 'tonne'], share: { bit: 0.5, evne: 0.7, liv: 0.7 }, empty: 2 },
+  havet: { kinds: ['kiste'], share: { evne: 1, liv: 1 }, empty: 1 },
+  bum: { kinds: ['tonne', 'kasse', 'kiste'], share: { evne: 0.7, liv: 0.7 }, empty: 2 },
+  romskip: { kinds: ['skrin'], share: { celle: 0.5, evne: 0.7, liv: 0.7 }, empty: 0 }, // på flukten har man ikke tid til å åpne tomme (Peder 31.12.2026)
 };
 const HIGH = { kasse: 0.62, tonne: 0.86, kiste: 0.5, skrin: 0.5 };
 const WALL = 0.5;      // så langt fra veggen står midten av dem, i meter

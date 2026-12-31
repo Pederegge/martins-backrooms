@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { canModel } from './baat.js';
 import { evenLight } from './helt.js';
 import { Cuts } from './klipp.js';
-import { near } from './naerbilde.js';
 import { JETTY } from './ruinby.js';
 import { Run } from './titanlop.js';
 
@@ -13,6 +12,9 @@ const RUN = 3.2;                         // meter i sekundet på brygga
 const EDGE = { x: 33.4, z: 4.6 };        // herfra hopper han
 const SPOT = [-0.05, 0.2, 0.75];         // der han står i båten, i båtens egne mål
 const TANK = [-0.6, 0.72, 0.02];         // lokket på tanken, se baat.js
+const SPOUT = [-0.18, 0.5, 0];           // enden av tuten på kannen, i kannens egne mål
+const TIPS = 1.55;                       // så langt tippes den, i radianer
+const POURS = [-0.24, 0.2, 0.5];         // der han står når han heller, tett ved tanken
 const [LEAPS, HOP] = [1.75, 0.6];        // sekunder: han hopper, og så lenge er han i lufta
 // Titanen: den er langt borte på stranden når du hopper, midt i fart når du heller, og nesten framme til slutt.
 const FAR = [[0, 20], [30, 21]];
@@ -32,18 +34,21 @@ function runs(f, way, stops = false) {
   f.chase(0);
 }
 
-// Ace i båten, bøyd over tanken med kannen i hendene. much er hvor langt den er tippet.
+// Ace i båten, bøyd over tanken: høyre neve rundt håndtaket, venstre hånd under bunnen, og tuten rett over hullet. much er hvor langt den er tippet.
 function pours(f, delta, much, more = {}) {
   const { me, can } = f;
   if (!me) return;
-  const tank = aboard(f, TANK);
-  const at = me.at(0.1, 0.5, 0.42).lerp(tank.clone().add(V(0, 0.34, 0)), 0.55);
-  at.y -= 0.22 - 0.02 * Math.sin(f.t * 9) * much;
-  can.position.copy(at);
+  const tank = aboard(f, TANK).add(V(0, 0.07, 0));
   can.rotation.set(0, me.chimp.heading + Math.PI / 2, 0);
-  can.rotateZ(1.75 * much);
+  can.rotateZ(TIPS * much);
+  const pouring = tank.clone().sub(V(...SPOUT).applyQuaternion(can.quaternion));
+  can.position.copy(me.at(0, 0.3, 0.4)).lerp(pouring, smooth(much, 0, 0.6)).add(V(0, 0.012 * Math.sin(f.t * 9) * much, 0));
   can.updateMatrixWorld(true);
-  me.pose(delta, { hands: { L: can.localToWorld(V(0.05, 0.12, 0.1)), R: can.localToWorld(V(0.02, 0.44, 0)) }, ...more });
+  const along = (x, y, z) => V(x, y, z).applyQuaternion(can.quaternion);
+  me.pose(delta, { hands: {
+    R: me.chimp.fist('R', can.localToWorld(V(0.02, 0.475, 0)), along(0, -0.25, 1), along(-1, 0, 0)),
+    L: Object.assign(can.localToWorld(V(0.12, -0.02, -0.06)), { way: along(-0.9, 0.1, 0.3).normalize() }),
+  }, ...more });
 }
 
 const SHOTS = [
@@ -75,15 +80,21 @@ const SHOTS = [
     if (f.at(LEAPS + HOP)) { f.hear('kroppsfall', me.chimp, 1, 6); f.hear('metall', me.chimp, 0.8, 6); f.game.shudder?.(0.5, 140); }
   } },
   // Tett på: bensinen renner, og alt for sakte. Han ser seg over skulderen, og ned igjen.
-  { long: 4.2, lens: 56, go(f) {
-    const { x, y, z } = aboard(f, SPOT);
-    f.me = f.hero({ x, z, y, heading: -2.5, light: DUSK });
+  { long: 4.2, lens: 50, go(f) {
+    const { x, y, z } = aboard(f, POURS);
+    const tank = aboard(f, TANK);
+    f.me = f.hero({ x, z, y, heading: Math.atan2(tank.x - x, tank.z - z), light: DUSK });
     f.can.visible = true;
-    if (f.me) { near(f, f.me, 4.2, { far: [1.5, 1.3], turn: 30, high: 0.14 }); f.watch = () => f.me.at(-0.1, 0.62, 0.15); }
+    // Fra baugen, så du ser ansiktet hans, hele grepet og tuten ned i tanken.
+    const eye = aboard(f, [0.12, 0, -1.5]);
+    f.stand(eye.x, eye.z, { x: (x + tank.x) / 2, z: (z + tank.z) / 2 }, -0.22);
+    f.raise(y + 1.3);
+    f.moves(-0.05, 0, 0.09);
     runs(f, LAST);
   }, play(f, t, delta) {
     const { me } = f;
     const back = t > 1.3 && t < 2.5;
+    if (me) me.y = aboard(f, POURS).y;
     if (me) me.to = back ? me.at(1.9, 1.6, 0.6) : aboard(f, TANK);
     pours(f, delta, 0.55 + 0.45 * smooth(t, 0, 0.7), { mood: back ? 'horror' : t > 2.5 ? 'brave' : 'busy', high: 0.02 * Math.sin(t * 9) });
     if (f.at(0.5)) { f.game.sound.once('bensin'); f.think('Come on, come on!', 1.6); }
@@ -94,8 +105,8 @@ const SHOTS = [
   { long: 4, go(f) {
     const { x, y, z } = aboard(f, SPOT);
     f.me = f.hero({ x: x - 0.1, z: z + 0.5, y, heading: -0.75, light: DUSK });
-    f.stand(x + 1.5, z - 1.9, { x: 22, z: 17 }, 0.3);
-    f.raise(y + 0.75);
+    f.stand(x + 1.35, z - 0.7, { x: 22, z: 17 }, 0.22);
+    f.raise(y + 1.15);
     runs(f, LAST, true);
   }, play(f, t, delta) {
     const { run, me, game } = f;
@@ -123,6 +134,8 @@ export class BoatFilm extends Cuts {
   }
 
   get mood() { return { tension: 1, hunted: true }; }
+
+  play(delta) { this.city.boat.idle(); super.play(delta); } // båten vugger, og vannet er utenfor den
 
   chase(delta, roar = 0) {
     const { run, still, me, city: { titan } } = this;

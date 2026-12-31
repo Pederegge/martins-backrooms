@@ -37,9 +37,9 @@ const GATE = { x: 16, y: 21 };
 const START = { x: 16, y: 27, turn: 0 };
 // Rommene. cells er rutene apene sitter i, face er veien de ser, og door er strekene som er stengt til rommet før er løst.
 const ROOMS = [
-  { middle: [5, 20], cells: [1, 3, 5, 7].map((x) => [x, 16]), face: 's', hint: 'Four Bos.\nOne is real.', door: null, trail: [[31, 42], [26.4, 42]] },
-  { middle: [26, 9], cells: [6, 8, 10, 12].map((y) => [30, y]), face: 'v', hint: 'Look closer.', door: ['v', 20, 20, 2], trail: [[35, 42], [39.4, 42]] },
-  { middle: [15, 6], cells: [12, 14, 16, 18].map((x) => [x, 2]), face: 's', hint: 'Copies copy you.', door: ['h', 16, 18, 1], trail: [[33, 40.4], [33, 36.6]] },
+  { middle: [5, 20], cells: [1, 3, 5, 7].map((x) => [x, 16]), face: 's', hint: 'Four Bos. One is real.\nPick wrong, it attacks!', door: null, trail: [[31, 42], [26.4, 42]] },
+  { middle: [26, 9], cells: [6, 8, 10, 12].map((y) => [30, y]), face: 'v', hint: 'Look closer.', door: ['v', 20, 20, 2], lock: { at: [39.96, 39.45], turn: -Math.PI / 2, long: 1.4, say: 'It is locked!\nHold the plate.' }, trail: [[35, 42], [39.4, 42]] },
+  { middle: [15, 6], cells: [12, 14, 16, 18].map((x) => [x, 2]), face: 's', hint: 'Now they all\ncopy you!', door: ['h', 16, 18, 1], lock: { at: [34.45, 36.04], turn: 0, long: 3.4, say: 'A bigger lock!\nHold it longer.' }, trail: [[33, 40.4], [33, 36.6]] },
 ];
 const TURNS = { s: 0, v: -Math.PI / 2 };   // veien apene ser, i radianer
 const LEADS = { x: 33, z: 41 };   // hit løper vennen fra øya når du kommer, i meter
@@ -54,8 +54,10 @@ const LOUD = 3.2;        // så høyt den snakker når den er ute
 const COPY = { size: 0.9 }; // så stor er en kopi når de skal holde avstand til hverandre
 const BO = FRIENDS[0];   // han sitter i alle rommene. Pip er med fra øya
 const [CLUE, PUZZLED] = [18, 80]; // sekunder foran burene før Pip sier hva du kan se etter, og før Mango sier det tydeligere
-const CLUES = ['Count arms and heads!', 'Count eyes and hands!', 'Wave! Who copies you?']; // ett til hvert rom
-const HELPS = ['Real Bo has\ntwo arms and one head.', 'Real Bo has\ntwo eyes and two hands.', 'Move your hands.\nReal Bo will not copy you.'];
+const CLUES = ['Count arms and heads!', 'Count eyes and hands!', 'Move! Who is slow?']; // ett til hvert rom
+const HELPS = ['Real Bo has\ntwo arms and one head.', 'Real Bo has\ntwo eyes and two hands.', 'Move your hands.\nReal Bo is slower.'];
+const LAGS = [0.12, 0.2, 0.28, 0.85]; // sekunder etter deg de gjør det samme i det siste rommet. Den siste er Bo
+const COSTS = 30;        // sekunder et feil valg koster
 const STEPS = 4;         // ruter mellom hvert spor etter Bo
 const OUT = 2.4;         // så langt foran cella står dere i filmen når han er fri, i meter
 const JOY = 0.9;         // så lenge er han fri før strålen kommer
@@ -117,7 +119,7 @@ export async function map() {
   bane.settings = { ...bane.settings, darkness: 0.1, fog: 0.14, fogColour: 'bla', music: 'romskip', surprises: 1, danger: 0 };
   // Foran cellene, i dørene og ved porten står det ingenting.
   const front = ROOMS.flatMap(({ cells, face }) => cells.flatMap(([x, y]) => (face === 's' ? [[x, y], [x - 1, y], [x + 1, y], [x, y + 1], [x - 1, y + 1], [x + 1, y + 1]] : [[x, y], [x, y - 1], [x, y + 1], [x - 1, y], [x - 1, y - 1], [x - 1, y + 1]])));
-  dressShip(bane, { keep: [...front, ...inside(3, 3, 6, 7), ...inside(9, 5, 4, 3), ...NOOKS, [16, 13], [16, 14], [16, 15], [16, 16], [16, 17], [16, 9], [25, 14], [26, 14], [3, 23], [3, 24], [3, 25], [GATE.x, GATE.y], [15, 27], [17, 27]], watched: 0.85 });
+  dressShip(bane, { keep: [...front, [19, 19], [19, 18], [18, 19], [17, 18], [17, 19], [16, 18], [16, 19] /* låsene på dørene */, ...inside(3, 3, 6, 7), ...inside(9, 5, 4, 3), ...NOOKS, [16, 13], [16, 14], [16, 15], [16, 16], [16, 17], [16, 9], [25, 14], [26, 14], [3, 23], [3, 24], [3, 25], [GATE.x, GATE.y], [15, 27], [17, 27]], watched: 0.85 });
   bane.furniture.add([-1.18, 1.18].map((s) => ({ x: (GATE.x + 0.5) * CELL + s, z: (GATE.y + 0.5) * CELL, turn: 0, wide: 0.13, deep: 0.13, high: 3, slim: true }))); // stolpene rundt porten, se bar()
   bane.chapter = (quest) => new Copies(quest);
   return bane;
@@ -171,7 +173,7 @@ export class Copies {
     friends.cuddle.quiet = () => this.rooms?.some((r) => r.booths.some((b) => Math.hypot(b.middle.x - game.head.x, b.middle.z - game.head.z) < 5)); // ellers ser navnet ut til å gjelde den i cella
     friends.stay = LEADS;
     friends.scares = () => this.hunters.map((c) => c.hunter);
-    if (Math.random() < 0.3) quest.addItem('liv', V(27 * CELL + 1, 0.55, 19 * CELL + 1));
+    if (Math.random() < 0.3) quest.addItem('liv', V(27.5 * CELL, 0.55, 22.5 * CELL));
     game.sound.prepare('sjimp-klynk', 'sjimp-klynk2', 'sjimp-glad', 'sjimp-rop', 'sjimp-skrik2', 'skriklangt', 'feltav', 'knapp', 'steg', 'straale', 'loft', 'kroppsfall', ...WORDS); // så de er klare
     readyVoices(game);
     game.sound.prepare('apeop-kiki', 'metall', 'horn', 'alarm');
@@ -193,7 +195,7 @@ export class Copies {
   // Et rom med fire celler. Hvem som er ekte, trekkes hver gang.
   build(r, i, real) {
     const tells = shuffled([PLAIN, SUBTLE, [null, null, null]][i]);
-    const room = { ...r, i, centre: V((r.middle[0] + 0.5) * CELL, 0.8, (r.middle[1] + 0.5) * CELL), group: new THREE.Group(), done: false };
+    const room = { ...r, i, centre: V((r.middle[0] + 0.5) * CELL, 0.8, (r.middle[1] + 0.5) * CELL), group: new THREE.Group(), done: false, lockSays: r.lock?.say };
     this.group.add(room.group);
     const heading = TURNS[r.face];
     room.booths = r.cells.map(([x, y], n) => {
@@ -204,12 +206,16 @@ export class Copies {
       const at = r.face === 's' ? V((x + 1) * CELL + 0.45, 0.82, (y + 1) * CELL + 0.04) : V(x * CELL - 0.04, 0.82, (y + 1) * CELL + 0.45);
       const button = plate(at, heading);
       room.group.add(mesh, button.group);
-      return { line, mesh, glass, at, heading, ...button, middle: V((x + 0.5) * CELL, 0, (y + 0.5) * CELL), real: n === real, extra: n === real ? null : tells.pop() ?? null, cast: n % 2 ? 'b' : 'a', stood: 0, held: 0, open: false };
+      return { line, mesh, glass, at, heading, ...button, middle: V((x + 0.5) * CELL, 0, (y + 0.5) * CELL), real: n === real, extra: n === real ? null : tells.pop() ?? null, cast: n % 2 ? 'b' : 'a', lag: n === real ? LAGS[3] : LAGS[(n + i) % 3], stood: 0, held: 0, open: false };
     });
     if (r.door) {
       this.edge(r.door, true);
       room.gate = pane(r.door[0] === 'v', r.door[1], r.door[2], r.door[3], look.field([1, 0.42, 0.16], 0.4));
       this.group.add(room.gate);
+      const at = V(r.lock.at[0], 0.82, r.lock.at[1]);
+      room.lock = { at, heading: r.lock.turn, held: 0, long: r.lock.long, keeps: true, wide: 0.5, ...plate(at, r.lock.turn) };
+      room.lock.group.visible = false;
+      this.group.add(room.lock.group);
     }
     return room;
   }
@@ -268,7 +274,10 @@ export class Copies {
   get wanted() {
     if (this.free) return this.bold === undefined ? [this.kiki.goal] : [];
     const sure = this.quest.help.much > SURE;
-    return this.rooms.filter((r) => !r.done).map((r) => (sure ? r.booths.find((b) => b.real).at : r.centre));
+    const next = this.rooms.find((r) => !r.done);
+    if (!next) return []; // den siste er funnet, men Bo er ikke ute ennå
+    if (next.gate && !next.opening) return [next.lock.at];
+    return [sure ? next.booths.find((b) => b.real).at : next.centre];
   }
 
   get shut() { return this.free ? 'Not without Kiki!' : 'Not without Bo!'; }
@@ -304,7 +313,7 @@ export class Copies {
     }
     const hands = game.hands();
     for (const room of this.rooms) {
-      if (room.gate && !room.opening && (room.i <= this.freed || room.done)) this.open(room); // også når du er langt unna, og når du har kommet inn uten at døra var åpen
+      if (room.gate && !room.opening && room.i <= this.freed) { if (room.done) this.open(room); else this.unlock(delta, room, hands); }
       // Feltet i døra skal ikke skinne gjennom porten når det står bak den.
       if (room.gate) room.gate.renderOrder = Math.hypot(room.gate.position.x - head.x, room.gate.position.z - head.z) > Math.hypot((GATE.x + 0.5) * CELL - head.x, (GATE.y + 0.5) * CELL - head.z) ? -1 : 1;
       const far = Math.hypot(room.centre.x - head.x, room.centre.z - head.z);
@@ -405,27 +414,26 @@ export class Copies {
       ape.update(delta, head, { look: head, mood: 'grin', roll: 0.3 * press * Math.sin(b.offset), hands: press > 0.3 ? { L: ape.spot(0.34 * s, 0.95 * s, 0.4 * s), R: ape.spot(-0.34 * s, 0.95 * s, 0.4 * s) } : null });
       return;
     }
-    if (room.i === 2 && !b.real) {
-      // Som i et speil: hodet, hendene og stedet du står.
-      const side = clamp((head.x - middle.x) * 0.16, -0.38, 0.38);
+    if (room.i === 2) {
+      // Som i et speil: hodet, hendene og stedet du står. Alle fire gjør det, og Bo også, men litt for sent (Peder 31.12.2026).
+      const seen = (b.seen ??= []);
+      seen.push({ t: this.time, x: head.x, z: head.z, yaw: Math.atan2(game.forward.x, -game.forward.z), dip: game.forward.y, tip: ACROSS.clone().applyQuaternion(game.camera.getWorldQuaternion(tipped)).y, hands: Object.entries(hands).map(([s, h]) => [s, h.position.x - head.x, h.position.y, h.position.z - head.z]) });
+      while (seen.length > 1 && seen[1].t <= this.time - b.lag) seen.shift();
+      const [was] = seen;
+      const side = clamp((was.x - middle.x) * 0.16, -0.38, 0.38);
       ape.x += (middle.x + side - ape.x) * Math.min(1, delta * 5);
-      const yaw = Math.atan2(game.forward.x, -game.forward.z);
-      const nod = V(clamp(-game.forward.y, -0.6, 0.6), clamp(-yaw, -1.1, 1.1), 0);
-      const up = game.camera.getWorldQuaternion(new THREE.Quaternion());
-      nod.z = clamp(V(1, 0, 0).applyQuaternion(up).y, -0.5, 0.5);
+      const nod = V(clamp(-was.dip, -0.6, 0.6), clamp(-was.yaw, -1.1, 1.1), clamp(was.tip, -0.5, 0.5));
       let mirrored = null;
-      for (const [s, h] of Object.entries(hands)) {
-        const at = V(ape.x + clamp(h.position.x - head.x, -0.6, 0.6), clamp(h.position.y, 0.1, 1.7), ape.z + clamp(head.z - h.position.z, 0.05, 0.62));
-        (mirrored ??= {})[s === 'L' ? 'R' : 'L'] = at;
-      }
+      for (const [s, x, y, z] of was.hands) (mirrored ??= {})[s === 'L' ? 'R' : 'L'] = V(ape.x + clamp(x, -0.6, 0.6), clamp(y, 0.1, 1.7), ape.z + clamp(-z, 0.05, 0.62));
       ape.update(delta, head, { nod, hands: mirrored });
       return;
     }
-    // Bo har gitt opp og ser stort sett en annen vei. Kopiene slipper deg aldri med blikket.
-    const restless = b.real ? Math.sin(t * 0.7) + Math.sin(t * 0.43 + 1) : 2;
-    const seen = near < 9 && restless > (b.real ? 0.9 : -0.5);
+    // I det første rommet har Bo gitt opp og ser stort sett en annen vei, mens kopiene aldri slipper deg med blikket. I det andre oppfører alle seg likt, og da må du se på kroppen.
+    const tells = b.real && !room.i;
+    const restless = tells ? Math.sin(t * 0.7) + Math.sin(t * 0.43 + 1) : 2;
+    const seen = near < 9 && restless > (tells ? 0.9 : -0.5);
     const target = seen ? head : V(middle.x + 3 * Math.sin(t * 0.6), 0.6, middle.z).add(ape.spot(0, 0, 2).sub(middle));
-    ape.update(delta, head, { look: target, mood: b.real ? 'sad' : 'calm', roll: b.real ? 0.12 * Math.sin(t * 1.1) : 0.28 * Math.sin(t * 0.25) });
+    ape.update(delta, head, { look: target, mood: tells ? 'sad' : 'calm', roll: tells ? 0.12 * Math.sin(t * 1.1) : 0.28 * Math.sin(t * 0.25) });
   }
 
   speak(room, b) {
@@ -477,9 +485,20 @@ export class Copies {
   release(room, b) {
     this.lift(b);
     this.game.shudder(0.8, 120);
-    if (!b.real) return;
+    if (!b.real) { this.wrong(); return; }
     this.game.say('That is Bo!', 2.2); // platen er ved siden av glasset, så du ser ham ikke alltid selv
     this.solve(room);
+  }
+
+  // Feil valg: alarmen går, klokka på veggen mister tid og blinker, og kopien kommer etter deg.
+  wrong() {
+    const { game, quest } = this;
+    game.sound.once('alarm');
+    game.shudder(1, 400);
+    const loses = quest.timed && quest.left > COSTS + 15;
+    if (loses) quest.left -= COSTS;
+    this.clock.angry = 4;
+    game.say(loses ? `Wrong Bo!\nWe lost ${COSTS} seconds.` : 'Wrong Bo!', 1.6);
   }
 
   solve(room) {
@@ -592,7 +611,7 @@ export class Copies {
     this.count();
     quest.stage = SAVED + this.rooms.filter((r) => r.done).map((r) => r.i).join('');
     quest.save();
-    game.say("Bo is in the next room.\nFollow his hands.", 3.5);
+    game.say("Bo is in the next room.\nOpen the door!", 3.5);
   }
 
   // Rommet er ferdig. Cellene blir tomme, ellers står man og prøver platene der inne en gang til.
@@ -612,15 +631,32 @@ export class Copies {
     if (way.length) this.hands[i].show([...trail(...ROOMS[i].trail), ...along(this.bane, way, ['bo', 'bo'], STEPS)]);
   }
 
+  // Døra videre har en lås ved siden av seg. Den første går fort. Den neste må holdes lenge, og et kamera sveiper over den, så du må slippe og komme tilbake.
+  unlock(delta, room, hands) {
+    const { game, game: { head } } = this;
+    const { lock } = room;
+    if (!lock.group.visible) {
+      lock.group.visible = true;
+      // Sporene etter Bo viser vei dit, også mens døra er stengt.
+      this.edge(room.door, false);
+      const [x, y] = ROOMS[room.i - 1].middle;
+      this.track(room.i, { x, y });
+      this.edge(room.door, true);
+      this.hands[room.i].mesh.visible = true;
+    }
+    if (game.trip || game.scare || Math.hypot(lock.at.x - head.x, lock.at.z - head.z) > 6) return;
+    if (!lock.told && !game.note.visible && Math.hypot(lock.at.x - head.x, lock.at.z - head.z) < 4) { lock.told = true; game.say(room.lockSays, 3); }
+    if (pressed(delta, game, lock, hands)) this.open(room);
+  }
+
   // Dørene mellom rommene.
   open(room) {
     if (room.opening) return;
     room.opening = true;
     room.gate.visible = false;
+    room.lock.front.material.color.setScalar(0.18);
+    room.lock.bar.visible = false;
     this.edge(room.door, false);
-    const [x, y] = ROOMS[room.i - 1].middle;
-    this.track(room.i, { x, y });
-    this.hands[room.i].mesh.visible = true;
     this.game.sound.from('port', room.gate.position.toArray(), { level: 0.8, reach: 8 });
     this.friends.refresh();
     for (const c of this.loose) c.hunter = Object.assign(this.walker(c.ape, c.hunter.choices.chase), { state: c.hunter.state, choices: c.hunter.choices, lair: c.hunter.lair, wait: c.hunter.wait });
