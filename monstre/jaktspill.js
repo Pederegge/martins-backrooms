@@ -35,6 +35,7 @@ import { BOSS_FIGURES } from './bosser.js';
 import { BossBar } from './livsmaaler.js';
 import { Kite } from './ridderskjold.js';
 import { Gunner } from './skytter.js';
+import { Shooters } from './skyttere.js';
 import { Ammo } from './ammo.js';
 import { Charges } from './ladninger.js';
 import { SwordPower } from './sverdkraft.js';
@@ -49,9 +50,9 @@ import { FightGame, MOST, PACKED } from './kampspill.js';
 import { LITTLE } from './yngel.js';
 
 const RED = 0.6;          // hvor rødt et monster i arenaen lyser rett før det slår
-const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', vakt: './figurer/vakt-2.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
+const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', vakt: './figurer/vakt-2.glb', skjelett: './figurer/skjelett.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
 // Hvilken dør i arenaen kommer den ut av? Skjelettene og krypet kommer opp av sanden, og det gjør også bossene som ikke får plass i den store døra.
-const BURIED = new Set(['vanlig', 'liten', 'kryper', 'hornet']);
+const BURIED = new Set(['vanlig', 'liten', 'kryper', 'hornet', 'bueskytter', 'lavakaster']);
 const THROUGH = (kind) => {
   const { title, tall = 1, size = 1, girth = 0, health = 0 } = KINDS[kind] ?? {};
   if (BURIED.has(kind) || (title && (tall * size > 2.55 || girth > 1.45)) || !health) return null;
@@ -187,6 +188,8 @@ export class HuntGame extends FightGame {
     this.bar = new BossBar(this.scene);
     this.kite = new Kite(this.scene);
     this.gunner = new Gunner(this.scene);
+    this.shooters = new Shooters(this);
+    this.crowd.placeOf = (m, player) => this.shooters.place(m, player);
     this.ammo = new Ammo(this.scene); // plasmaet fiendene slipper
     this.charges = new Charges(this); // ild, strøm og syre fra pistolen
     this.might = new SwordPower(this.scene); // ringen, lynet og bølgene fra sverdet
@@ -364,6 +367,7 @@ export class HuntGame extends FightGame {
     this.lag.left = 0;
     this.loose.clear();
     this.gunner.reset();
+    this.shooters.reset();
     this.guard.reset();
     this.finesse.reset();
     this.kite.reset();
@@ -584,7 +588,8 @@ export class HuntGame extends FightGame {
     const gate = gates[Math.floor(Math.random() * gates.length)];
     // De levende kommer ut av dørene i muren. Med venner over nett kommer alle opp av sanden, for der flytter en annen på dem.
     const { doors } = this.world.arena ?? {};
-    const by = this.arena && doors && !this.mates && this.nest?.kind !== this.queue[0] && THROUGH(this.queue[0]);
+    const wish = this.arena ? this.quest?.chapter?.booker?.landing?.(this.queue[0], free.hunter) ?? null : null; // stedet Produsenten pekte på, se verden/tvarena.js
+    const by = this.arena && !wish && doors && !this.mates && this.nest?.kind !== this.queue[0] && THROUGH(this.queue[0]);
     const door = by ? doors.pick(this.head, this.forward, by === 'stor') : null;
     if (door) {
       free.grit = this.grit;
@@ -595,7 +600,7 @@ export class HuntGame extends FightGame {
       free.voice.once('knurr', 1);
       return;
     }
-    const spot = this.beside(free.hunter) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
+    const spot = wish ?? this.beside(free.hunter) ?? (gate ? free.hunter.spot(gate.x, gate.y) : free.hunter.near(this.head, 3, 8));
     if (!spot) return;
     free.grit = this.grit;
     free.rise(this.queue.shift(), spot, true);
@@ -664,6 +669,7 @@ export class HuntGame extends FightGame {
       this.roll(delta);
       this.hunt(delta, hands);
       this.gunners(delta);
+      if (this.arena) this.shooters.update(delta);
       this.glow(delta);
       this.dodge(delta);
       this.dive(delta);
@@ -728,6 +734,25 @@ export class HuntGame extends FightGame {
     }
   }
 
+  // m har tatt deg. Svarer ja når det koster et liv.
+  taken(m, name) {
+    m.voice.bite();
+    const { head } = this;
+    if (this.skills.use('sjokk')) {
+      m.shove(head.x, head.z, 2);
+      m.hunter.stun = 6;
+      m.shaking = true;
+      m.voice.once('sjokk', 1);
+      this.show('sjokk');
+      this.spark(m.root.position.clone().setY(m.root.position.y + m.kind.size), 50);
+      this.say?.('Shock! Get away!', 2.5);
+      return false;
+    }
+    if (this.quest?.chapter?.caught?.(m)) return false; // Sandbox avgjør selv, se verden/sandkasse.js
+    this.startScare(m, name);
+    return true;
+  }
+
   hunt(delta, hands) {
     this.heave.update(delta);
     this.webbed = Math.max(0, (this.webbed ?? 0) - delta);
@@ -781,6 +806,7 @@ export class HuntGame extends FightGame {
         const red = (this.quest?.fight && !this.quest.single) || (!this.inVR && this.arena && m.kind.title) ? RED * Math.max(m.tell, attack && !attack.done ? 0.3 + 0.7 * Math.min(1, attack.time / attack.wind) : 0) : 0.19 * m.tell;
         uAura.value.set(red, 0.07 * red, 0);
       }
+      else if (m.aura) uAura.value.set(...m.aura); // en mutasjon fra Produsenten, se verden/tvting.js
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
       if (m.hurt > 0) uAura.value.addScalar(0.3 * m.hurt * m.hurt); // et kort lysglimt i det du traff, så du ser at det satt
       if (m.due) this.rage(m);
@@ -793,20 +819,7 @@ export class HuntGame extends FightGame {
       if (m.stepped) this.stepOf(m);
       if (m.hunter.state === 'jager' && !m.prey) near = Math.min(near, Math.hypot(m.hunter.x - player.x, m.hunter.z - player.z));
       if (!caught) continue;
-      m.voice.bite();
-      if (this.skills.use('sjokk')) {
-        m.shove(player.x, player.z, 2);
-        m.hunter.stun = 6;
-        m.shaking = true;
-        m.voice.once('sjokk', 1);
-        this.show('sjokk');
-        this.spark(m.root.position.clone().setY(m.root.position.y + m.kind.size), 50);
-        this.say?.('Shock! Get away!', 2.5);
-        continue;
-      }
-      if (this.quest?.chapter?.caught?.(m)) continue; // Sandbox avgjør selv, se verden/sandkasse.js
-      this.startScare(m, grabs ? 'spist' : m.kind.chains ? 'sagene' : undefined);
-      return;
+      if (this.taken(m, grabs ? 'spist' : m.kind.chains ? 'sagene' : undefined)) return;
     }
     if (this.eel && !this.eel.big && ['lurer', 'sikter', 'stuper'].includes(this.eel.state)) near = Math.min(near, this.eel.near);
     // Hjertet slår fortere jo nærmere det som jager deg er.
