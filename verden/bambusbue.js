@@ -26,6 +26,16 @@ export class Archery {
     addEventListener('mouseup', this.lift = () => { this.bow.holding = false; });
   }
 
+  // Bytter til buen for det nivået.
+  wear(level) {
+    const { bow } = this;
+    bow.model.root.removeFromParent();
+    bow.model.root.traverse((o) => o.geometry?.dispose());
+    bow.model.material.dispose();
+    bow.model = elvenBow({ spare: SPARE, endless: true, level });
+    bow.root.add(bow.model.root);
+  }
+
   reset() { this.bow.reset(); this.drawn = false; }
 
   swap() {

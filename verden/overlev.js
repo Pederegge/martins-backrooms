@@ -465,7 +465,7 @@ export class Survival extends Secret {
     return TOOLS.map(({ key, levels }) => {
       const has = this.owns[key] ?? 0;
       const next = levels[has];
-      return next ? { ...next, key, art: key, level: has, can: next.price <= this.bananas } : { key, art: key, name: levels.at(-1).name, note: 'Strongest!', level: has, price: 0, can: false };
+      return next ? { ...next, key, art: key, level: has, most: levels.length, can: next.price <= this.bananas } : { key, art: key, name: levels.at(-1).name, note: 'Strongest!', level: has, most: levels.length, price: 0, can: false };
     });
   }
 
@@ -566,7 +566,7 @@ export class Survival extends Secret {
 
   // Treff med klubba: stedet det traff, og veien det svingte.
   smite(at, way, far, force) {
-    const { wide, burns = 0 } = this.armoury.blade;
+    const { wide } = this.armoury.blade;
     if (!this.game.inVR && this.owns.sword) far += 0.3; // på skjerm når et sverd lenger enn klubba
     const foe = this.horde.at(at, far);
     if (!foe) {
@@ -576,11 +576,11 @@ export class Survival extends Secret {
     }
     const push = new THREE.Vector3(way.x, 0, way.z).normalize();
     for (const f of [foe, wide ? this.horde.at(at, far + WIDE, foe) : null]) if (f) {
-      if (burns) f.burning = Math.max(f.burning, burns);
       f.hurt((1.2 + this.boost.sword) * (force > 1.1 ? 1.5 : 1) * (f.sticky ? STICKY : 1), push, 1.2);
     }
     this.struck(at);
     this.game.struck?.(foe.life, foe.full);
+    this.armoury.flash();
     this.game.shudder?.(0.9, 90, 'R');
     return true;
   }
@@ -703,6 +703,7 @@ export class Survival extends Secret {
     this.starting ??= { ...this.safe };
     this.night.update(delta);
     this.gathering.update(delta);
+    this.armoury.update(delta);
     this.marks.update(delta);
     this.race.race(delta, this.waves > 0 && !game.scare && !this.table.open, this.horde.felled, { team: this.net.company });
     this.horde.update(delta);
@@ -750,6 +751,7 @@ export class Survival extends Secret {
     this.tokens.dispose();
     this.hut.dispose();
     this.gathering.dispose();
+    this.armoury.dispose();
     this.marks.dispose();
     this.race.dispose();
     this.critters.dispose();

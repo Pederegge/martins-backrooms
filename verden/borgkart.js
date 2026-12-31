@@ -317,7 +317,7 @@ export class WarMap {
     write(pen, down && this.sure ? 'SURE?' : c.name, x + CARD[0] / 2, y + 30, 32, c.can ? PALE : SOFT, { align: 'center', weight: 900, room: CARD[0] - 24 });
     emblem(pen, c.art, x + CARD[0] / 2, y + 92, 0.72, tone);
     write(pen, down && this.sure ? chapter.game.inVR ? 'Touch again' : 'Click again' : c.note, x + CARD[0] / 2, y + 151, 24, c.can ? PALE : SOFT, { align: 'center', room: CARD[0] - 24 });
-    if (step) for (let i = 0; i < (c.key === 'fire' ? 2 : 3); i++) { pen.beginPath(); pen.arc(x + 24, y + 66 + i * 24, 7, 0, 6.3); pen.fillStyle = pen.strokeStyle = i < c.level ? LEAF : SOFT; pen.lineWidth = 3; if (i < c.level) pen.fill(); else pen.stroke(); }
+    if (step) for (let i = 0; i < c.most; i++) { pen.beginPath(); pen.arc(x + 24, y + 66 + i * 24, 7, 0, 6.3); pen.fillStyle = pen.strokeStyle = i < c.level ? LEAF : SOFT; pen.lineWidth = 3; if (i < c.level) pen.fill(); else pen.stroke(); }
     if (!c.price) return;
     banana(pen, x + CARD[0] / 2 - 30, y + 180, 17);
     write(pen, String(c.price), x + CARD[0] / 2 + 2, y + 187, 36, c.can ? SUN : RED, { weight: 900 });

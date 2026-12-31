@@ -3,7 +3,6 @@
 // Slår du på et tårn med klubba, skyter det fortere en stund, og en mur blir hel igjen. En brannpil i honningen setter fyr på den.
 import * as THREE from 'three';
 import { BENCH, FIRST_SLOT, HANG, KNOBS, LANES, SLOTS } from './borg.js';
-import { licks } from './borgvaapen.js';
 import { reach as toss } from './kokos.js';
 import { BARK, BLOOD, CORD, DARK, GREY, IRON, ROCK, RUST, STEEL, STONE, SYRUP, barbs, beam, bind, hoop, rag, rough, sack, shade, sheet, stake } from './raavirke.js';
 import { Pile } from './ruinlys.js';
@@ -170,7 +169,6 @@ const FORMS = {
       p.add(g, new THREE.Matrix4(), tint);
     }
   },
-  lick(p) { licks(p, HOT); },
   crown(p) { // en revet fane på et spyd, over det som er blitt så sterkt det kan bli
     stake(p, [0, -0.3, 0], [0, 0.5, 0], 0.018, 1, GREY, 6);
     rag(p, (u, v) => [0.02 + 0.34 * u, 0.36 - 0.24 * v * (1 - 0.35 * u), 0.03 * Math.sin(u * 5)], SUNNY, { wide: 4, tall: 3, torn: 0.35, seed: 2, kind: 0 });
@@ -184,7 +182,7 @@ const FORMS = {
 };
 const ROOM = { plate: SLOTS.length, log: LANES.length, gold: GOLDS, bench: 1 };
 // Småtingene tegnes i én omgang. Hver av dem får hele haugen, og bare den delen som er valgt, har noen størrelse.
-const SMALL = ['knob', 'nut', 'dart', 'flame', 'crown', 'bee', 'mark', 'lick'];
+const SMALL = ['knob', 'nut', 'dart', 'flame', 'crown', 'bee', 'mark'];
 const BITS = 110;
 
 // Flammene har en egen farge ingen andre har. De er gule nederst og røde øverst, revne i toppen, og slikker oppover.
@@ -598,7 +596,6 @@ export class Defence {
       q.setFromAxisAngle(UP, Math.atan2(dx, dz)).multiply(new THREE.Quaternion().setFromAxisAngle(SIDE, spin));
       this.put('log', x, y, z, q, 1, 1);
     }
-    this.chapter.armoury?.flames((...a) => this.put(...a));
     for (const o of this.shots) this.put(o.kind === 'darts' ? 'dart' : 'nut', o.at.x, o.at.y, o.at.z, q.setFromUnitVectors(AHEAD, v.copy(o.speed).normalize()));
     this.chapter.table?.minis((...a) => this.put(...a));
     for (const m of meshes) { m.visible = m.geometry.instanceCount > 0; for (const name of ['place', 'turn', 'tone', 'pick']) if (m.geometry.attributes[name]) m.geometry.attributes[name].needsUpdate = true; }
