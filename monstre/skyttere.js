@@ -182,6 +182,7 @@ export class Shooters {
   // Når flokken er flyttet og før bildet tegnes.
   update(delta) {
     const { game } = this;
+    this.delta = delta;
     this.rest = Math.max(0, this.rest - delta);
     let aimer = null;
     for (const m of game.monsters) {
@@ -370,25 +371,26 @@ export class Shooters {
     const out = side.set(-Math.cos(hunter.turn), 0, Math.sin(hunter.turn)).clone(); // ut til høyre for den
     const to = busy || o.raise > 0.3 ? way.copy(o.to).sub(shoulder).normalize().clone() : ahead.clone();
     if (m.tip !== null) { this.lies(o, m, s); return; } // den faller, og våpenet er med i hånden
+    o.fell = null;
     this[`${arm}Pose`](o, m, { bones, s, k, shoulder, ahead, out, to });
     root.updateMatrixWorld(true);
   }
 
-  // Den som faller, slipper ikke taket.
+  // Den som faller, mister våpenet. Det velter ned i sanden og synker sammen med den.
   lies(o, m, s) {
     const { root } = o.model;
     if (o.arm === 'stein') { root.visible = false; return; }
-    const palm = m.figure.bones[o.arm === 'bue' ? 'HåndL' : 'HåndR'];
-    o.keep ??= { turn: palm.getWorldQuaternion(turn).clone().invert().multiply(root.quaternion), at: root.position.clone().sub(palm.getWorldPosition(c)).applyQuaternion(turn.clone().invert()) };
-    palm.getWorldQuaternion(turn);
-    root.quaternion.copy(turn).multiply(o.keep.turn);
-    palm.getWorldPosition(root.position).add(c.copy(o.keep.at).applyQuaternion(turn));
-    const floor = (this.game.bane.groundAt?.(root.position.x, root.position.z) ?? 0) - 1.4 * m.sunk;
-    root.position.y = Math.max(root.position.y, floor + 0.05);
+    o.fell ??= { at: root.position.clone(), turn: root.quaternion.clone(), age: 0, flat: points(new THREE.Quaternion(), way.copy(AHEAD).applyQuaternion(root.quaternion).setY(0.02).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(AHEAD, o.arm === 'rakett' ? 0.4 : 1.5)) };
+    const { at: was, turn: had, flat } = o.fell;
+    o.fell.age += this.delta;
+    const k = Math.min(1, o.fell.age / 0.55);
+    const floor = (this.game.bane.groundAt?.(was.x, was.z) ?? 0) + (o.arm === 'rakett' ? 0.02 : 0.05) * s;
+    root.position.set(was.x + 0.25 * k * s, THREE.MathUtils.lerp(was.y, floor, k * k) - 0.5 * m.sunk, was.z);
+    root.quaternion.copy(had).slerp(flat, k);
+    root.visible = m.sunk < 0.6;
   }
 
   buePose(o, m, { bones, s, k, ahead, out, to }) {
-    o.keep = null;
     const { model } = o;
     const { root } = model;
     // Den står med siden til når den sikter, som en bueskytter.
@@ -431,7 +433,6 @@ export class Shooters {
   }
 
   plasmaPose(o, m, { bones, s, k, shoulder, ahead, out, to }) {
-    o.keep = null;
     const { root, charge } = o.model;
     const low = 0.62 * (1 - k);
     const point = way.copy(to).addScaledVector(UP, -low + 0.22 * o.kick * k).normalize().clone();
@@ -453,7 +454,6 @@ export class Shooters {
   }
 
   rakettPose(o, m, { bones, s, k, shoulder, ahead, out, to }) {
-    o.keep = null;
     const { root } = o.model;
     // Røret ligger på skulderen. I ro peker det opp.
     const point = way.copy(ahead).multiplyScalar(0.8).addScaledVector(UP, 0.6).normalize().lerp(to, k).addScaledVector(UP, 0.16 * o.kick).normalize().clone();

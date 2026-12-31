@@ -53,6 +53,7 @@ export const FOES = {
 const ALONE = { mutant: 5, sagmann: 8, bueskytter: 8, pistolvakt: 9, lavakaster: 11, rakettbamse: 12 }; // bare én av hver om gangen fram til denne bølgen
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const SHOOTS = { skjelett: 'bueskytter', vakt: 'pistolvakt', bamse: 'rakettbamse', golem: 'lavakaster' }; // kroppen hver av skytterne trenger
+const OFF = new Set([]); // skriv inn navnet på en skytter her for å ta den ut. Da kommer den ikke i bølgene, og kortet sier «On the way»
 const afar = (k) => k === 'spytter' || Boolean(KINDS[k]?.throws); // aldri mer enn to som holder avstand i samme bølge, for da må noen andre gå foran
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
 const LATER = ['kriger', 'sagmann', 'mutant', 'sag', 'stor', 'spytter', 'hornet', 'vakt', 'skjelett', 'kjempe'];
@@ -353,7 +354,7 @@ export class Gladiator {
     this.bodies.add(kind);
     if (kind in FOES) this.kinds.add(kind);
     if (kind === 'kriger') this.kinds.add('skjold'); // samme figur, med skjold
-    if (SHOOTS[kind]) this.kinds.add(SHOOTS[kind]); // samme figur, men den skyter
+    if (SHOOTS[kind] && !OFF.has(SHOOTS[kind])) this.kinds.add(SHOOTS[kind]); // samme figur, men den skyter
   }
 
   // --- Med venner over nett, se kampnett.js. Lederen slipper løs bølgene, og her skjer det samme. ---
