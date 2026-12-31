@@ -119,7 +119,7 @@ export class KeyBar {
     const bow = Boolean(game.bow?.owned || chapter?.archery?.drawn);
     const loads = Boolean(shoots && !bow && game.blaster?.spare && game.blaster.root.visible);
     return [
-      ...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...(game.typing.runs ? [] : [['W W', 'Run']]), game.slings?.held ? ['SPACE', 'Fly'] : game.slings?.offer ? ['SPACE', 'Grab'] : game.climbable ? ['SPACE', 'Hold to climb'] : ['SPACE', 'Jump'], ['X', 'Turn'],
+      ...social, ['W A S D', 'Walk'], ['MOUSE', 'Look'], ...(game.typing.runs ? [] : [['W W', 'Run']]), game.slings?.held ? ['SPACE', 'Fly'] : game.slings?.offer ? ['SPACE', 'Grab'] : game.climbable ? ['SPACE', 'Jump, hold to climb'] : ['SPACE', 'Jump'], ['X', 'Turn'],
       ...(game.loose?.held ? [['CLICK', 'Throw spear']] : shoots || bow ? [['CLICK', bow ? 'Shoot, hold for more' : 'Shoot'], ...(loads ? [['R', 'Reload']] : []), ...(chapter?.archery?.drawn ? [] : [['E', chapter?.throws ? 'Hit, throw' : 'Hit']])] : [['CLICK', 'Hit, throw'], ['E', 'Hit, hold']]),
       ...(game.kite?.owned || chapter?.me?.shield ? [['Q', 'Shield']] : []),
       ...(deckKeys(game) ?? game.powerKeys ?? []),

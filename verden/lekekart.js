@@ -10,7 +10,7 @@ const LOOKOUT = 22; // det samme som TOWER.high i villferd.js
 export const SLIDES = [
   { name: 'skog', pace: 10.5, points: [ // fra det midterste dekket over trærne og ned i leiren
     [64.5, 33.3, 62], [70.5, 31, 63.2], [77.5, 27.6, 66.8], [82.8, 24.2, 73.4], [83.4, 20.9, 81.4], [79.4, 17.6, 88.4], [72.2, 14.4, 90.4], [66.4, 11.3, 86.6],
-    [66.2, 8.4, 80.4], [70.6, 5.6, 76.2], [77, 3.2, 74.6], [83.4, 1.6, 75.4], [86, 1.3, 76.2]] },
+    [66.2, 8.4, 80.4], [70.6, 5.6, 75.7], [77, 3.2, 74], [83.4, 1.6, 74], [86, 1.3, 74.4]] },
   { name: 'lagune', pace: 9.5, points: [ // fra utkikken, i en sving over vannet og ned i lagunen
     [59.2, 21.8, 52.5], [61.2, 20.6, 48.4], [66, 18.2, 43.6], [70.2, 15.4, 37.6], [68.6, 12.4, 31], [62.6, 9.6, 27], [60.8, 7.4, 23.6], [65, 5.2, 21.2], [72, 3.2, 23], [77.6, 1.7, 26.6], [81.6, 1.3, 30.4]] },
 ];
@@ -23,6 +23,10 @@ for (const s of SLIDES) {
   s.count = Math.round(s.long / STEP);
   s.path = curve.getSpacedPoints(s.count);
 }
+// Hvor lavt undersiden av en rutsjebane er rett over dette stedet, eller Infinity. Den som er høyere enn det, ville stått inni renna.
+const LOW = SLIDES.flatMap((s) => s.path.filter((p) => p.y < 4.5));
+export const chuteAt = (x, z, far = 0.95) => LOW.reduce((low, p) => (p.y < low && Math.abs(p.x - x) < far && Math.hypot(p.x - x, p.z - z) < far ? p.y : low), Infinity) - 0.12;
+
 // Stedet på banen etter så mange meter.
 export function along(slide, far, into) {
   const t = Math.min(slide.count - 0.001, Math.max(0, (far / slide.long) * slide.count));
