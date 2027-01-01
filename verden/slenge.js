@@ -61,7 +61,7 @@ const CHAINS = 16;         // kjettingene inne i gangene og på romskipet henger
 const TIPS = 28;           // tuppene er så små at de ikke synes lenger unna enn dette
 const CLOSE = 9;           // men aldri flere enn så mange
 
-const WIND = 'susing';      // sløyfa som brukes til lufta forbi ørene
+const WIND = 'orevind';      // sløyfa som brukes til lufta forbi ørene
 
 const clamp = THREE.MathUtils.clamp;
 const smooth = THREE.MathUtils.smoothstep;
@@ -102,7 +102,7 @@ class Rush {
     this.quiet = 0;
     const ahead = [game.head.x + game.forward.x * 0.7, game.head.y + 0.1, game.head.z + game.forward.z * 0.7];
     this.held ??= sound.hold(WIND, ahead, { reach: 3 });
-    this.held.set({ level: 0.9 * this.level ** 1.4, rate: 0.85 + 0.5 * this.level, at: ahead });
+    this.held.set({ level: 0.75 * this.level ** 1.4, rate: 0.85 + 0.35 * this.level, at: ahead });
   }
 
   stop() { this.held?.stop(); this.held = null; }
@@ -518,7 +518,7 @@ export class Slings {
     if (this.held.deep) this.carry(at);
     known = true;
     const hard = smooth(speed.length(), 1, SWIFT); // jo fortere du kommer, jo hardere rykker det
-    game.sound?.from(this.links ? 'kjetting' : 'knirk', at.toArray(), { level: 0.45 + 0.4 * hard, rate: this.links ? 1.15 : 1.5, reach: 2 });
+    game.sound?.from(this.links ? 'kjetting' : 'liane-grep', at.toArray(), this.links ? { level: 0.45 + 0.4 * hard, rate: 1.15, reach: 2 } : { level: 0.75 + 0.45 * hard, rate: 0.93 + 0.14 * Math.random(), reach: 2 });
     this.grabbed?.(at, sling, hard);
     game.shudder?.(0.45 + 0.4 * hard, 45 + 60 * hard, side);
   }
@@ -646,7 +646,8 @@ export class Slings {
     game.arms.velocity.copy(speed);
     game.arms.flung = Math.hypot(speed.x, speed.z);
     if (!game.inVR) { game.gliding = { x: speed.x, z: speed.z }; game.fallSpeed = -speed.y || -0.01; }
-    game.sound?.from('armslag', game.head.toArray(), { level: 0.5, rate: 0.8, reach: 2 });
+    if (this.links) game.sound?.from('armslag', game.head.toArray(), { level: 0.5, rate: 0.8, reach: 2 });
+    else game.sound?.from('liane-slipp', game.head.toArray(), { level: 0.7 + 0.4 * Math.min(1, speed.length() / SWIFT), rate: 0.93 + 0.14 * Math.random(), reach: 2 });
     game.shudder?.(0.3, 60, held.side);
   }
 
@@ -688,6 +689,12 @@ export class Slings {
       spot.copy(sling.top).addScaledVector(out, held.long);
       speed.addScaledVector(out, -Math.max(0, speed.dot(out)));
     }
+    // I bunnen av svingen strammes lianen.
+    if (held.falling && speed.y > 0 && speed.length() > 3 && !sling.rail && !this.links && this.time - (this.creaked ?? -9) > 1.2) {
+      this.creaked = this.time;
+      game.sound?.from('liane-stram', at.toArray(), { level: 0.4 + 0.6 * Math.min(1, speed.length() / SWIFT), rate: 0.9 + 0.2 * Math.random(), reach: 2 });
+    }
+    held.falling = speed.y < -0.5 || held.falling && speed.y < 0;
     move.copy(spot).sub(at).clampLength(0, (SWIFT + 4) * delta);
     this.knee = spot.clone();
     held.past = [...(held.past ?? []).filter((o) => this.time - o.at < LATE), { at: this.time, v: speed.clone() }];

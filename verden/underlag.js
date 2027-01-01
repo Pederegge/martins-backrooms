@@ -1,6 +1,7 @@
 // Lyden av hendene dine. Hva du legger hånden på, bestemmer lyden: teppe, fliser, betong, metall, gress, tre, sand eller grus.
 // Lydene regnes ut her, i flere utgaver av hver, så to tak aldri er helt like.
 import { GRASS, HOUSE, LOBBY, SAND, SHIP } from './bane.js';
+import { load } from './lyd.js';
 
 const MANY = 4; // utgaver av hver lyd
 
@@ -17,7 +18,7 @@ const KINDS = {
   grus: { dump: [85, 0.035, 0.16], sus: [500, 3200, 0.05, 0.4], korn: [13, 0.18, 1400, 5200, 0.9] },
 };
 const FLOORS = { 1: 'teppe', 2: 'flis', 3: 'betong', 4: 'metall', [SHIP]: 'metall', [GRASS]: 'gress', [HOUSE]: 'tre', [SAND]: 'sand', [LOBBY]: 'flis' };
-const LOUD = { teppe: 0.8, flis: 0.75, betong: 0.85, metall: 0.7, gress: 0.75, tre: 0.8, sand: 0.8, grus: 0.8 };
+const LOUD = { teppe: 0.8, flis: 0.75, betong: 0.85, metall: 0.7, gress: 0.75, tre: 0.8, sand: 0.8, grus: 0.8, bark: 1.5 };
 
 // Hva hånden ligger på. against er 'vegg' eller 'stamme', og uten den er det gulvet.
 export function underlagAt(bane, x, z, against = null) {
@@ -84,8 +85,18 @@ export class Underlag {
   ready(kinds) { for (const k of kinds) this.sounds(k); }
 
   sounds(kind) {
+    if (kind === 'bark') return this.bark();
     if (!made.has(kind)) made.set(kind, Array.from({ length: MANY }, () => strike(this.sound.context, KINDS[kind])));
     return made.get(kind);
+  }
+
+  // Stammene i den store jungelen er tatt opp, ikke regnet ut. Til de er hentet, brukes treet.
+  bark() {
+    if (!made.has('bark')) {
+      made.set('bark', null);
+      Promise.all(['', '-2', '-3', '-4'].map((n) => load(this.sound.context, `bark-grep${n}`))).then((list) => made.set('bark', Array.from({ length: MANY }, (_, i) => list[i % 4]))).catch(() => made.delete('bark'));
+    }
+    return made.get('bark') ?? this.sounds('tre');
   }
 
   // Én av lydene til et underlag, og hvor høyt den skal spilles. Til føttene på monstrene.
