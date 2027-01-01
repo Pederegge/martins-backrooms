@@ -59,8 +59,14 @@ export function newSpots(bane, random = Math.random) {
   const far = Math.max(...steps);
   const { apart = 9, zones } = REACH[bane.key] ?? {};
   const cells = [...steps.keys()].map((i) => ({ i, x: i % SIZE, y: Math.floor(i / SIZE) })).filter(({ i, x, y }) => steps[i] >= Math.min(8, far * 0.3)
-    && !base.has(i) && !bane.furniture?.crowded(0.6).has(i) && bane.waterAt(x, y) !== 2 && !bane.cornerAt(x, y)
+    && !base.has(i) && !bane.furniture?.crowded(0.6).has(i) && bane.waterAt(x, y) !== 2 && !bane.cornerAt(x, y) && (bane.within?.(x, y) ?? true) // på romskipet bare langs ruta
     && !bane.things.some((t) => STEADY.includes(t.type) && Math.hypot(t.x - x, t.y - y) < (t.type === 'monster' ? 4 : t.type === 'perle' ? 5 : 1.5)) && !bane.relics?.some((r) => Math.hypot(r.x - x, r.y - y) < 4));
+  // Under fjellsidene i havet skrår bunnen, og der ville tingen ligget inne i steinen.
+  const flat = ({ x, y }) => {
+    const [cx, cz] = [(x + 0.5) * CELL, (y + 0.5) * CELL], deep = bane.deepAt(cx, cz);
+    return Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).every((a) => Math.abs(bane.deepAt(cx + 1.6 * Math.cos(a), cz + 1.6 * Math.sin(a)) - deep) < 0.15)
+      && !bane.massive?.touches(cx, 0.8 - deep, cz, 0.3);
+  };
   // Et hemmelig rom har fortsatt noe i seg. Evnene som er gjemt der, blir der.
   const sunk = bane.sea; // på havbunnen ligger alt nede i vannet
   const parts = [...(zones ?? [])].sort(() => random() - 0.5); // delene av banen som venter på en nøkkeldel
@@ -76,9 +82,9 @@ export function newSpots(bane, random = Math.random) {
     const seen = zones && t.type === 'bit' && from === zones[0][0] ? near.filter(({ i }) => !bane.wallsBetween(...middle(door), ...middle(i))) : [];
     const open = seen.length ? seen : near;
     let best = null;
-    for (let i = 0; i < 40 && open.length; i++) {
+    for (let i = 0; i < (sunk ? 120 : 40) && open.length; i++) {
       const c = open[Math.floor(random() * open.length)];
-      if (sunk && !bane.waterAt(c.x, c.y)) continue;
+      if (sunk && (!bane.waterAt(c.x, c.y) || !flat(c))) continue;
       const room = Math.min(1, ...taken.map((o) => Math.hypot(o.x - c.x, o.y - c.y) / o.need));
       if (!best || room > best.room) best = { x: c.x, y: c.y, room };
       if (room >= 1) break;
@@ -100,7 +106,18 @@ function bulk([whale, head, wreck], start) {
 // Rutene på hvert nivå, se grop.js. Vraket og den første perlen ligger på den grunne sletta der du begynner,
 // hodet og to perler på hylla, og hvalen, den nederste perlen og porten på bunnen av gropa. side er 0 for vest og 1 for øst.
 const EAST = (side, from, to) => (side ? [from, to] : [31 - to, 31 - from]);
-const LAIR = [[7, 0], [4, 2]]; // rutene foran blekkspruten der perlene ligger. x er inn mot midten av kartet
+// Blekkspruten ligger helt inntil nordkanten og ser ut over bunnen. Perlene ligger rett foran ansiktet og ytterst mellom to av armene. x er inn mot midten av kartet.
+const LAIR = [[2, 5], [-4, 3]];
+// Hvor tuppen av hver arm ligger, i meter fra den og innover, og hvor langt sør på kartet. De går rundt porten, og aldri foran den.
+export const TIPS = [[19, -13], [36, 1.5], [15.5, 13], [6.5, 13.5], [-6, 13.5], [-12, 0.5], [-21, -4], [-13, -15]];
+export const LIES_AT = -19; // så langt nord ligger roten, i meter. Hodet hviler på haken og rekker 24 meter lenger fram
+// Er det plass til noe her mellom armene? x og y er en rute.
+const between = (sleeper, { x, y }, room) => TIPS.every(([dx, z]) => {
+  const [px, pz] = [((x - sleeper.x) * CELL) * sleeper.side, (y + 0.5) * CELL - LIES_AT];
+  const [ax, az] = [dx, z - LIES_AT];
+  const t = Math.min(1, Math.max(0, (px * ax + pz * az) / (ax * ax + az * az)));
+  return Math.hypot(px - ax * t, pz - az * t) > room + 2.4 * (1 - t);
+});
 const ALONE = 8.5; // så mange ruter er det til den første perlen, så du rekker å se ålen gli forbi
 export function sinkPearls(bane, random = Math.random) {
   const all = (type) => bane.things.filter((t) => t.type === type);
@@ -117,8 +134,8 @@ export function sinkPearls(bane, random = Math.random) {
     const spot = (side, xs, ys) => ({ x: cell(EAST(side, ...xs)), y: cell(ys) });
     const relics = [spot(low, [24, 25], [6, 6]), spot(shelf, [22, 24], [17, 17]), spot(shallow, [24, 26], [28, 28])];
     // Blekkspruten sover på den andre siden av porten, lengst unna skjelettet. De to siste perlene på bunnen ligger foran den, mellom armene.
-    const sleeper = { x: low ? 3 : 28, y: 3, side: low ? 1 : -1 };
-    const spots = [spot(1 - shallow, [24, 27], [24, 28]), relics[1], ...LAIR.map(([x, y]) => ({ x: sleeper.x + sleeper.side * x, y: sleeper.y + y }))];
+    const sleeper = { x: low ? 6 : 25, y: LIES_AT / CELL - 0.5, side: low ? 1 : -1 };
+    const spots = [spot(1 - shallow, [24, 27], [24, 28]), relics[1], ...LAIR.map(([x, y]) => ({ x: sleeper.x + sleeper.side * x, y }))];
     const bodies = bulk(relics, start);
     const solid = bodies.flat();
     const free = spots.filter((p) => p !== relics[1]);
@@ -130,7 +147,7 @@ export function sinkPearls(bane, random = Math.random) {
     for (let i = 0; i < 1200 && wells.length < springs.length && i < 200 * (wells.length + 1); i++) {
       const near = by[wells.length];
       const at = near ? { x: near.x + cell([-5, 5]), y: near.y + cell([-5, 5]) } : { x: cell([4, 27]), y: cell(wells.length < by.length + 2 ? [3, 11] : [3, 27]) };
-      if (at.x > 1 && at.x < 30 && at.y > 1 && at.y < 30 && flat(at) && clear(at, spots, 2.6) && clear(at, solid, 2.8) && clear(at, wells, near ? 2.5 : 3.6) && clear(at, [sleeper], 4.8) && clear(at, [gate, start], 3)) wells.push(at);
+      if (at.x > 1 && at.x < 30 && at.y > 1 && at.y < 30 && flat(at) && clear(at, spots, 2.6) && clear(at, solid, 2.8) && clear(at, wells, near ? 2.5 : 3.6) && between(sleeper, at, 1.6) && clear(at, [gate, start], 3)) wells.push(at);
     }
     if (wells.length < springs.length) continue;
     spots.forEach(({ x, y }, i) => Object.assign(pearls[i], { x, y }));

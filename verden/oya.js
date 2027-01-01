@@ -13,6 +13,7 @@ import { Sea, boat, wet, wild } from './sjo.js';
 import { ACROSS, buildWalls, spikes, THICK, wallsOf } from './leir.js';
 import { CAGE } from './bur.js';
 import { Fires } from './bakkelys.js';
+import { sacks } from './raavirke.js';
 import { Things, footing, loadThings, plant } from './uteting.js';
 import { Pile, Puffs, cards, falling, grit, gritMany, picture, skyDome, tuftsOfPalm } from './ruinlys.js';
 import { moonrise, volcano } from './landemerker.js';
@@ -22,6 +23,7 @@ const [WIDE, LONG] = [64, 72];
 export const START = { x: 16, y: 26, turn: 0 };
 export const GATEWAY = { x: 20, y: 25 }; // ruta med portalen. Den står på en høyde langt nede på stranden, så du ser utover når vaktene kommer, og du må ut av leiren igjen med vennen din
 const KNOLL = { x: 39, z: 52, top: 3.8, foot: 6.7, high: 1.9, blunt: 1.25 }; // høyden: midten, hvor stort det er flatt oppå, hvor langt ut den går, hvor høyt det er, i meter, og hvor mye brattere den er mot nord, der lastebilen skal forbi
+const BLOCKS = [[0.35, 0.8], [0.62, 0.5], [2.5, 0.7], [2.75, 0.45], [5.9, 0.6]]; // steinblokkene langs kanten av den: retningen fra midten, og størrelsen
 export const CONSOLE = [36.8, 52.2]; // og pulten der den stilles inn
 const OLD_BOAT = [48.2, 51];       // båten som ligger på stranden fra før
 // Rundene vaktene går, i meter. De begynner forfra på det første stedet, så hver vakt går rundt sitt hus.
@@ -41,6 +43,7 @@ export const LAMPS = [
 ];
 // Piggtråden mellom stranden og leiren. Gjennom den ser du hvor vaktene går før du sniker deg inn. gaps er åpningene, i meter.
 export const FENCES = [{ z: 42, gaps: [[18, 22], [42, 46]] }];
+export const FRONT = [22, 42]; // stykket midt foran høyden. Det velter i den siste kampen, se falls() i build() og holdut.js
 // Murene og piggtråden med låste porter i, fra stranden og oppover. high er hvor høye portene er.
 const WIRES = [0.35, 0.75, 1.15, 1.55, 1.95, 2.3]; // trådene i gjerdet, i meter over bakken
 export const LINES = [{ ...FENCES[0], high: 2.7 }, ...ACROSS.map((a) => ({ ...a, high: 3.2 }))];
@@ -48,7 +51,7 @@ export const LINES = [{ ...FENCES[0], high: 2.7 }, ...ACROSS.map((a) => ({ ...a,
 export const GRASS = [[27, 47, 2.1], [48.4, 45.4, 1.6], [17.4, 36.4, 1.7], [49.6, 39, 1.8], [49.4, 32.8, 1.7], [18, 32.2, 1.5], [15.2, 22.2, 1.5], [49.6, 27.8, 1.7], [12.6, 28, 1.6], [20, 14.4, 1.8], [45.6, 14, 1.8]];
 const CRATES = [[25.4, 41.1], [41.4, 41], [32.6, 26.7], [30.4, 18.6], [36.2, 18.6], [33, 18.3], [41.6, 34.8], [24.4, 24.2], [25, 50.6], [46.8, 47]]; // de to siste står på stranden, så du kan vente bak dem til vakten har gått forbi
 // Palmene man kan klatre i: x, z, høyde.
-export const PALMS = [[24, 45, 3.6], [38, 44, 3.9], [19.2, 34.6, 4.2], [51, 36, 4.0], [11.8, 25.6, 4.1], [50.4, 24.6, 4.3], [32.2, 23.6, 4.0], [19.4, 16.4, 3.8]];
+export const PALMS = [[24, 45, 3.6], [26.6, 49.8, 3.9], [19.2, 34.6, 4.2], [51, 36, 4.0], [11.8, 25.6, 4.1], [50.4, 24.6, 4.3], [32.2, 23.6, 4.0], [19.4, 16.4, 3.8]];
 // Buret med vennen din står ett av disse stedene, innerst i leiren: x, z og veien døra vender.
 const CAGES = [[26, 14, Math.PI / 2], [33, 10.6, 0], [40, 13.5, -Math.PI / 2]]; // det siste står litt lenger fra muren, så du kommer til platen
 const ROCKS = [[14, 48, 1.3, 1.2], [50, 47, 1.5, 1.5], [12.4, 35, 1.2, 1.3], [53, 30.6, 1.2, 1.3], [11.6, 21.6, 1.3, 1.4], [50, 17.5, 1.5, 1.6], [27.6, 10, 1.1, 1.8], [38.4, 10, 1.1, 1.8]];
@@ -58,6 +61,9 @@ const FIRES = [[27.6, 36.2, 'baal'], [40.4, 35.7, 'ovn'], [22.6, 24.6, 'ovn'], [
 const LANTERNS = [[22.5, 41.6], [41.5, 41.6], [31.5, 29.4], [46.1, 29.4], [23.9, 19.4], [42.5, 19.4]];
 // Tømmer og drivved på stranden, og steinene i vannkanten.
 const DRIFT = [['stokk', 25.6, 52.4, 0.5], ['rot', 22.6, 51.6, 2.2], ['gren', 34.6, 48.6, 1.2], ['stokk', 48.6, 44.4, 1.9], ['gren', 21.6, 48.2, 2.6], ['rot', 18.2, 45.4, 0.7]];
+
+// Sandsekkene i en bue rundt pulten, fra strek til strek: x og z. De er så lave at du skyter over dem, og Pip sitter i ly bak dem.
+const COVER = [[37.1, 50.95], [35.9, 50.75], [35.05, 51.35], [34.8, 52.6]];
 
 // Øya er rund, med en slak bakke opp mot buret.
 const away = (x, z) => Math.hypot((x - 32) / 27, (z - 29) / 30);
@@ -86,7 +92,9 @@ export async function map() {
     ...[-1.9, -1, 0, 1, 1.9].map((t) => ({ x: OLD_BOAT[0] + Math.sin(0.35) * t, z: OLD_BOAT[1] + Math.cos(0.35) * t, r: Math.abs(t) > 1.5 ? 0.75 : 0.9, top: ground.at(...OLD_BOAT) + 0.95, stand: true })), // båten på stranden
     ...FIRES.map(([x, z, kind]) => ({ x, z, r: kind === 'baal' ? 0.6 : 0.34, top: ground.at(x, z) + (kind === 'baal' ? 0.5 : 0.95) })),
     ...LANTERNS.map(([x, z]) => ({ x, z, r: 0.12, top: ground.at(x, z) + 1.9 })),
+    ...COVER.slice(1).flatMap(([x, z], i) => [0.17, 0.5, 0.83].map((t) => { const [a, b] = COVER[i]; const at = [a + (x - a) * t, b + (z - b) * t]; return { x: at[0], z: at[1], r: 0.24, top: ground.at(...at) + 0.48, stand: true }; })), // sandsekkene
     { x: CONSOLE[0], z: CONSOLE[1], r: 0.3, top: ground.at(...CONSOLE) + 0.95 },
+    ...BLOCKS.filter(([, big]) => big > 0.6).map(([w, big]) => { const [x, z] = [KNOLL.x + (KNOLL.top + 0.5) * Math.cos(w), KNOLL.z + (KNOLL.top + 0.5) * Math.sin(w)]; return { x, z, r: big * 0.52, top: ground.at(x, z) + 0.4 * big, stand: true }; }),
     { x: cx, z: cz, r: CAGE, top: ground.at(cx, cz) + 1.45, stand: true },
   ];
   // Steinene, drivveden og det som står i husene. Kassene og bålene over tar plassen til det som er stablet der.
@@ -153,12 +161,22 @@ async function build(bane, renderer) {
   group.add(stones.mesh(mats.concrete));
   const camp = new Pile();
   const timber = new Pile();
-  camps(camp, timber);
+  const front = new Pile();
+  camps(camp, timber, front);
+  // Skjulet der Pip sitter og hacker: sekker av grov strie.
+  const canvas = { as: () => ({ add: (g, m, tint, scale) => timber.add(g, m, tint.map((c, i) => c * [0.98, 0.82, 0.62][i]), scale * 1.6) }) };
+  for (let i = 1; i < COVER.length; i++) sacks(canvas, COVER[i - 1], COVER[i], 3, ground.at, i * 7);
   const concrete = new Pile();
   buildWalls(concrete, camp, bane.walls, ground.at);
   group.add(concrete.mesh(mats.concrete));
   group.add(camp.mesh(mats.iron));
   group.add(timber.mesh(mats.boards));
+  // Gjerdet midt foran høyden er for seg selv, for det kan velte utover stranden.
+  const foot = ground.at((FRONT[0] + FRONT[1]) / 2, FENCES[0].z);
+  const fence = front.mesh(mats.boards);
+  fence.geometry.translate(0, -foot, -FENCES[0].z);
+  fence.position.set(0, foot, FENCES[0].z);
+  group.add(fence);
   const plants = new Pile();
   green(plants, bane);
   group.add(plants.mesh(mats.cards));
@@ -170,7 +188,7 @@ async function build(bane, renderer) {
   const old = new Pile();
   old.swallow(wreck.root);
   group.add(old.mesh(mats.iron));
-  const props = new Things((await things).shapes, { piece: 12, gone: 35 }); // små biter, så det som er langt unna, tegnes grovt, og det bak alle murene ikke i det hele tatt
+  const props = new Things((await things).shapes, { piece: 12, gone: 30 }); // små biter, så det som er langt unna, tegnes grovt, og det bak alle murene ikke i det hele tatt
   const fires = new Fires(group, furnish(props), { wide: WIDE, long: LONG, walls: bane.walls, blocks: bane.shades, paths: ROUTES });
   group.add(props.meshes(mats.things));
 
@@ -199,6 +217,7 @@ async function build(bane, renderer) {
     fires.update(shared.uTime.value, head);
     if (halo?.parent && shut > 0) { shut = Math.max(0, shut - delta / 2); paint(); }
   } });
+  world.falls = (much) => { fence.rotation.x = 1.5 * much; }; // fra 0, som er oppreist, til 1
   Object.assign(world, { fires, door });
   world.openPortal = () => { halo ??= shineAround(at, at[1] - 1.24, rgb, set); halo.children.forEach((m) => { m.renderOrder = 3; }); group.add(halo); };
   world.tunePortal = (much) => { shut = much; paint(); }; // fra 1, som er stengt, til 0
@@ -207,12 +226,15 @@ async function build(bane, renderer) {
 }
 
 // Leiren til vaktene: piggtråd, tårn med lyskastere og kasser.
-function camps(pile, timber) {
+function camps(pile, timber, front) {
+  const [iron, posts] = [pile, timber];
   const [wood, wire] = [[0.62, 0.5, 0.4], [1.5, 1.45, 1.4]];
   const y = (x, z) => ground.at(x, z);
   for (const f of FENCES) {
     let last = null;
     for (let x = 0; x <= WIDE; x += 2) {
+      const loose = x > FRONT[0] && x <= FRONT[1];
+      const [pile, timber] = loose ? [front, front] : [iron, posts];
       const open = (a) => away(a, f.z) < 1 && !f.gaps.some(([p, q]) => a > p && a < q);
       const post = open(x + 0.01) || open(x - 0.01);
       if (!post) { last = null; continue; }
@@ -301,12 +323,15 @@ function furnish(props) {
     put('lykt', x + 0.17, z, { up: 1.32, turn: 0.4 });
     lights.push({ at: [x + 0.17, y + 1.48, z], reach: 6, tint: [1.35, 0.78, 0.34] });
   }
+  // Lykta på pulten i kommandoplassen, se kommandoplass.js.
+  put('lykt', 41.52, 24.2, { up: 0.79, turn: 1.2 });
+  lights.push({ at: [41.35, ground.at(41.4, 24.3) + 1.0, 24.3], reach: 5.5, tint: [1.7, 1.0, 0.46] });
   // Livet i husene: senger, bord og det vaktene har slitt med seg.
   const rooms = [
     [['seng', 24.2, 37.3, 1.57], ['vaapenkasse', 30.3, 34.2, 1.6], ['krakk', 26.6, 35.4, 0.8], ['krakk', 28.7, 37.2, 2.6], ['tretonne', 23.7, 34.2, 0], ['soppel', 30.4, 37.9, 1]],
     [['bord', 38.4, 36.9, 0], ['radio', 38.4, 36.9, 0.3, 0.82], ['krakk', 38.5, 36, 0.4], ['seng', 42.8, 34.7, 0], ['kanne', 41.2, 34, 0.6], ['tonne', 43, 37.2, 0]],
     [['seng', 20.2, 26, 0], ['bord', 24.9, 23.6, 0.1], ['botte', 24.9, 23.6, 1, 0.8], ['krakk', 23.8, 23.9, 1], ['duk', 20.2, 23.6, 1.5], ['dekk', 25.6, 26.8, 0.3]],
-    [['aggregat', 35.8, 26.6, 0.2], ['kanne', 36.7, 26.8, 0.8], ['kanne', 37.05, 26.7, 1.3], ['seng', 41.8, 23.8, 0], ['krakk', 39.7, 24.6, 0.5], ['krakk', 37.7, 24.5, 2], ['kasse', 41.7, 26.7, 1.5]],
+    [['aggregat', 35.8, 26.6, 0.2], ['kanne', 36.7, 26.8, 0.8], ['kanne', 37.05, 26.7, 1.3], ['krakk', 41.8, 23.35, 0.5], ['radio', 41.5, 25.6, -1.2, 0.76], ['kasse', 41.7, 26.7, 1.5]],
     [['benk', 16.4, 40.3, 1.45], ['tralle', 31.4, 38.7, 0.2], ['stige', 31.35, 34.4, 1.57], ['tretonne', 33.9, 34.9, 0], ['tretonne', 33.8, 35.7, 1], ['rusttonne', 47.2, 35.2, 0], ['dekk', 47.3, 36.6, 1], ['dekk', 47.35, 36.6, 1.4, 0.17],
       ['tretonne', 30.2, 23.8, 0.6], ['kasse', 14.8, 24.6, 0], ['kasse', 14.85, 24.7, 0.1, 0.44], ['duk', 46.6, 23.4, 1.6], ['tonne', 46.5, 24.4, 0], ['vaapenkasse', 26, 14.9, 0], ['tretonne', 38.6, 14.9, 0], ['tretonne', 39.5, 15, 2]],
   ];
@@ -332,6 +357,10 @@ function green(pile, bane) {
     const wide = { kratt: 1.7, busk: 1.6, bregne: 1.15, gress: 0.95 }[kind] * (0.75 + 0.5 * roll(i));
     plant(pile, kind, [x, ground.at(x, z) - 0.04, z], wide, i, dim([0.8, 0.95, 0.7], 0.65 + 0.4 * roll(i + 3)));
     n++;
+  }
+  // Blader foran sandsekkene, så pulten ikke synes fra leiren.
+  if (!start) for (const [n, [a, b]] of [[37.0, 50.45], [36.3, 50.3], [35.5, 50.4], [34.85, 50.85], [34.5, 51.5], [34.3, 52.3], [34.4, 53]].entries()) {
+    plant(pile, ['busk', 'bregne', 'gress'][n % 3], [a, ground.at(a, b) - 0.06, b], 1.05 + 0.12 * (n % 3), n * 3 + 7, dim([0.85, 1, 0.72], 0.8));
   }
   // Tørre strå inntil murene.
   for (const [n, [ax, az, bx, bz]] of bane.walls.entries()) for (let k = 0; k < Math.hypot(bx - ax, bz - az) / 1.1; k++) {
@@ -374,7 +403,7 @@ function gateway(pile) {
     const [a, b] = [x + i * 0.98 + 0.12 * Math.sin(j * 5), z + j * 0.98 - 0.2];
     pile.box([a, ground.at(a, b) + 0.03 + 0.02 * Math.sin(i * 7 + j * 3), b], [0.94, 0.14, 0.94], { tint: [0.46, 0.44, 0.5].map((c) => c * (0.8 + 0.2 * roll(i * 3 + j * 7 + 20))), skew: 0.03, seed: i * 5 + j + 20, scale: 0.4 });
   }
-  for (const [w, big] of [[0.35, 0.8], [0.62, 0.5], [2.5, 0.7], [2.75, 0.45], [3.9, 0.9], [4.2, 0.55], [5.9, 0.6]]) {
+  for (const [w, big] of BLOCKS) {
     const [a, b] = [KNOLL.x + (KNOLL.top + 0.5) * Math.cos(w), KNOLL.z + (KNOLL.top + 0.5) * Math.sin(w)];
     pile.box([a, ground.at(a, b) + 0.1 * big, b], [big, 0.6 * big, 0.8 * big], { turn: new THREE.Matrix4().makeRotationY(w * 2.3), tint: [0.5, 0.48, 0.53], skew: 0.16, seed: Math.round(w * 9), scale: 0.4 });
   }

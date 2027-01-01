@@ -10,7 +10,7 @@ const RING = [1.2, 2.6]; // så langt fra bossen kommer de opp, i meter
 
 Object.assign(KINDS, {
   smaastein: { ...SMALL, figure: 'golem', size: 0.52, pitch: 1.1, glow: { Glød: [1, 0.42, 0.07] }, tricks: ['smaahogg', 'smaahopp'], stride: { Gå: 0.7, Løp: 1.8 } },
-  smaabamse: { ...SMALL, figure: 'bamse', size: 1.05, pitch: 1.5, tint: { Kropp: [1.25, 0.62, 0.22], Råtten: [1.35, 1.15, 0.95] }, glow: { RåttenØyne: [1.6, 0.12, 0.05] }, rots: { wait: 0.2, long: 1.5 }, tricks: ['smaaklem', 'smaasprett'], stride: { Gå: 0.5, Løp: 0.6 } },
+  smaabamse: { ...SMALL, figure: 'bamse', size: 1.05, pitch: 1.5, tint: { Kropp: [1.25, 0.62, 0.22], Råtten: [1.35, 1.15, 0.95] }, rots: { wait: 0.2, long: 1.5 }, tricks: ['smaaklem', 'smaasprett'], stride: { Gå: 0.5, Løp: 0.6 } },
   smaaedderkopp: { ...SMALL, figure: 'edderkopp', size: 0.6, pitch: 1.7, tricks: ['smaahogg', 'smaahopp'], stride: { Gå: 0.9, Løp: 2.8 } },
   smaaorm: { ...SMALL, figure: 'orm', size: 0.55, pitch: 1.2, droop: 0.75, tricks: ['smaahogg', 'smaagrav'], stride: { Gå: 0.9, Løp: 1.7 } },
   smaakrabbe: { ...SMALL, figure: 'krabbe', shell: true, size: 0.44, pitch: 1.6, tint: { Kropp: [0.5, 0.5, 0.5], Panser: [0.5, 0.5, 0.5] }, glow: { Glød: [0.35, 1.0, 0.85] }, tricks: ['smaahogg', 'smaaloep'], stride: { Gå: 0.8, Løp: 2.2 } },

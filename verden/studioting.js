@@ -53,7 +53,7 @@ function blended({ index, attributes: { uv, position, part } }, pictures) {
 }
 
 // Figuren slik den står nå, som én form med farge i punktene. bones velger bare det som henger på de knoklene, og uten den er alt med.
-function frozen(root, bones = null, grain = GRAIN) {
+export function frozen(root, bones = null, grain = GRAIN, rough = false) { // rough: også ansiktet blir grovt, til dem som står langt unna
   root.updateMatrixWorld(true);
   const [position, color, eye, uv, index] = [[], [], [], [], []];
   const [p, c] = [V(), new THREE.Color()];
@@ -64,11 +64,12 @@ function frozen(root, bones = null, grain = GRAIN) {
     const picture = pictures.every((one) => one?.data);
     const { position: at, uv: spot } = o.geometry.attributes;
     const found = new Map();
+    const spots = new Map(); // samme sted for alle fargene i en rute, ellers sprekker huden
     const to = [];
     const plain = material.color ?? c.setRGB(0.4, 0.4, 0.4);
     const flat = [plain.r, plain.g, plain.b];
     const shades = picture && spot ? blended(o.geometry, pictures) : null;
-    const fine = /øyne|Pupill|Tenner|Ansikt/i.test(o.name);
+    const fine = !rough && /øyne|Pupill|Tenner|Ansikt/i.test(o.name);
     for (let i = 0; i < at.count; i++) {
       p.fromBufferAttribute(at, i);
       if (o.isSkinnedMesh) o.applyBoneTransform(i, p);
@@ -78,10 +79,10 @@ function frozen(root, bones = null, grain = GRAIN) {
         rgb = shades[i] ?? flat;
       }
       const key = fine || !grain ? i : [p.x / grain, p.y / grain, p.z / grain, rgb[0] * 5, rgb[2] * 5].map(Math.round).join();
-      if (!found.has(key)) { found.set(key, position.length / 3); position.push(p.x, p.y, p.z); color.push(...rgb); eye.push(0); uv.push(0, 0); }
+      if (!found.has(key)) { const cell = fine || !grain ? i : [p.x / grain, p.y / grain, p.z / grain].map(Math.round).join(); if (!spots.has(cell)) spots.set(cell, [p.x, p.y, p.z]); found.set(key, position.length / 3); position.push(...spots.get(cell)); color.push(...rgb); eye.push(0); uv.push(0, 0); }
       to.push(found.get(key));
     }
-    const list = o.geometry.index;
+    const list = o.geometry.index ?? { count: at.count, getX: (i) => i };
     const { skinIndex, skinWeight } = o.geometry.attributes;
     const mine = bones && new Set(o.skeleton?.bones.flatMap((b, i) => (bones.test(b.name.normalize('NFC')) ? [i] : [])));
     const held = (i) => { let sum = 0; for (let k = 0; k < 4; k++) if (mine.has(skinIndex.getComponent(i, k))) sum += skinWeight.getComponent(i, k); return sum > 0.5; };
@@ -100,7 +101,7 @@ function frozen(root, bones = null, grain = GRAIN) {
 
 const at = new THREE.Vector3();
 // Midt i null, og så høy som high.
-function sized(g, high, wide = Infinity) {
+export function sized(g, high, wide = Infinity) {
   const used = new THREE.Box3();
   for (const i of g.index.array) used.expandByPoint(at.fromBufferAttribute(g.attributes.position, i));
   const { min, max } = used;
@@ -154,7 +155,7 @@ function tinted(g, colour) {
 
 // Malt metall, plysj og papp: fargen og lyset ligger i punktene. uMove flytter det som går på båndet.
 const solid = (moves = false) => new THREE.ShaderMaterial({
-  uniforms: { ...look.shared, uAt: { value: 0 }, uShake: { value: 0 } }, defines: moves ? { MOVES: '' } : {},
+  uniforms: { ...look.shared, uAt: { value: 0 }, uShake: { value: 0 }, uDark: { value: 0 } }, defines: moves ? { MOVES: '' } : {},
   vertexShader: /* glsl */`
     attribute vec3 color, lamp; attribute float eye; uniform float uAt, uShake, uTime;
     #ifdef MOVES
@@ -173,7 +174,7 @@ const solid = (moves = false) => new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
     }`,
   fragmentShader: /* glsl */`
-    uniform sampler2D uNoise; varying vec3 vColour, vLamp, vN, vWorld, vOwn; varying float vEye;
+    uniform sampler2D uNoise; uniform float uDark; varying vec3 vColour, vLamp, vN, vWorld, vOwn; varying float vEye;
     ${look.FINISH}
     void main() {
       #ifdef MOVES
@@ -183,7 +184,7 @@ const solid = (moves = false) => new THREE.ShaderMaterial({
       vec3 n = normalize(vN), v = away / far;
       float fuzz = texture2D(uNoise, vOwn.xy * 3.1 + vOwn.z * 2.3).r, rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
       vec3 light = vLamp + vec3(0.035, 0.05, 0.06);
-      if (vEye > 1.5) light += vec3(0.3, 0.62, 0.55) * (0.55 + 0.45 * n.x) + vec3(0.2, 0.5, 0.42) * max(-n.y, 0.0);
+      if (vEye > 1.5) light += vec3(0.3, 0.62, 0.55) * (0.55 + 0.45 * n.x) + vec3(0.2, 0.5, 0.42) * max(-n.y, 0.0) - uDark * 0.9 * (vec3(0.3, 0.62, 0.55) * (0.55 + 0.45 * n.x) + vec3(0.2, 0.5, 0.42) * max(-n.y, 0.0));
       // Skjermene lyser på det som står foran dem.
       light += vec3(0.16, 0.24, 0.27) * smoothstep(13.0, 2.0, 50.0 - vWorld.z + max(0.0, 16.0 - vWorld.x) * 3.0) * max(n.z, 0.0);
       vec3 c = vColour * light * (0.72 + 0.5 * fuzz) * 1.5 + vColour * rim * light * 0.8;
@@ -396,9 +397,10 @@ export function buildStudio(group, { apes, monster, map }, light) {
 
   return {
     list,
-    update(delta, time, head, { tug = 0 } = {}) {
+    update(delta, time, head, { tug = 0, dark = 0 } = {}) {
       belt.material.uniforms.uAt.value = (time * PACE) % (b1 - b0);
       stands.material.uniforms.uShake.value = tug;
+      stands.material.uniforms.uDark.value = dark;
     },
     dispose() { group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); map.dispose(); },
   };

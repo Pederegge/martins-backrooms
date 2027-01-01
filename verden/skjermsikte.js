@@ -21,8 +21,8 @@ export class ScreenAim {
     Object.assign(this, { game, root, health: new Map(), hit: 0, tried: -9, clock: 0, life: 0 });
     game.struck = (life, full) => this.struck(life, full); // for det som ikke er blant monstrene, som bølgene i Build to survive
     game.glanced = () => this.glanced();
-    root.innerHTML = '<i class="dot"></i><i class="cross"></i><i class="arc"></i><i class="life"><b></b></i><em></em><p></p><i class="hold"></i>';
-    [this.dot, this.cross, this.arc, this.bar, this.mark, this.words, this.ring] = root.children;
+    root.innerHTML = '<i class="dot"></i><i class="cross"></i><i class="arc"></i><i class="life"><b></b></i><em></em><p></p><i class="hold"></i><u><b></b><span></span></u>';
+    [this.dot, this.cross, this.arc, this.bar, this.mark, this.words, this.ring, this.tip] = root.children;
     let last = performance.now();
     const loop = () => {
       requestAnimationFrame(loop);
@@ -68,6 +68,12 @@ export class ScreenAim {
     if (hold) this.ring.style.setProperty('--much', `${360 * hold.much}deg`);
     const words = hold ? (hold.near ? `Hold ${named('E')}` : 'Come closer') : free && !game.pad?.active && !game.quest?.chapter?.board?.open ? 'Click to look around' : '';
     if (this.words.textContent !== words) this.words.textContent = words;
+    const advice = game.slings?.advice ?? ''; // lianen du når, eller henger i
+    if (this.advised !== advice) {
+      this.advised = advice;
+      this.tip.hidden = !advice;
+      if (advice) { this.tip.firstChild.textContent = named('SPACE'); this.tip.lastChild.textContent = advice; }
+    }
     const own = OWN.includes(game.bane?.key) || Boolean(game.quest?.chapter?.thing) || Boolean(game.quest?.chapter?.box?.open);
     const gun = Boolean(game.blaster?.owned && game.blaster.root.visible);
     const cockpit = cockpitOf(game)?.cockpit;

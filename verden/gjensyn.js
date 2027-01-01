@@ -125,8 +125,9 @@ const BOS = [
     const down = smooth(t, HIT + 0.35, HIT + 0.8);
     const [mine, his] = side > 0 ? ['L', 'R'] : ['R', 'L'];
     const out = (h) => (h === 'L' ? 1 : -1);
-    const meet = me.at(out(mine) * 0.2, 1.08, 0.5).lerp(pal.at(out(his) * 0.2, 0.92, 0.42), 0.5);
-    const hand = (h, who) => who.at(out(h) * 0.3, 0.25, 0.26).lerp(who.at(out(h) * 0.36, 1.12, 0.12), up * (1 - down)).lerp(meet, swing);
+    const meet = me.at(out(mine) * 0.2, 0.92, 0.5).lerp(pal.at(out(his) * 0.2, 0.74, 0.42), 0.5);
+    // Bo løfter ikke armen høyere enn hodet. Rett opp fylte den halve bildet.
+    const hand = (h, who) => who.at(out(h) * 0.3, 0.25, 0.26).lerp(who === pal ? who.at(out(h) * 0.32, 0.72, 0.3) : who.at(out(h) * 0.34, 1, 0.2), up * (1 - down)).lerp(meet.clone().setY(meet.y + (who === pal ? -0.07 : 0.06)), swing); // hånda til Bo er mye lengre, så håndleddet hans må være lavere for at håndflatene skal møtes
     const joy = t > HIT;
     const hop = joy ? 0.07 * Math.abs(Math.sin((t - HIT) * 7)) * (1 - smooth(t, HIT + 0.9, HIT + 1.4)) : 0;
     me.to = pal.at(0, 0.7, 0);
