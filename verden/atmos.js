@@ -10,10 +10,10 @@ const PLACES = {
   skip: { bed: 'sted-skip', level: 0.75, wait: [9, 21], far: [8, 16], events: ['skip-luft', 'skip-skrog', 'skip-luft', 'hvisking', 'skip-luke', 'skip-skrog', 'kjetting'] },
   gang: { bed: 'sted-gang', level: 0.65, wait: [9, 22], far: [6, 15], events: ['gang-ror', 'gang-dor', 'gang-ror', 'tungeskritt', 'gang-drar', 'gang-ror', 'banking', 'skriklangt'] }, // Endless halls
   ute: { bed: 'atmos-ute', level: 0.65, wait: [7, 15], far: [12, 22], events: ['natt-ugle', 'skriklangt', 'natt-ugle', 'tungeskritt', 'natt-rev', 'natt-ugle', 'knirk', 'natt-ulv', 'hvisking'] },
-  hav: { bed: 'atmos-hav', level: 0.95, wait: [16, 34], far: [14, 26], events: ['hval', 'hval', 'knirk'] },
-  flate: { bed: 'atmos-flate', level: 0.7, wait: [20, 40], far: [18, 26], events: ['hval'] },
+  hav: { bed: 'sted-dyp', level: 0.9, wait: [10, 24], far: [12, 24], events: ['dyp-vrak', 'hval', 'dyp-stor', 'dyp-vrak', 'dyp-stor'] },
+  flate: { bed: 'sted-flate', level: 0.8, wait: [14, 30], far: [12, 22], events: ['flate-slag', 'flate-slag', 'hval'] },
   arena: { bed: 'atmos-vind', level: 0.55, wait: [16, 32], far: [14, 22], events: ['kjetting', 'skriklangt', 'tungeskritt'] },
-  lobby: { bed: 'atmos-lobby', level: 0.4, wait: [30, 70], far: [9, 14], events: ['knirk'] },
+  lobby: { bed: 'sted-lobby', level: 0.6, wait: [18, 42], far: [9, 14], events: ['lob-liv', 'lob-liv', 'knirk'] },
   natt: { bed: 'atmos-natt', level: 0.7, wait: [6, 12], far: [10, 18], events: ['knirk', 'tungeskritt'] },
   by: { bed: 'sted-by', level: 1.1, wait: [11, 26], far: [12, 26], events: ['by-vindu', 'by-stein', 'by-vindu', 'by-plate', 'knirk'] },
   tre: { bed: 'atmos-jungel', level: 1.6, wait: [9, 22], far: [16, 26], events: ['papegoye', 'knirk', 'vinger-2'] },
@@ -25,9 +25,9 @@ const PLACES = {
   maane: { bed: 'atmos-skip', level: 0.3, wait: [18, 36], far: [16, 26], events: ['hval'] },
   smelte: { bed: 'atmos-smelte', level: 1.6, wait: [7, 15], far: [14, 26], events: ['lavasprut', 'ras', 'metall', 'kjetting', 'steinklakk'] },
   storm: { bed: 'atmos-storm', level: 0.9, wait: [6, 13], far: [20, 34], events: ['torden'] },
-  oy: { bed: 'atmos-oy', level: 0.7, wait: [16, 34], far: [14, 22], events: ['knirk', 'hval'] },
+  oy: { bed: 'sted-oy', level: 0.85, wait: [11, 25], far: [10, 20], events: ['oy-palme', 'oy-taarn', 'oy-palme', 'knirk', 'hval'] },
 };
-const LOUD = { hval: 2.4, skriklangt: 1.5, tungeskritt: 2, kjetting: 1.3, metall: 1, knirk: 1.1, banking: 1.1, hvisking: 1, ras: 0.7, torden: 2.2, 'natt-ugle': 1.5, 'natt-rev': 1.1, 'natt-ulv': 1.3, 'skip-luft': 1.1, 'skip-skrog': 1.8, 'skip-luke': 1.9, 'gang-ror': 0.8, 'gang-dor': 1.9, 'gang-drar': 2, 'by-stein': 1.9, 'by-plate': 1.3, 'by-vindu': 1.2 };
+const LOUD = { hval: 2.4, skriklangt: 1.5, tungeskritt: 2, kjetting: 1.3, metall: 1, knirk: 1.1, banking: 1.1, hvisking: 1, ras: 0.7, torden: 2.2, 'natt-ugle': 1.5, 'natt-rev': 1.1, 'natt-ulv': 1.3, 'skip-luft': 1.1, 'skip-skrog': 1.8, 'skip-luke': 1.9, 'gang-ror': 0.8, 'gang-dor': 1.9, 'gang-drar': 2, 'by-stein': 1.9, 'by-plate': 1.3, 'by-vindu': 1.2, 'dyp-vrak': 1.8, 'dyp-stor': 2, 'flate-slag': 1.2, 'oy-palme': 1.1, 'oy-taarn': 1.3, 'lob-liv': 0.9 };
 
 export class Atmosphere {
   constructor(sound) {
