@@ -47,7 +47,7 @@ export function chooseApe(name) {
 }
 
 // Hvilken utgave av figuren som gjelder. Endres en figur som er ute, må filen få nytt navn, ellers kan noen få hodet fra den gamle og kroppen fra den nye.
-const EDITION = { blaa: 2, bo: 2, kiki: 2, pip: 2 };
+const EDITION = { blaa: 2, bo: 2, kiki: 3, pip: 2 };
 const file = (part, ape = chosenApe()) => `./figurer/${part}${ape === APES[0] ? '' : `-${ape}`}${EDITION[ape] ? `-${EDITION[ape]}` : ''}.glb`;
 
 // Uten ape er det den du har valgt.

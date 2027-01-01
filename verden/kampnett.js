@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { ATTACKS, Attack } from '../monstre/angrep.js';
 import { reels } from '../monstre/flokk.js';
 import { poiseOf } from '../monstre/duell.js';
+import { lossOf } from '../monstre/lemmer.js';
 import { PACKED } from '../monstre/kampspill.js';
 import { KINDS, Monster } from '../monstre/monster.js';
 import { Fellowship, number, short } from './fellesskap.js';
@@ -119,7 +120,8 @@ class Twin {
   get row() {
     const { m, i, turn } = this;
     const { hunter: h, attack: a } = m;
-    return [i, turn, m.away > 0 ? 0 : m.name, short(h.x), short(h.z), short(h.turn), Math.max(0, STATES.indexOf(h.state)), short(m.sunk), short(m.health), short(m.opened), short(h.stun), m.armour, m.shield, m.armed ? 1 : 0, short(m.roar), m.fury ? 1 : 0, m.whole ?? 0, short(h.fear),
+    return [i, turn, m.away > 0 ? 0 : m.name, short(h.x), short(h.z), short(h.turn), Math.max(0, STATES.indexOf(h.state)), short(m.sunk), short(m.health), short(m.opened), short(h.stun), m.armour, m.shield, (m.armed ? 1 : 0) + 2 * lossOf(m), // armene som er borte, følger med
+       short(m.roar), m.fury ? 1 : 0, m.whole ?? 0, short(h.fear),
       ...(a ? [NAMES_OF.get(a.how) ?? 'vanlig', short(a.time), short(a.wind), a.done, short(a.lift)] : [])];
   }
 
@@ -141,7 +143,9 @@ class Twin {
     m.root.visible = true;
     if (armour <= 0 && m.armour > 0) { for (const o of m.figure.meshes) if (o.name === 'Panser') o.material.visible = Boolean(m.kind.shell); m.onArmour?.(m, true); }
     if (m.guard && shield < m.shield) { m.guard.wear(shield, m.kind.shield); m.onShield?.(m, shield <= 0); }
-    if (!armed && m.armed) m.arm(false); else if (armed && !m.armed) m.arm(true);
+    const [holds, lost] = [armed % 2 === 1, Math.floor(number(armed, 0, 7) / 2)];
+    if (!holds && m.armed) m.arm(false); else if (holds && !m.armed) m.arm(true);
+    if (lost !== lossOf(m)) ['L', 'R'].forEach((side, i) => { if ((lost >> i) & 1) game.sever(m, side, null, true); });
     if (roar > 0 && m.roar <= 0) m.voice.once('uhyre', 1, undefined, 0.8 * m.kind.pitch + 0.3);
     if (fury && !m.fury && m.kind.molten) for (const o of m.figure.meshes) if (o.name === 'Glød') o.material.userData.glow.setRGB(...m.kind.molten);
     Object.assign(m, { health, armour, shield, roar, fury: fury === 1, whole: whole || null, opened, wide: Math.max(m.wide ?? 0, opened) });
@@ -276,7 +280,7 @@ export class FightNet extends Fellowship {
       if (this.leads) { this.stated = 0; if (quest.lives <= 0) this.ends(); }
       return;
     }
-    if (['slo', 'dytt', 'mist', 'lam', 'skrem', 'fell'].includes(a)) { if (twin?.mine && twin.m.away <= 0) this.struck(twin, d, seat); return; }
+    if (['slo', 'dytt', 'mist', 'lam', 'skrem', 'fell', 'arm'].includes(a)) { if (twin?.mine && twin.m.away <= 0) this.struck(twin, d, seat); return; }
     if (this.leads) {
       if (a === 'kø' && Array.isArray(d.k)) { game.queue.push(...d.k.filter((k) => Object.hasOwn(KINDS, k)).slice(0, 6)); game.most = Math.max(game.most ?? 1, number(d.m, 0, 4)); this.stated = 0; }
       chapter.heard?.(d, pal);
@@ -320,6 +324,7 @@ export class FightNet extends Fellowship {
     if (d.a === 'lam') { game.crowd.stop(m); m.hunter.stun = Math.max(m.hunter.stun, number(d.s, 0, 10)); m.shaking = d.r === true; }
     if (d.a === 'skrem') m.hunter.fear = number(d.s, 0, 10);
     if (d.a === 'fell') game.fell(m, null, false);
+    if (d.a === 'arm' && (d.s === 'L' || d.s === 'R')) game.sever(m, d.s, V(m.hunter.x - x, 0, m.hunter.z - z), true);
     if (d.a !== 'slo') return;
     const soaked = m.armour > 0 || m.blocks(x, z);
     const force = number(d.f, 0, HARDEST);
