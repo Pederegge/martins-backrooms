@@ -35,7 +35,7 @@ export class ShipGuards {
     // Kartet slik vakter.js vil ha det. Den er laget for steder uten vegger.
     this.floor = Object.assign(Object.create(bane), {
       trunks: [],
-      floorFor: (x, z) => this.flat(x, z), // de går alltid på gulvet, også når du er oppe på bruene
+      floorFor: (x, z) => this.flat(x, z), // de går alltid på gulvet, også når du er oppe på dekkene
       clearAt: (x, z, r) => bane.isInside(x, z) && [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => !bane.wallsBetween(x, z, x + a, z + b)) && (!bane.furniture || bane.furniture.clear(x, z, x, z, r)),
     });
     game.sound.prepare?.('horn', 'kroppsfall');
@@ -59,7 +59,7 @@ export class ShipGuards {
   // Høyden på gulvet, uten bruene over. Kopirommene har ingen bruer.
   flat(x, z) { return this.bane.lofts?.solid(x, z) ?? this.bane.groundAt(x, z); }
 
-  get up() { return this.crew.filter((g) => g.up && g.state !== 'fanget'); }
+  get up() { return this.crew.filter((g) => g.up && g.state !== 'fanget' && g.state !== 'flyr'); }
 
   // Så lenge er det rolig til den neste kommer.
   get rest() { return RESTS[this.sent < WAVES.length ? 0 : 1] * (1 + 1.5 * this.falls); }
@@ -243,7 +243,7 @@ export class ShipGuards {
 
   move(g, delta) {
     const { game: { head }, paths, bane } = this;
-    if (g.state === 'borte') return;
+    if (g.state === 'borte' || g.state === 'flyr') return; // flyr: skutt til værs, se jakten.js
     if (!g.up) { g.update(delta, head); return; }
     if (g.state === 'fanget') { // den snur seg etter deg, og kommer ingen vei
       g.heading += Math.sin(Math.atan2(head.x - g.x, head.z - g.z) - g.heading) * Math.min(1, 4 * delta);
@@ -291,7 +291,7 @@ export class ShipGuards {
     if (this.tells > 0 && (this.tells -= delta) <= 0 && this.up.length) this.warn();
     this.spared = Math.max(0, this.spared - delta);
     if (this.stabbed && (this.calm -= delta) <= 0) this.stabbed = 0;
-    for (const g of crew) { if (g.up && g.state !== 'fanget') { game.finesse.offer(g, g.x, g.y + 1.25, g.z); this.struck(g, delta); } this.move(g, delta); if (game.trip) return; }
+    for (const g of crew) { if (g.up && g.state !== 'fanget' && g.state !== 'flyr') { game.finesse.offer(g, g.x, g.y + 1.25, g.z); this.struck(g, delta); } this.move(g, delta); if (game.trip) return; }
     this.part(delta);
     if (game.inVR) for (const [side, h] of Object.entries(game.hands())) if (h) (this.fists[side] ??= new THREE.Vector3()).copy(h.position);
     if (!this.quest.flight || this.quest.flight.over) this.shelter();

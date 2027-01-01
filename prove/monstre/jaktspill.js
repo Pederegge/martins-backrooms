@@ -233,7 +233,8 @@ export class HuntGame extends FightGame {
     const danger = bane.settings.danger ?? 0;
     const homes = bane.things.filter((t) => t.type === 'monster' && bane.floorAt(t.x, t.y) && t.kind !== 'aal').slice(0, MONSTERS[bane.key] ?? MOST);
     // Med venner i rommet er det plass til flere. De sover til vennene er her, se TEAM i verden/lett.js.
-    const crew = Math.min(TEAM.extra, this.together?.room?.people.size ?? 0);
+    // Og like mange til en Produsent på mobil, som kan slippe inn flere når spaken er oppe, se verden/tvarena.js.
+    const crew = this.together?.tv?.able && bane.key === 'gladiator' ? TEAM.extra : Math.min(TEAM.extra, this.together?.room?.people.size ?? 0);
     const spare = (bane.spare ?? []).slice(0, crew);
     homes.push(...spare);
     const sea = bane.sea; // i havet er det bare ålen
@@ -860,9 +861,9 @@ export class HuntGame extends FightGame {
     const { size } = m.kind;
     const strong = m.stepped;
     m.stepped = 0;
-    if (m.voice.far > 14) return;
+    if (m.voice.far > (m.voice.wild ? 7 : 14)) return;
     const [buffer, loud] = this.sound.underlag.one(underlagAt(this.bane, x, z));
-    m.voice.play(buffer, 0.8 * loud * strong * size, undefined, 0.85 / Math.sqrt(size));
+    m.voice.play(buffer, (m.voice.wild ? 0.4 : 0.8) * loud * strong * size, undefined, 0.85 / Math.sqrt(size));
     const near = 1 - Math.hypot(x - this.head.x, z - this.head.z) / 8;
     if (size > 1.2 && near > 0) this.shudder(Math.min(0.39, 0.45 * near * (size - 0.7)), 55);
   }

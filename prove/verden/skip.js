@@ -19,7 +19,7 @@ export function buildShip(parts, bane, set) {
       for (const [vertical, into] of [[true, 1], [true, -1], [false, 1], [false, -1]]) {
         const [cx, cy] = vertical ? [into > 0 ? x : x - 1, y] : [x, into > 0 ? y : y - 1];
         // Hemmelige vegger får ingen ribber.
-        if (bane.floorAt(cx, cy) !== SHIP || bane.edge(vertical, x, y) % 2 !== 1 || (vertical ? y : x) % SPAN) continue;
+        if (bane.airy?.(cx, cy) || bane.floorAt(cx, cy) !== SHIP || bane.edge(vertical, x, y) % 2 !== 1 || (vertical ? y : x) % SPAN) continue;
         rib(parts, bane, vertical, x, y, into, [cx, cy]);
       }
     }

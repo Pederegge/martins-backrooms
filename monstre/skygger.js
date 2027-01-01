@@ -205,6 +205,8 @@ export class Shadows {
   // Svarer «tatt» når en hånd har deg, og «slått» når sverdet traff.
   update(delta, { head, look, floor, danger, hidden, sword }) {
     this.time += delta;
+    this.step = delta;
+    for (const o of this.palms ?? []) o.hide();
     this.gone -= delta;
     // Den som står og ser seg rundt der banen begynner, får være i fred. Blir du flyttet, begynner det på nytt.
     if (!this.from || Math.hypot(head.x - this.was.x, head.z - this.was.z) > 3) this.from = { x: head.x, z: head.z, left: false };
@@ -259,7 +261,7 @@ export class Shadows {
     if (!o.spot) return;
     const gone = DEEP * (1 - smooth(o.there, 0, 1));
     const { root } = figure;
-    root.visible = back.visible = true;
+    root.visible = back.visible = !this.indoors; // under tak ser man bare armene
     const turn = Math.atan2(head.x - o.spot.x, head.z - o.spot.z);
     o.turn = o.turn === undefined || o.there < 0.05 ? turn : o.turn + Math.atan2(Math.sin(turn - o.turn), Math.cos(turn - o.turn)) * Math.min(1, delta * 1.2);
     const sway = Math.sin(this.time * 0.5 + i * 2);
@@ -297,9 +299,13 @@ export class Shadows {
     const { root } = arm.owner.figure;
     const from = b.set(arm.side * SHOULDER[0], SHOULDER[1], SHOULDER[2]).applyMatrix4(root.matrixWorld);
     from.y = Math.max(from.y, floor + HIGH);
+    if (this.indoors) { // armene kommer rett ned gjennom taket, og aldri gjennom en vegg
+      const spot = (arm === this.arms[0] ? this.grip : this.grip2)?.at ?? head;
+      from.set(spot.x + 1.1 * arm.side, this.indoors, spot.z + 0.8);
+    }
     // Skifter hånden eier, flytter skulderen seg dit i ro og mak, oppe i mørket.
     arm.from = arm.from && !arm.lost ? arm.from.lerp(from, 1 - Math.exp(-delta * 3)) : from.clone();
-    if (this.grip) return arm === this.arms[0] ? this.clasp(delta, arm) : null;
+    if (this.grip) { const grip = arm === this.arms[0] ? this.grip : this.grip2; if (grip) return this.clasp(delta, arm, grip); if (this.indoors) return null; }
     let flat = 0;
     const hang = a.set(mix(from.x, head.x, 0.72), floor + 9 + 0.5 * Math.sin(this.time * 0.8 + arm.side * 2) + HIGH * (1 - smooth(arm.owner.there, 0, 1)), mix(from.z, head.z, 0.72));
     // Etter en ny start begynner hånden hos eieren, og ikke der den tok deg.
@@ -368,8 +374,7 @@ export class Shadows {
   }
 
   // En hånd som henter en venn, styrt av jakten.js: først skyggen på gulvet, så griper den og holder. grip er { at, spot, floor, shadow, holds, curl }.
-  clasp(delta, arm) {
-    const { at, spot, floor, shadow, holds, curl } = this.grip;
+  clasp(delta, arm, { at, spot, floor, shadow, holds, curl }) {
     if (arm.state !== 'holder') { this.go(arm, 'holder'); arm.hit = undefined; }
     const goal = holds ? c.copy(at) : c.copy(spot).setY(floor + 7.5 - 3 * shadow);
     arm.hand.lerp(goal, 1 - Math.exp(-delta * (holds ? 16 : 3.5)));
@@ -436,7 +441,9 @@ export class Shadows {
   // Armen går i en høy bue fra skulderen og rett ned.
   bend(arm, from) {
     const { hand, joints, claws, straight, figure } = arm;
-    figure.root.visible = true;
+    const mine = this.indoors && this.palms?.[this.arms.indexOf(arm)];
+    figure.root.visible = !mine;
+    if (mine) { mine.show(from, hand, arm.curl, this.time, this.step ?? 0.016, arm.flat ?? 0); return; }
     const one = b.copy(from);
     const high = Math.max(from.y, hand.y) + 1.5;
     const two = new THREE.Vector3(mix(from.x, hand.x, 0.6), high + 3, mix(from.z, hand.z, 0.6));

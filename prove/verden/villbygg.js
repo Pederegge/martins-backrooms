@@ -13,7 +13,7 @@ import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
 import { Reflection, cascade, jungly, leafier, spray, survey } from './villglans.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
-import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, HUTS, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath, crafts } from './villmark.js';
+import { BRIDGES, CAMP, CLIFFS, DECKS, FALLEN, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, HUTS, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PEBBLES, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath, crafts } from './villmark.js';
 import { LEAF, leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildToys } from './lekebygg.js';
@@ -103,7 +103,7 @@ export function pole(pile, from, to, r, tint, sides, more = {}) {
 }
 
 // En kampestein som fyller en firkant. Sidene er ujevne, men toppen er flat, for der skal du gå.
-export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8, 0.8, 0.74], step = 0.9, rough = 0.5, flat = true, round_ = false } = {}) {
+export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8, 0.8, 0.74], step = 0.9, rough = 0.5, flat = true, round_ = false, near = 0 } = {}) {
   const [w, h, d] = [x1 - x0, top - low, z1 - z0];
   const [nx, ny, nz] = [w, h, d].map((k) => Math.max(2, Math.round(k / step)));
   const g = new THREE.BoxGeometry(w, h, d, nx, ny, nz);
@@ -117,7 +117,8 @@ export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8,
     const layer = Math.sin(y * 2.4 + 0.5 * wave(x, 0, z)) * 0.12;
     // Store blokker som er skjøvet ut og inn, med bratte kanter mellom seg.
     const chunk = roll(Math.floor((x + z) / 1.9 + 0.3 * Math.sin(y)) * 3.3 + Math.floor(y / 2.3 + seed) * 7.7 + seed) - 0.4;
-    const out = (rough * (0.3 + 0.3 * wave(x, y, z) + (round_ ? 1.35 : 1.0) * chunk) + layer * (round_ ? 1.8 : 1) + 0.26 * (1 - high)) * smooth(1.02, 0.86, high) + 0.04;
+    const bulge = (rough * (0.3 + 0.3 * wave(x, y, z) + (round_ ? 1.35 : 1.0) * chunk) + layer * (round_ ? 1.8 : 1) + 0.26 * (1 - high)) * smooth(1.02, 0.86, high) + 0.04;
+    const out = near && bulge > 0 ? near * (1 - Math.exp(-bulge / near)) : bulge; // der du kan gå inntil, stikker den aldri lenger ut enn near
     const [dx, dz] = [p.getX(i) / (w / 2), p.getZ(i) / (d / 2)];
     const m = Math.max(Math.abs(dx), Math.abs(dz));
     const corner = Math.abs(dx) > 0.99 && Math.abs(dz) > 0.99 ? -0.3 * smooth(1, 0.9, high) : 1; // hjørnene er brukket av
@@ -196,7 +197,7 @@ function cliffs(chunks) {
   for (const [n, p] of CLIFFS.entries()) {
     const [cx, cz] = [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2];
     const low = p.thick ? p.h0 - p.thick : Math.min(ground.at(p.x0, p.z0), ground.at(p.x1, p.z0), ground.at(p.x1, p.z1), ground.at(p.x0, p.z1), ground.at(cx, cz)) - 0.6;
-    boulder(chunks.of('stone', cx, cz), p, p.h0, low, n * 3.1 + 1, p.h0 < 1 ? { rough: 0.12 } : p.thick ? {} : { rough: 0.62, step: 1, round_: true });
+    boulder(chunks.of('stone', cx, cz), p, p.h0, low, n * 3.1 + 1, p.h0 < 1 ? { rough: 0.12 } : p.thick ? {} : { rough: 0.62, step: 1, round_: true, near: 0.42 });
     const green = chunks.of('leaf', cx, cz);
     // Løse steiner langs kanten av de høye klippene, så toppen ikke er en rett strek. De er lave nok til å gå over.
     if (p.h0 > 4 && !p.thick) for (const [s, [ax, az, bx, bz]] of [[p.x0, p.z0, p.x1, p.z0], [p.x1, p.z0, p.x1, p.z1], [p.x1, p.z1, p.x0, p.z1], [p.x0, p.z1, p.x0, p.z0]].entries()) for (let i = 0; i < Math.hypot(bx - ax, bz - az) / 1.7; i++) {
@@ -218,14 +219,7 @@ function cliffs(chunks) {
     }
   }
   // Steiner rundt foten av klippene og langs vannet.
-  for (let i = 0; i < 150; i++) {
-    const near = CLIFFS[i % CLIFFS.length];
-    const side = Math.floor(roll(i * 3) * 4);
-    const t = roll(i * 7);
-    const [x, z] = [[near.x0 + (near.x1 - near.x0) * t, near.z1 + 0.5], [near.x1 + 0.5, near.z0 + (near.z1 - near.z0) * t], [near.x0 - 0.5, near.z0 + (near.z1 - near.z0) * t], [near.x0 + (near.x1 - near.x0) * t, near.z0 - 0.5]][side];
-    if (CLIFFS.some((q) => x > q.x0 - 0.2 && x < q.x1 + 0.2 && z > q.z0 - 0.2 && z < q.z1 + 0.2) || (Math.abs(x - 73) < 4 && z > 14 && z < 22)) continue;
-    stone(chunks.of('stone', x, z), [x, ground.at(x, z) - 0.05, z], 0.25 + 0.5 * roll(i * 5), i);
-  }
+  for (const [x, z, size, i] of PEBBLES) stone(chunks.of('stone', x, z), [x, ground.at(x, z) - 0.05, z], size, i);
 }
 
 // Skogen har tatt tempelet tilbake: et tre med røtter som renner nedover trinnene, ranker langs kantene og busker på avsatsene.
@@ -352,12 +346,7 @@ function temple(chunks) {
   }
   // Taket over gangen, og steinene som er falt ned rundt ruinen.
   for (let i = 0; i < 13; i++) pile.box([cx - 12.2 + i * 2.03, RUIN.base + STORY * 2 - 0.12 - 0.05 * roll(i), cz], [1.98, 0.26, 3.4], { tint: [0.55, 0.54, 0.48], skew: 0.03, seed: i, scale: 0.3 });
-  for (let i = 0; i < 26; i++) {
-    const a = roll(i * 3) * 6.28;
-    const r = 15 + 5 * roll(i * 7);
-    const [x, z] = [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
-    if (toPath(x, z) < 2 || Math.abs(z - cz) < 2.4) continue;
-    const size = 0.6 + 0.5 * roll(i);
+  for (const { x, z, size, a, i } of FALLEN) {
     stone(pile, [x, ground.at(x, z) + 0.12, z], size, i * 3.3, [0.8, 0.79, 0.68]);
     for (let k = 0; k < 3; k++) { const b = a + 2 * k; bent(green, k % 2 ? 'monstera' : 'fern', [x + Math.cos(b) * size * 0.9, ground.at(x, z), z + Math.sin(b) * size * 0.8], [Math.cos(b), 1, Math.sin(b)], 0.8, [0.8, 1.02, 0.55], { parts: 2, droop: 1.4 }); }
   }

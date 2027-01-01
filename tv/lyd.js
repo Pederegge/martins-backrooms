@@ -3,7 +3,7 @@
 const KEEP = 'apeduction.tv.lyd', LEVEL = .85;   // så høyt når alt er på
 const FILES = ['trykk', 'tilbake', 'kan_ikke', 'kort_trekkes', 'kort_ut', 'monster_ut', 'bolge_starter', 'publikum_gisper', 'publikum_jubler', 'taarn_bygges', 'oppgradering', 'stjerne', 'ny_avis', 'seier', 'tap', 'foresporsel', 'godtatt'];
 // Fra spillet selv: slagene og skrikene i kampen, så man hører at det skjer noe der nede.
-const GAME = { hogg1: 'monstre/lyd/sverdhugg', hogg2: 'monstre/lyd/sverdhugg-2', hogg3: 'monstre/lyd/sverdhugg-3', hyl1: 'monstre/lyd/hyl', hyl2: 'monstre/lyd/hyl2', hyl3: 'monstre/lyd/hyl3', fall: 'monstre/lyd/dunk-2', au: 'monstre/lyd/klask' };
+const GAME = { hogg1: 'verden/lyd/ftreff', hogg2: 'verden/lyd/ftreff-2', hogg3: 'verden/lyd/ftreff-3', hyl1: 'monstre/lyd/hyl', hyl2: 'monstre/lyd/hyl2', hyl3: 'monstre/lyd/hyl3', fall: 'monstre/lyd/dunk-2', au: 'monstre/lyd/klask' };
 // Ringene som går under: musikken er romvesenklubben, delt i en rolig del og en til kampen. Begge har .12 sekunder ekstra i hver ende, så skjøten ikke høres.
 const RINGS = { rolig: ['./lyd/musikk_rolig.mp3', 26.6667], kamp: ['./lyd/musikk_kamp.mp3', 17.7778], salen: ['../verden/lyd/publikum-sorl.mp3', 0] };
 const MUSIC = .5, EDGE = .12, rings = {}; let wants = {};

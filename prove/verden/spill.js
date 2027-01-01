@@ -86,8 +86,8 @@ const FLYING = 1.7;             // så mye fortere går det å fly enn å gå
 const THROWN = 7; // meter over sanden når romvesenene slipper deg i arenaen
 const [HANG, GRAVITY] = [0.5, 9.8]; // du henger et øyeblikk i lufta før du faller ned i havet
 const CLIMB = 2.1;            // farten opp en stamme på skjerm
-// Så høyt over føttene kan en kant være når du drar deg opp på den på skjerm: i et hopp, når du klatrer uten å gå framover, når du går rett mot den, og opp av vannet. Den siste er noe smalt du hopper over, som en vinduskarm.
-const LEDGE = { hopp: 1.25, klatrer: 0.5, gaar: 0.62, vann: 1.2, over: 0.7 };
+// Så høyt over føttene kan en kant være når du drar deg opp på den på skjerm: i et hopp, når du klatrer uten å gå framover, når du går rett mot den, og opp av vannet. over er noe smalt du hopper over, som en vinduskarm, og heng er når kanten stikker ut over hodet ditt.
+const LEDGE = { hopp: 1.25, klatrer: 0.9, gaar: 0.62, vann: 1.2, over: 0.7, heng: 1.5 };
 const LEANS = 0.14;           // så lenge går du mot kanten før du drar deg opp uten å ha hoppet
 const [GRIPS, RISES] = [0.2, 1.6]; // sekunder du holder mellomrom før du griper, og farten oppover da hoppet er nesten på topp
 const LEAP = 3.9;             // farten oppover i et hopp på skjerm, på kartene med kløfter
@@ -1681,6 +1681,7 @@ export class Game {
     }
 
     this.reversing = !swimming && !swung && dx * this.forward.x + dz * this.forward.z < -0.3 * Math.hypot(dx, dz) - 0.001;
+    this.leans = !still && move.y < -0.3; // framover, med W eller stikka
     if (this.inVR || still || flying || swung || this.seated) this.ledging = null;
     else {
       this.ledging ??= this.findLedge(delta, dx, dz, move, swimming);
@@ -1856,6 +1857,14 @@ export class Game {
     try { return f(); } finally { head.y = eyes; body.position.y = feet; }
   }
 
+  // Høyden på brygga du svømmer inntil, eller null.
+  shoreAhead() {
+    const { bane, head: { x, y, z }, forward } = this, long = Math.hypot(forward.x, forward.z) || 1;
+    if (!bane.floorFor || !this.leans) return null;
+    const top = bane.floorFor(x + (forward.x / long) * 0.6, z + (forward.z / long) * 0.6, y + 0.7);
+    return top > this.low + 0.3 && top < this.low + 1.3 && !(top < y - 0.6) ? top + 0.02 : null;
+  }
+
   // På skjerm: er det en kant foran deg som du når, drar du deg opp på den av deg selv. Svarer med veien dit, eller null.
   findLedge(delta, dx, dz, move, swimming) {
     const { gait, clung } = this;
@@ -1873,11 +1882,11 @@ export class Game {
     const rising = Math.max(0, -(this.fallSpeed || 0));
     const least = this.low + Math.max(0.2, aloft ? (rising * rising) / (2 * GRAVITY * (this.arms?.pull ?? 1)) : 0); // kommer du opp med hoppet alene, får du gjøre det
     const safe = this.lastSafe;
-    const { x, z } = this.head;
+    let { x, z } = this.head, out = null;
     const ahead = (up) => this.asIf(up, () => {
       const steps = [];
       let at = { x, z };
-      for (let i = 1; i <= 5; i++) {
+      for (let i = 1; i <= (out ? 9 : 5); i++) {
         const to = this.collide(at.x + ux * 0.2, at.z + uz * 0.2);
         const [sx, sz] = [to.x - at.x, to.z - at.z];
         if (sx * ux + sz * uz < 0.13) break;
@@ -1889,13 +1898,21 @@ export class Game {
     const fits = (s) => s.roof - s.y > EYES + 0.15 && !(this.bane.waterAt(Math.floor(s.x / CELL), Math.floor(s.z / CELL)) > 1); // vannflaten er ikke en kant, ellers kom du aldri under den
     try {
       const flat = ahead(0);
-      for (let up = 0.2; up <= reach + 0.01; up += 0.16) {
-        if (this.asIf(up, () => this.bane.headroomAt(x, z)) < this.low + up + EYES + 0.05) break;
+      const roofed = (up, a, b) => this.asIf(up, () => this.bane.headroomAt(a, b)) < this.low + up + EYES + 0.05;
+      let most = reach;
+      if (clung && roofed(0.2, x, z)) { // du henger under noe som stikker ut, så du svinger deg litt ut først
+        out = [0.35, 0.6, 0.85].map((d) => ({ x: x - ux * d, z: z - uz * d })).find((o) => { const c = this.collide(o.x, o.z); return Math.hypot(c.x - o.x, c.z - o.z) < 0.05 && !roofed(0.9, o.x, o.z); });
+        if (!out) return null;
+        ({ x, z } = out);
+        most = LEDGE.heng;
+      }
+      for (let up = 0.2; up <= most + 0.01; up += 0.16) {
+        if (roofed(up, x, z)) break;
         const steps = ahead(up);
-        let i = steps.findIndex((s) => s.y > least && s.y <= this.low + Math.min(reach, up + 0.1) && fits(s));
+        let i = steps.findIndex((s) => s.y > least && s.y <= this.low + Math.min(most, up + 0.1) && fits(s));
         if (i >= 0) {
           if (steps[i + 1] && Math.abs(steps[i + 1].y - steps[i].y) < 0.15 && fits(steps[i + 1])) i++; // litt inn på den, så du ikke står på tærne
-          return this.ledgePath(steps[i], steps[i].y);
+          return this.ledgePath(steps[i], steps[i].y, out);
         }
         // Noe smalt i veien, med gulv på den andre siden.
         const last = steps.at(-1);
@@ -1905,22 +1922,23 @@ export class Game {
     } finally { this.lastSafe = safe; }
   }
 
-  ledgePath(to, top) {
+  ledgePath(to, top, out = null) {
     const from = { x: this.head.x, y: this.low, z: this.head.z };
-    return { from, to: { x: to.x, y: top, z: to.z }, t: 0, time: 0.2 + 0.24 * Math.max(0, top - from.y) + 0.1 * Math.hypot(to.x - from.x, to.z - from.z) };
+    return { from, out, to: { x: to.x, y: top, z: to.z }, t: 0, time: (out ? 0.35 : 0.2) + 0.24 * Math.max(0, top - from.y) + 0.1 * Math.hypot(to.x - from.x, to.z - from.z) };
   }
 
   // Først opp, så inn over kanten.
   ledgeStep(delta) {
-    const { from, to, time } = this.ledging;
+    const { from, to, out, time } = this.ledging;
     const t = this.ledging.t = Math.min(1, this.ledging.t + delta / time);
     const k = THREE.MathUtils.smoothstep(t, 0.3, 1);
-    return { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k };
+    const via = (axis) => { const at = out ? from[axis] + (out[axis] - from[axis]) * THREE.MathUtils.smoothstep(t, 0, 0.3) : from[axis]; return at + (to[axis] - at) * k; };
+    return { x: via('x'), z: via('z') };
   }
 
   ledgeRise(delta) {
-    const { from, to, t, time } = this.ledging;
-    this.low = from.y + (to.y - from.y) * THREE.MathUtils.smoothstep(t, 0, 0.75);
+    const { from, to, out, t, time } = this.ledging;
+    this.low = from.y + (to.y - from.y) * THREE.MathUtils.smoothstep(t, out ? 0.12 : 0, 0.75);
     this.fallSpeed = 0;
     this.clung = this.gait.airborne = false;
     this.gait.climb = 0;
@@ -1948,8 +1966,13 @@ export class Game {
       const over = this.low - bottom;
       const falling = !swimming && !trunk && (this.fallSpeed < 0 || over > (this.fallSpeed ? 0 : 0.35)); // små kanter og bakker går du mykt ned
       this.fallSpeed = falling ? Math.min(FALLS, (this.fallSpeed || 0) + GRAVITY * (this.arms?.pull ?? 1) * delta) : 0;
-      if (swimming) this.float(delta, at, bottom);
-      else if (trunk && !trunk.log) this.low = Math.min(this.low + this.gait.climbing(delta, true, CLIMB) * delta, Math.max(this.low, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
+      if (swimming) {
+        const deck = this.keys.has('KeyV') && this.shoreAhead();
+        if (deck) this.low = Math.min(deck, this.low + CLIMB * delta); // du heiser deg opp på en brygge eller en flåte
+        else this.float(delta, at, bottom);
+        const roof = this.bane.headroomAt(at.x, at.z) - 0.15 - EYES; // under en brygge er det brygga som er taket
+        if (this.low > roof) this.low = Math.max(roof, this.low - HOIST * delta);
+      } else if (trunk && !trunk.log) this.low = Math.min(this.low + this.gait.climbing(delta, true, CLIMB) * delta, Math.max(this.low, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
       else if (falling) {
         this.low = Math.max(bottom, this.low - this.fallSpeed * delta);
         if (this.fallSpeed < 0) this.low = Math.min(this.low, Math.max(bottom, this.bane.headroomAt(at.x, at.z) - 0.15 - EYES));
