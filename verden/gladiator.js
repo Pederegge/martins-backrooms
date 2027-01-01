@@ -51,15 +51,16 @@ export const FOES = {
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
   spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
   bueskytter: { cost: 2, from: 6 }, pistolvakt: { cost: 2, from: 7 }, lavakaster: { cost: 2.5, from: 8 }, rakettbamse: { cost: 3, from: 9 }, // skytterne, se monstre/skyttere.js
+  ildmaker: { cost: 3, from: 7 }, // The Fire Maker
   vakt: { cost: 2, from: Infinity }, // kommer bare når Produsenten har den, se tvarena.js
 };
-const ALONE = { mutant: 5, sagmann: 8, bueskytter: 8, pistolvakt: 9, lavakaster: 11, rakettbamse: 12 }; // bare én av hver om gangen fram til denne bølgen
+const ALONE = { mutant: 5, sagmann: 8, bueskytter: 8, pistolvakt: 9, lavakaster: 11, rakettbamse: 12, ildmaker: 12 }; // bare én av hver om gangen fram til denne bølgen
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const SHOOTS = { skjelett: 'bueskytter', vakt: 'pistolvakt', bamse: 'rakettbamse', golem: 'lavakaster' }; // kroppen hver av skytterne trenger
 const OFF = new Set([]); // skriv inn navnet på en skytter her for å ta den ut. Da kommer den ikke i bølgene, og kortet sier «On the way»
 const afar = (k) => k === 'spytter' || Boolean(KINDS[k]?.throws); // aldri mer enn to som holder avstand i samme bølge, for da må noen andre gå foran
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
-const LATER = ['kriger', 'sagmann', 'mutant', 'sag', 'stor', 'spytter', 'hornet', 'vakt', 'skjelett', 'kjempe'];
+const LATER = ['kriger', 'sagmann', 'mutant', 'sag', 'stor', 'spytter', 'hornet', 'vakt', 'skjelett', 'kjempe', 'ildmaker'];
 // Bossene på bølge 5, 10, 15 og så videre, og figuren hver av dem trenger. Etterpå er det tilfeldig hvem av de vanskeligste som kommer.
 // blows er hvor mange slag de tåler. titan og kraken er for store til å være vanlige monstre, og har egne filer, se HUGE.
 // På bølge 10 og 15 kommer de to største. Den du ikke møtte sist, kommer først, se chiefOf.

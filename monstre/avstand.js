@@ -4,7 +4,7 @@
 
 // Så langt ut fra midten kroppen går, ganget med størrelsen. Bein, vinger og klør som stikker langt ut, kan møtes litt.
 const WIDE = {
-  vanlig: 0.58, liten: 0.6, stor: 0.55, sag: 0.68, kriger: 0.68, kryper: 0.56, mutant: 0.5, sagmann: 0.66, vakt: 0.52, skjelett: 0.42, bamse: 0.4, golem: 0.78,
+  vanlig: 0.58, liten: 0.6, stor: 0.55, sag: 0.68, kriger: 0.68, kryper: 0.56, mutant: 0.5, sagmann: 0.66, vakt: 0.52, skjelett: 0.42, ildmaker: 0.56, bamse: 0.4, golem: 0.78,
   boddel: 0.55, mester: 0.62, edderkopp: 0.95, krabbe: 1.05, flaggermus: 1.0, bukk: 0.8, orm: 0.78, romvesen: 0.52,
 };
 const [PLAIN, WIDEST] = [0.58, 1.75];  // de som ikke står over, og så bred kan selv den største bli, i meter
