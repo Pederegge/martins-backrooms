@@ -316,6 +316,8 @@ export class Wild extends Height {
     this.trunks = over > -Infinity ? list.filter((t) => !t.shroom || over < t.shroom + 0.4) : list;
   }
 
+  get lagoon() { return LAGOON; } // lyden av vannet, se jungellyd.js
+
   // På brygga og flåten er det ikke vann, så lenge du er oppe på dem.
   waterAt(x, y) {
     if (x < 0 || y < 0 || x >= this.wide || y >= this.long) return 0;

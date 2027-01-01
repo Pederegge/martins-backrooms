@@ -1,9 +1,7 @@
 // Moderskipet som jager dere etter at dere er ute av tunnelen. Det kommer bakfra, rett over kalesjen, og legger seg foran dere. Det er bare ett, og det er enormt.
 // Først må de seks kanonene bort. For hver av dem går skjoldene rundt kuppelen litt mer opp, og bak glasset sitter et av de store romvesenene.
 // Når skjoldene er åpne, skyter dere på glasset til kommandosenteret ryker. Da brenner skipet og går i lufta, se romsmell.js. Hvordan det ser ut, står i moderskip.js.
-// En kanon lyser rødt og vokser før hvert skudd, og en rød strek viser hvor det går. Svinger du unna, bommer det. Først ett om gangen, så flere på rad, så tre i bredden.
-// Romvesenet kaster grønne kuler av plasma som følger etter dere. De kan skytes i stykker (Peder 31.12.2026: «litt mer kamp», og det skal få angrepet).
-// Hvert treff tar av skjoldet til jeten. Er det tomt, er våpnene døde et øyeblikk, og skipet får reparert seg. Det koster ikke liv.
+// En kanon lyser rødt og vokser før hvert skudd, og svinger du unna, bommer det. Treffer det, smeller det i cockpiten og glasset sprekker, men det koster ikke liv.
 // Står dere fast, tar en komet en kanon, og til slutt kuppelen, så ingen blir sittende.
 import * as THREE from 'three';
 import { crackedGlass } from '../monstre/vindu.js';
@@ -15,10 +13,10 @@ const FIRST = 14;            // sekunder ute i rommet før det kommer. Først fl
 export const CLEAR = 8;      // og så lenge er det nye steiner
 const GIVES = FIRST + 34;    // kommer det aldri fram, er det slutt på det uansett etter så lenge
 const COMES = 5.2;           // så lenge bruker det på å fly over dere og legge seg foran
-const ARMOUR = 13;            // skudd en kanon tåler
-const GLASS = 60;            // og kuppelen
+const ARMOUR = 8;            // skudd en kanon tåler
+const GLASS = 40;            // og kuppelen
 const HELPS = [15, 8];       // går det så lenge uten at en kanon ryker, tar en komet den: første gang, og de neste
-const LAST = 24;             // og så lenge for kuppelen
+const LAST = 17;             // og så lenge for kuppelen
 const TRIES = 9;             // treffer dere selv, venter den så mye lenger
 const AIDS = 0.2;            // så langt fra siktet kan en kanon være og fortsatt bli truffet, i radianer
 const [TURRET, DOME] = [4.4, 11]; // så store er de for skuddene, i meter
@@ -27,22 +25,12 @@ const [FAR, NEAR, AWAY] = [71, 53, 92]; // så langt foran dere ligger det, så 
 const [LOW, LOWER] = [-5, -14]; // så langt under kursen er midten av skipet da
 const [LEANS, FLATTER] = [0.5, 0.3]; // så mye heller det mot dere, så dere ser dekket
 const [WIDE, HIGH] = [10, 3]; // så langt fra kursen driver det, i meter
-const AIMS = 1.1;            // så lenge vokser lyset før det smeller
-const AGAIN = [0.7, 1.4];    // sekunder fra et angrep er over til det neste
-const BURST = 0.34;          // og mellom skuddene i en rekke
-const ASIDE = 9;             // meter mellom skuddene når de kommer i bredden
-const LOCKS = 0.55;          // så lenge før skuddet har den bestemt seg for hvor det går, så du rekker å svinge unna
-const FAST = 62;             // så fort kommer skuddet mot deg, i meter i sekundet
+const AIMS = 0.9;            // så lenge vokser lyset før det smeller
+const AGAIN = [1.4, 2.5];    // sekunder mellom skuddene
+const LOCKS = 0.4;           // så lenge før skuddet har den bestemt seg for hvor det går, så du rekker å svinge unna
+const FAST = 70;             // så fort kommer skuddet mot deg, i meter i sekundet
 const HITS = 2.7;            // så nær deg må det være for å treffe
-const BOLTS = 8;
-const LINES = 3;             // så mange røde streker synes samtidig
-const [BOLT, ENDS] = [6.84, 20]; // hvor lang en bolt er, og så langt foran dere streken slutter, i meter
-export const SHIELD = 5;            // treff dere tåler før våpnene dør
-const SLIP = 8;              // meter i sekundet jeten glir til siden når dere svinger unna i kampen
-const DEAD = 2.6;            // og så lenge er de døde, i sekunder
-const HEALS = 0.35;          // så mye av det som er skutt bort, får skipet tilbake da
-// Kulene: så fort de kommer nærmere, i meter i sekundet, så mye de kan svinge, så store er de, skuddene de tåler, og sekundene mellom hvert kast.
-const ORB = { fast: 19, turns: 9, size: 2.1, tough: 2, every: [2.3, 3.4], most: 4, near: 13 };
+const BOLTS = 6;
 const CRACKS = 5;            // så mange sprekker blir det i glasset
 const GUTS = 1.3;            // sekunder fra kommandosenteret ryker til hele skipet brenner
 const SMELL = 3;             // hvor stor den siste smellen er
@@ -50,22 +38,21 @@ const SMELL = 3;             // hvor stor den siste smellen er
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
 const between = ([a, b]) => a + (b - a) * Math.random();
-const [v, turnTo, place, turn, size, UP] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(0, 0, -1)];
+const [v, place, turn, size, UP] = [new THREE.Vector3(), new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(0, 0, -1)];
 
 export const loadPursuers = loadMothership;
 
 export class Pursuers {
   // onHit kalles når et skudd treffer dere, og onChange når noe på skipet er ødelagt og når det er over. onWave er når ringen av ild når dere. glass er { group, width, height }: ruta foran deg.
   constructor(game, flight, guns, glass, { onHit, onChange, onWave }) {
-    Object.assign(this, { game, flight, guns, onHit, onChange, onWave, ships: [], bolts: [], sent: false, wait: FIRST, time: 0, downed: 0, hits: 0, shield: SHIELD, dead: 0, orbs: [], luck: false, left: GUNS.length });
+    Object.assign(this, { game, flight, guns, onHit, onChange, onWave, ships: [], bolts: [], sent: false, wait: FIRST, time: 0, downed: 0, hits: 0, luck: false, left: GUNS.length });
     this.sun = { value: new THREE.Vector3(0, 1, 0) };
     this.crack = { ...crackedGlass(glass.width, glass.height), count: 0 };
     glass.group.add(this.crack.mesh);
-    // Boltene, og de tynne strekene som viser hvor de kommer til å gå.
-    this.red = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.42, 6, 3, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3a1c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), BOLTS + LINES);
+    this.red = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.42, 6, 3, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3a1c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), BOLTS);
     Object.assign(this.red, { frustumCulled: false, count: 0, visible: false, renderOrder: -2 });
     flight.field.add(this.red);
-    game.sound.prepare?.('ufo', 'laser', 'sirene', 'feltav');
+    game.sound.prepare?.('ufo', 'laser', 'sirene');
     loadPursuers(game.renderer).then((files) => {
       if (this.gone) return;
       this.model = new Mothership(game, flight, this.sun, files);
@@ -79,7 +66,7 @@ export class Pursuers {
   send() {
     const { model, game } = this;
     const { tough } = rules();
-    const ship = this.ship = { model, side: Math.random() < 0.5 ? -1 : 1, at: new THREE.Vector3(), pace: new THREE.Vector3(), age: 0, state: 'kommer', phase: Math.random() * 6.28, wait: 0.3, attacks: 0, queue: [], throws: 1.2, near: 0, gone: 0, burns: 0, since: 0, tried: 99, helped: 0 };
+    const ship = this.ship = { model, side: Math.random() < 0.5 ? -1 : 1, at: new THREE.Vector3(), pace: new THREE.Vector3(), age: 0, state: 'kommer', phase: Math.random() * 6.28, wait: 1.2, near: 0, gone: 0, burns: 0, since: 0, tried: 99, helped: 0 };
     // Det dere kan skyte på. Kanonene sikter jagerskudd.js og missilene på av seg selv.
     this.turrets = GUNS.map((_, i) => {
       const whole = Math.max(2, Math.round(ARMOUR * tough));
@@ -89,8 +76,7 @@ export class Pursuers {
     });
     const whole = Math.max(8, Math.round(GLASS * tough));
     this.dome = { ship: true, dome: true, at: new THREE.Vector3(), pace: ship.pace, size: DOME, health: whole, whole, ready: false, hit: (at) => this.shatter(at) };
-    this.foes = [...this.turrets, this.dome];
-    this.guns.foes = this.foes;
+    this.guns.foes = [...this.turrets, this.dome];
     this.guns.help = AIDS;
     this.ships.push(ship);
     model.root.visible = true;
@@ -147,7 +133,7 @@ export class Pursuers {
   wreck(o) {
     const { guns, ship, game, model } = this;
     Object.assign(o, { dead: true, ready: false, aim: 0, hurt: 1 });
-    ship.queue = ship.queue.filter((q) => q.o !== o);
+    if (ship.shooter === o) { ship.shooter = null; ship.mark = null; ship.wait = Math.max(ship.wait, AIMS + 0.6); }
     ship.since = 0;
     this.left--;
     guns.blow(o.at, 2, [0.24, 0.25, 0.29]);
@@ -184,7 +170,6 @@ export class Pursuers {
     const { ship, guns, dome, model, game } = this;
     if (ship.state !== 'kuppel') return;
     Object.assign(ship, { state: 'ryker', gutted: 0 });
-    for (const o of [...this.orbs]) this.pop(o);
     dome.ready = false;
     this.downed++;
     for (let i = 0; i < 4; i++) guns.flash(size.randomDirection().multiplyScalar(5).add(dome.at), 7 + 5 * Math.random());
@@ -211,114 +196,41 @@ export class Pursuers {
   show(delta) {
     const { ship, model, turrets, dome, guns } = this;
     const aimed = guns.target();
-    const marks = [...turrets, dome, ...this.orbs].filter((o) => o.ready).map((o) => ({ at: o.at, big: o.dome ? 11 : o.orb ? 4.4 : 5.2, lit: o === aimed ? 1 : 0 }));
+    const marks = [...turrets, dome].filter((o) => o.ready).map((o) => ({ at: o.at, big: o.dome ? 11 : 5.2, lit: o === aimed ? 1 : 0 }));
     for (const o of turrets) o.hurt = Math.max(0, o.hurt - 6 * delta);
     const gone = GUNS.length - this.left;
-    model.orbs = this.orbs;
     model.update(delta, { guns: turrets, marks, burn: ship.burns, open: ship.state === 'kuppel' || ship.state === 'ryker' ? 1 : 0.62 * smooth(gone, 0.5, GUNS.length), anger: ship.state === 'kuppel' ? 1 : 0.5 * smooth(gone, 2, 6) });
   }
 
-  // Hvert angrep er en kø av skudd: { o, t, off }. t er sekunder til det går, og off hvor langt fra kursen deres det går, i meter.
-  plan(ship) {
-    const able = this.turrets.filter((o) => !o.dead).sort(() => Math.random() - 0.5);
-    if (!able.length) return;
-    const n = ship.attacks++;
-    if (n % 3 === 2 && able.length > 1) {
-      // Tre i bredden eller i høyden. Da må dere den andre veien.
-      const flat = Math.random() < 0.5;
-      ship.queue = [-1, 0, 1].map((k) => ({ o: able[(k + 1) % able.length], t: AIMS + 0.05 * k, off: flat ? [k * ASIDE, 0] : [0, k * ASIDE] }));
-    } else {
-      const many = n < 1 ? 1 : n < 4 ? 2 : 3;
-      ship.queue = Array.from({ length: many }, (_, k) => ({ o: able[k % able.length], t: AIMS + k * BURST, off: [0, 0] }));
-    }
-  }
-
-  // Kanonene lyser opp og skyter. Jo færre det er igjen, jo oftere.
+  // En av kanonene velges ut, lyser opp og skyter. Jo færre det er igjen, jo oftere.
   aim(ship, delta) {
+    ship.wait -= delta;
+    if (ship.wait > AIMS) return;
+    if (!ship.shooter) {
+      const able = this.turrets.filter((o) => !o.dead);
+      ship.shooter = able[Math.floor(Math.random() * able.length)] ?? null;
+      if (!ship.shooter) return;
+    }
+    ship.shooter.aim = smooth(-ship.wait, -AIMS, 0);
     const { flight } = this;
-    for (const o of this.turrets) o.aim = 0;
-    if (!ship.queue.length) {
-      ship.wait -= delta;
-      if (ship.wait <= 0) this.plan(ship);
-      return;
-    }
-    for (const q of ship.queue) {
-      q.t -= delta;
-      q.o.aim = Math.max(q.o.aim, smooth(-q.t, -AIMS, 0));
-      if (q.t <= LOCKS) q.mark ??= { at: flight.at.clone(), way: flight.way.clone() };
-      if (q.t <= 0) this.shoot(q);
-    }
-    ship.queue = ship.queue.filter((q) => q.t > 0);
-    if (!ship.queue.length) ship.wait = between(AGAIN) * rules().pause * (this.left <= 3 ? 0.7 : 1);
+    if (ship.wait <= LOCKS) ship.mark ??= { at: flight.at.clone(), way: flight.way.clone() };
+    if (ship.wait > 0) return;
+    this.shoot(ship);
+    ship.shooter.aim = 0;
+    ship.shooter = ship.mark = null;
+    ship.wait = AIMS + between(AGAIN) * rules().pause * (this.left <= 3 ? 0.7 : 1);
   }
 
-  // Det går dit dere hadde vært hvis kursen var den samme som da den siktet. Holder du kursen, treffer det.
-  goal({ o, mark, off }, out) {
-    const { flight } = this;
-    const from = this.model.muzzle(o.i, size);
-    const { at, way } = mark ?? flight;
-    return out.copy(at).addScaledVector(way, flight.speed * (LOCKS + from.distanceTo(flight.at) / (FAST + flight.speed))).add(v.set(off[0], off[1], 0));
-  }
-
-  shoot(q) {
+  shoot(ship) {
     const { flight, game } = this;
-    const from = this.model.muzzle(q.o.i);
-    const goal = this.goal(q, new THREE.Vector3());
+    const from = this.model.muzzle(ship.shooter.i);
+    // Det går dit dere hadde vært hvis kursen var den samme som da den siktet. Holder du kursen, treffer det.
+    const pace = FAST;
+    const goal = ship.mark.at.clone().addScaledVector(ship.mark.way, flight.speed * (LOCKS + from.distanceTo(flight.at) / (pace + flight.speed)));
     if (this.bolts.length >= BOLTS) this.bolts.shift();
-    this.bolts.push({ at: from, way: goal.sub(from).normalize(), pace: FAST, left: 2.4 });
+    this.bolts.push({ at: from, way: goal.sub(from).normalize(), pace, left: 2.4, near: Infinity });
     this.guns.flash(from, 3);
     game.sound.from('laser', flight.field.localToWorld(from.clone()).setLength(9).toArray(), { level: 1.5, rate: 0.7, reach: 10 });
-  }
-
-  // Romvesenet kaster en kule plasma. Den kommer jevnt nærmere og følger etter dere, men den svinger tregt.
-  throw(ship) {
-    const { orbs, game, flight, dome } = this;
-    const seed = Math.random();
-    const o = { ship: true, orb: true, first: 0.12, ready: true, seed, at: dome.at.clone().add(v.set(10 * (seed - 0.5), 6, 0)), pace: new THREE.Vector3(), side: new THREE.Vector3(16 * (seed - 0.5), 7, 0), size: ORB.size, big: 0.5, health: Math.max(1, Math.round(ORB.tough * rules().tough)), hurt: 0, age: 0 };
-    o.hit = () => { o.health--; o.hurt = 1; ship.tried = 0; if (o.health <= 0) this.pop(o); };
-    orbs.push(o);
-    this.guns.foes = [...this.foes, ...orbs];
-    game.flat?.('uhyre', 0.45, 1.05 + 0.2 * seed);
-    game.sound.from('laser', flight.field.localToWorld(o.at.clone()).setLength(9).toArray(), { level: 1.2, rate: 0.42, reach: 10 });
-  }
-
-  drop(o) {
-    this.orbs.splice(this.orbs.indexOf(o), 1);
-    o.ready = false;
-    this.guns.foes = [...this.foes, ...this.orbs];
-  }
-
-  pop(o) {
-    this.guns.flash(o.at, 3.4);
-    this.guns.chip(o.at, 0.8, 10, [0.25, 1, 0.45]);
-    this.clang(o.at, 1.9);
-    this.drop(o);
-  }
-
-  // Farten regnes langs den faste kursen og ikke dit dere peker, så dere kommer unna når dere svinger.
-  chases(ship, delta) {
-    const { orbs, flight } = this;
-    if (ship.state === 'kuppel' && (ship.throws -= delta) <= 0) {
-      ship.throws = between(ORB.every) * rules().pause * (0.65 + 0.35 * (this.dome.health / this.dome.whole));
-      if (orbs.length < ORB.most) this.throw(ship);
-    }
-    const along = flight.heading(0, 0);
-    for (const o of [...orbs]) {
-      o.age += delta;
-      o.hurt = Math.max(0, o.hurt - 6 * delta);
-      o.big = 4.4 * smooth(o.age, 0, 0.5);
-      const to = v.subVectors(flight.at, o.at);
-      const far = to.length();
-      if (far > ORB.near) {
-        // Mot dere, men bare litt om gangen. Tett på går den rett fram.
-        const time = Math.max(0.3, far / ORB.fast);
-        turnTo.copy(to).addScaledVector(along, -to.dot(along)).divideScalar(time).addScaledVector(flight.way, flight.speed).addScaledVector(along, -flight.speed * flight.way.dot(along)).sub(o.side);
-        o.side.add(turnTo.clampLength(0, ORB.turns * delta));
-      }
-      o.pace.copy(along).multiplyScalar(flight.speed - ORB.fast * smooth(o.age, 0.1, 0.8)).add(o.side);
-      o.at.addScaledVector(o.pace, delta);
-      if (far < ORB.size + 1.4) { this.guns.flash(o.at, 3); this.drop(o); this.land(o.at); } else if (o.at.z > flight.at.z + 14) this.drop(o);
-    }
   }
 
   // Dere er truffet.
@@ -329,18 +241,6 @@ export class Pursuers {
     crack.at[crack.count++ % CRACKS].set((Math.random() - 0.5) * 1.15, 0.05 + 0.26 * Math.random(), 0.16 + 0.14 * Math.random());
     game.sound.from('eksplosjon', flight.field.localToWorld(at.clone()).setLength(3).toArray(), { level: 1.3, rate: 1.25, reach: 6 });
     this.onHit();
-    if (this.hits === 1) game.say('Swing away from the red lines!', 3);
-    if (this.dead <= 0 && --this.shield <= 0) this.blackout();
-    this.onChange?.();
-  }
-
-  // Skjoldet er tomt: våpnene dør, og skipet får reparert seg mens dere må styre unna.
-  blackout() {
-    const { game, turrets, dome } = this;
-    this.dead = DEAD;
-    game.sound.once('feltav');
-    game.say('Shields down! Dodge!', 2.4);
-    for (const o of [...turrets.filter((t) => !t.dead), dome]) o.health += Math.round((o.whole - o.health) * HEALS);
   }
 
   // En komet tar det dere ikke klarer. Treffer dere selv, får dere mer tid.
@@ -363,7 +263,7 @@ export class Pursuers {
   }
 
   update(delta, { sun }) {
-    const { flight, crack, red, game } = this;
+    const { flight, crack, red } = this;
     this.sun.value.copy(sun);
     // Sprekkene blir borte når det er over, så rulleteksten kan leses.
     if (this.over && crack.mesh.visible) {
@@ -374,15 +274,12 @@ export class Pursuers {
     if (!this.model) { if (this.time > GIVES && !this.over) { this.over = true; this.onChange?.(); } return; } // skipet kom aldri fram
     if (!this.sent && (this.wait -= delta) <= 0) this.send();
     const { ship } = this;
-    flight.slip = ship && (ship.state === 'kanoner' || ship.state === 'kuppel') && !this.over ? SLIP : 0;
     if (ship && !this.over) {
       const was = ship.age;
       ship.age += delta;
       if (was < 0.3 * COMES && ship.age >= 0.3 * COMES) this.passes(ship);
       if (ship.state === 'kommer' && ship.age > COMES) ship.state = 'kanoner';
       if (ship.state === 'kanoner') this.aim(ship, delta);
-      this.chases(ship, delta);
-      if (this.dead > 0 && (this.dead -= delta) <= 0) { this.shield = SHIELD; game.sound.once('ping'); this.onChange?.(); }
       if (ship.state === 'kanoner' || ship.state === 'kuppel') this.help(ship, delta);
       if (ship.state === 'ryker' && (ship.gutted += delta) > GUTS) { ship.state = 'brenner'; this.blast.begin(ship); }
       if (ship.state === 'brenner') this.burn(ship, delta);
@@ -396,18 +293,8 @@ export class Pursuers {
       if (far < 12 && !b.heard) { b.heard = true; this.game.sound.from('kast', flight.field.localToWorld(b.at.clone()).toArray(), { level: 1.4, rate: 1.4, reach: 5 }); }
       return b.left > 0;
     });
-    let n = 0;
-    for (const b of this.bolts) red.setMatrixAt(n++, place.compose(b.at, turn.setFromUnitVectors(UP, b.way), size.set(1, 1, 1).multiplyScalar(smooth(b.at.distanceTo(flight.at), 2, 26) * 0.9 + 0.1)));
-    // Strekene. De følger dere til skuddet er låst, og da står de stille.
-    for (const q of (ship && !this.over && ship.state === 'kanoner' ? ship.queue : []).filter((o) => o.t < AIMS).slice(0, LINES)) {
-      const from = this.model.muzzle(q.o.i, new THREE.Vector3());
-      const way = this.goal(q, new THREE.Vector3()).sub(from);
-      const long = Math.max(4, way.length() - ENDS);
-      way.normalize();
-      const wide = (q.mark ? 0.55 : 0.2) * smooth(-q.t, -AIMS, -AIMS + 0.3);
-      red.setMatrixAt(n++, place.compose(from.addScaledVector(way, long / 2), turn.setFromUnitVectors(UP, way), size.set(wide, wide, long / BOLT)));
-    }
-    red.count = n;
+    this.bolts.forEach((b, i) => red.setMatrixAt(i, place.compose(b.at, turn.setFromUnitVectors(UP, b.way), size.setScalar(1))));
+    red.count = this.bolts.length;
     red.visible = red.count > 0;
     red.instanceMatrix.needsUpdate = true;
   }

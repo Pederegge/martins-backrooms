@@ -120,7 +120,6 @@ export class Lessons {
       this.sheet.mesh.rotation.y = -ASIDE[1];
       this.sheet.mesh.onBeforeRender = (r, s, c, g, material) => { material.opacity = game.light ? 0 : smooth(this.time, 0, 0.5); }; // i pausen henger det et ark til
       this.sheet.show(Boolean(game.inVR));
-      this.sheet.mesh.position.y += (this.sheet.high - 0.75) / 2; // arket med tastaturet er høyere, og skal ikke nå lenger ned
       this.group.parent.add(this.sheet.mesh);
       game.say(game.inVR ? l.vr : l.screen, 7);
     }

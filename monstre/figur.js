@@ -5,7 +5,7 @@ import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { CELL } from '../verden/bane.js';
 import { FILM, shared } from '../verden/flater.js';
 import { Sway } from './fjaer.js';
-import { EYE, FACE, leanOf, lipsOf, livingEye, livingMouth, lidOf, mouthOf } from './liv.js';
+import { EYE, FACE, leanOf, livingEye, livingMouth, lidOf, mouthOf } from './liv.js';
 import { chosenApe } from './valgt.js';
 import { ink, toon } from './strek.js';
 import { sew } from './sy.js';
@@ -248,27 +248,9 @@ function markHead(mesh, neck) {
   geometry.setAttribute('head', new THREE.BufferAttribute(head, 1));
 }
 
-// Hvor mye hvert punkt hører til en knokkel og det som henger i den. Hodet er alt regnet ut.
-const shares = new WeakMap();
-function shareOf(mesh, name) {
-  const { geometry, skeleton } = mesh;
-  if (name === 'Hode') return geometry.attributes.head;
-  if (!shares.has(geometry)) shares.set(geometry, {});
-  const known = shares.get(geometry);
-  if (known[name] !== undefined) return known[name];
-  const at = skeleton?.bones.findIndex((b) => b.name === name) ?? -1;
-  if (at < 0) return known[name] = null;
-  const own = new Set();
-  skeleton.bones[at].traverse((b) => own.add(skeleton.bones.indexOf(b)));
-  const { skinIndex, skinWeight, position } = geometry.attributes;
-  const share = new Float32Array(position.count);
-  for (let i = 0; i < share.length; i++) for (let k = 0; k < 4; k++) if (own.has(skinIndex.getComponent(i, k))) share[i] += skinWeight.getComponent(i, k);
-  return known[name] = new THREE.BufferAttribute(share, 1);
-}
-
-// Hodet slik det er akkurat nå, som en egen, løs form. Origo er i halsen. Med et annet navn er det en arm, og da er origo i skulderen.
-export function looseHead(figure, name = 'Hode') {
-  const Hode = figure.bones[name];
+// Hodet slik det er akkurat nå, som en egen, løs form. Origo er i halsen.
+export function looseHead(figure) {
+  const { Hode } = figure.bones;
   if (!Hode) return null;
   const bone = new THREE.Bone();
   const neck = Hode.getWorldPosition(new THREE.Vector3());
@@ -278,8 +260,7 @@ export function looseHead(figure, name = 'Hode') {
   for (const mesh of figure.meshes) {
     const { geometry } = mesh;
     if (!mesh.material.visible || !mesh.visible) continue; // panser som er slått av, og den andre utgaven av bamsen
-    const { position, normal, uv, color } = geometry.attributes;
-    const head = mesh.isSkinnedMesh ? shareOf(mesh, name) : null;
+    const { head, position, normal, uv, color } = geometry.attributes;
     if (!head || !geometry.index) continue;
     const { index } = geometry;
     const from = new Map();
@@ -329,7 +310,7 @@ export function looseHead(figure, name = 'Hode') {
 }
 
 // Lyset på en figur, og alt annet materialet trenger å vite om den.
-export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uMine: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uLid: { value: lidOf() }, uLean: { value: leanOf(chosenApe()) }, uLips: { value: lipsOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uRot: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() }, uDye: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: new THREE.Vector2() } });
+export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uMine: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uLid: { value: lidOf() }, uLean: { value: leanOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uRot: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() }, uDye: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: new THREE.Vector2() } });
 
 export class Figure {
   // Med own: true får figuren sin egen kopi, så det kan være flere av samme slag i rommet.

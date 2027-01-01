@@ -11,7 +11,6 @@ import { clear } from './snik.js';
 import { cleared, wasHome } from './lagret.js';
 import { nextTo } from './veiviser.js';
 import { isBonus } from './skjult.js';
-import { setting } from './innstillinger.js';
 
 const MANY = 7;             // små lys. De skal så vidt vise retningen, ikke være en sti
 const [NEAR, LONG] = [0.9, 7.5]; // så langt foran deg begynner de, og så langt følger de veien
@@ -32,9 +31,6 @@ const [KNOWN, KNOWN_HARD, GLANCE] = [120, 60, 10]; // har du klart banen før, m
 const LABYRINTH = 60;       // i gangene ser alt likt ut, så der hjelper den før det også når du har klart banen før
 const [SETS, STROLLS, FETCHES] = [0.12, 110, 3]; // ved husene får du lete til sola har begynt å gå ned, eller så lenge der den aldri går ned. Først leder den deg til brillene, etter så mange sekunder
 const AFTER_ONE = 40;       // har du funnet én del i ruinbyen, har du sett deg om, og da får du hjelp til den neste litt før
-const [ASKS, DECLINED] = [8, 45]; // Mango spør om du vil ha hjelp, venter så lenge på svar, og spør ikke igjen før etter så lenge (Peder 31.12)
-const [NODS, NOD_TIME] = [0.16, 1.1]; // et nikk i brillene: så langt ned og opp igjen, i radianer, på så kort tid
-const [EYED, MEETS] = [1.4, 0.95]; // ser du på Mango på skulderen så lenge, i sekunder, og så rett, spør den også
 const [LOST, LOOKED, RESTED] = [7, 2.5, 25]; // står du stille så lenge og ser deg rundt så mye, i radianer, leter du. Så lenge til den ser etter det igjen
 const THINKS = ['oya', 'kopiene']; // her står du stille fordi du gjemmer deg eller tenker
 const [AWAY, CALLS] = [4, 14];     // så lenge har du sett en annen vei før Mango roper på deg, og så ofte
@@ -96,64 +92,11 @@ export class Help {
   // Ved husene er det du som skal finne ut hvilket hus det er. Mango viser det ikke før sola går ned.
   get early() {
     const { quest, game } = this;
-    return !this.called && !this.wanted && Boolean(quest.clues) && !quest.core && !this.fetch && (game.world?.low ?? 0) < SETS && this.strolled < STROLLS;
-  }
-
-  // Du ber om hjelp med N, eller takker ja når Mango spør. Viser den vei alt, slutter den.
-  call() {
-    const { quest, game } = this;
-    if (!game.running || game.trip || quest.finale || game.seated) return;
-    if (game.pad?.active && !this.asking) return; // på kontrolleren er det den samme knappen som skjuler linja med tastene
-    if (this.left > 1) { Object.assign(this, { left: 0.4, still: 0, called: false }); return; }
-    if (!this.goals.length) return;
-    if (this.asking) Object.assign(game, { noteLeft: 0 }).note.visible = false; // spørsmålet er besvart
-    Object.assign(this, { called: true, asking: 0, still: Infinity });
-  }
-
-  // Skal Mango vise vei nå, eller må den spørre først? Er det om liv og luft, spør den ikke. must er når det haster, eller når det er en del av historien.
-  may(delta, vital, must) {
-    const { game } = this;
-    const how = setting('help');
-    if (this.called || vital || how === 2) return true;
-    if (!how) return false;
-    if (must) return true;
-    if (game.feeling?.hunted && !this.quest.dive) return false; // ikke spør mens du løper
-    if (!this.asking) {
-      const text = game.inVR ? 'Need help?\nNod your head!' : 'Need help?\nPress N.';
-      Object.assign(this, { asking: ASKS, nod: null });
-      if (game.mate) game.mate.must = text;
-      game.say(text, ASKS);
-      return false;
-    }
-    this.asking -= delta;
-    if (this.asking <= 0) Object.assign(this, { asking: 0, still: -DECLINED });
-    return false;
-  }
-
-  // Et nikk er ned og opp igjen. Å se ned på gulvet og bli der er ikke et svar.
-  nods(delta) {
-    const { game } = this;
-    if (!game.inVR) return;
-    const pitch = Math.asin(THREE.MathUtils.clamp(game.forward.y, -1, 1));
-    if (!this.asking) {
-      // Ser du på den der den sitter, vil du den noe.
-      const { mate } = game;
-      const looks = mate?.group.visible && !mate.out && !mate.away && !this.left && setting('help') < 2 && !game.note.visible && !game.trip && !this.quest.finale && !game.feeling?.hunted
-        && ahead.copy(mate.group.position).sub(game.head).normalize().dot(game.forward) > MEETS;
-      this.eyed = looks ? (this.eyed ?? 0) + delta : 0;
-      if (this.eyed > EYED && this.goals.length) { this.eyed = -20; this.wanted = true; this.still = Infinity; }
-      return;
-    }
-    const n = this.nod ??= { top: pitch, low: pitch, time: 0 };
-    n.time += delta;
-    if (pitch < n.low) n.low = pitch;
-    if (n.top - n.low < NODS) { if (pitch > n.top || n.time > NOD_TIME) Object.assign(n, { top: pitch, low: pitch, time: 0 }); return; }
-    if (n.time > NOD_TIME) { this.nod = null; return; }
-    if (pitch - n.low > NODS * 0.7) this.call();
+    return Boolean(quest.clues) && !quest.core && !this.fetch && (game.world?.low ?? 0) < SETS && this.strolled < STROLLS;
   }
 
   // Du skal videre nå, og veien er ny. Mango flyr foran med en gang.
-  show() { if (!this.known) Object.assign(this, { still: Infinity, onward: true }); }
+  show() { if (!this.known) this.still = Infinity; }
 
   // Er du nesten tom for luft?
   get gasping() { return Boolean(this.quest.dive && this.game.under && this.quest.dive.air < GASP); }
@@ -194,15 +137,8 @@ export class Help {
 
   update(delta) {
     const { quest, game } = this;
-    this.nods(delta);
-    if (quest.flight) { this.lead = quest.finale || game.trip ? null : quest.flight.guide(); return; } // under jakten på romskipet flyr den foran hele tiden, også opp sjaktene
     if (!this.on) {
       if (!quest.timed || quest.fight || quest.needs || quest.left) { this.nudge(delta); return; } // i arenaen er det ingenting å lete etter, og på romskipet viser Mango vei hele tiden
-      if (!this.called && setting('help') < 2) { // tiden er ute. Da spør den med en gang, og så med mellomrom
-        if (!this.late) Object.assign(this, { late: true, still: Infinity });
-        this.nudge(delta);
-        return;
-      }
       this.on = true;
       this.left = 0;
     }
@@ -246,7 +182,7 @@ export class Help {
     const urgent = Boolean(quest.dive && quest.unlocked);
     const always = urgent || (quest.needs && !this.known) ? ABOARD : 0; // her er Mango nesten aldri borte
     const sooner = fetch ? FETCHES : quest.clues ? STUCK : quest.table && wasHome() ? (game.mate?.struggling ? HARD : LABYRINTH) : quest.chapter?.power?.found ? AFTER_ONE : 0;
-    const waits = this.asking ? -Infinity : always || sooner || (this.known ? (game.mate?.struggling ? KNOWN_HARD : KNOWN) : (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? Math.max(HARD, (LOOKS[quest.bane.key] ?? 0) * (game.mate?.struggling ? 0.4 : 1)) : LOOKS[quest.bane.key] ?? STUCK));
+    const waits = always || sooner || (this.known ? (game.mate?.struggling ? KNOWN_HARD : KNOWN) : (quest.fight ? (quest.fight.state === 'sverd' ? 1 : CALLED) : quest.table && !wasHome() && !quest.carried.size ? FIRST : !this.asks || game.mate?.struggling || (quest.table && !wasHome()) ? Math.max(HARD, (LOOKS[quest.bane.key] ?? 0) * (game.mate?.struggling ? 0.4 : 1)) : LOOKS[quest.bane.key] ?? STUCK));
     if (quest.lives < this.lives && !this.known) this.still = Math.max(this.still, waits - SOON); // du begynner forfra et annet sted, og trenger veien igjen
     this.lives = quest.lives;
     if ((quest.way && !quest.way.done) || quest.chapter?.arrival || quest.seized?.leads || quest.gates?.open) Object.assign(this, { still: 0, left: Math.min(this.left, 0.5) }); // du er ikke kommet ut av lobbyen ennå, ser på lastebilen, eller velger ved en portal
@@ -255,15 +191,11 @@ export class Help {
     else if (this.waited) Object.assign(this, { still: quest.core ? STUCK - 10 : Infinity, waited: false }); // sola går ned, eller du har funnet kjernen
     if (!this.left) {
       this.lead = null;
-      if (this.asking && scared) this.asking = 0;
-      if (this.still < waits || scared || (game.note.visible && !this.asking && !this.called && !gasping && !fled && !flees && !always && !fetch)) return; // haster det, viser den vei også mens den forteller
-      if (!this.may(delta, gasping || flees, always || fled || fetch || quest.fight || this.onward || quest.chapter?.adviceFor)) return;
-      Object.assign(this, { called: false, wanted: false, onward: false, asking: 0 });
+      if (this.still < waits || scared || (game.note.visible && !gasping && !fled && !flees && !always && !fetch)) return; // haster det, viser den vei også mens den forteller
       this.choose(goals);
       this.still = this.known || always ? 0 : waits - Math.min(AGAIN, waits + SHOWN);
       if (!this.goal || this.goal.distanceTo(game.head) < (flees ? 0.5 : FOUND + 1)) return; // du står ved det allerede
       Object.assign(this, { left: this.known && !lost && !urgent && !sooner ? GLANCE : SHOWN, led: 0, off: 0, near: Infinity, hinted: this.hinted || !fetch });
-      if (setting('help') < 2) this.still = Math.min(this.still, waits - DECLINED); // følger du ikke etter, spør den ikke igjen med en gang
       const tip = quest.chapter?.adviceFor?.(this.goal); // i bonusverdenene sier den hva du skal gjøre der
       if (tip) game.say(tip, 4); else if (flees) game.mate?.chirp(); else if ((this.asks++ && !lost) || game.note.visible) game.mate?.chirp(); else game.say('Follow me!', 2.5);
     }
