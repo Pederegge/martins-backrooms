@@ -1,7 +1,7 @@
 // Festningsverket i Build to survive: palisaden rundt reiret, brystvernet mot stiene, de to utkikkspostene i hjørnene og sandsekkene på dekkene.
 // Der du skyter fra, er det så lavt at du ser over. Der ingen kommer, er det høyt. Alt legges i den samme haugen som borgen, så det koster ingen egne tegnekall.
 import * as THREE from 'three';
-import { BASE, CORE, FRONT, HIGH, LANES, LOOKOUTS, PERCHES, up } from './borg.js';
+import { BASE, CORE, FRONT, HIGH, LANES, LOOKOUTS, up } from './borg.js';
 import { BARK, BLOOD, CORD, DARK, GREY, IRON, RUST, STEEL, STONE, ROCK, TARP, barbs, beam, bind, hoop, rag, sack, sacks, shade, sheet, skull, stake } from './raavirke.js';
 import { roll } from './smaatt.js';
 import { ground } from './villmark.js';
@@ -55,8 +55,6 @@ export const POLES = [
   ...legs(52, 112, 4).map(([x, z]) => post(x, z, 0.15, 9, { stand: false })), ...[112, 116].map((z) => post(50.05, z, 0.12, 0, { top: up(HIGH) - 0.05, stand: false })),
   ...FRONT.flatMap(([i, j]) => legs(i * 2, j * 2, 4)).map(([x, z]) => post(x, z, 0.13, 0, { top: up(HIGH) + 0.45, stand: false })),
   ...LOOKOUTS.flatMap(([i, j]) => legs(i * 2, j * 2, 2)).map(([x, z]) => post(x, z, 0.11, 0, { top: up(HIGH) + 2, stand: false })),
-  // Høydene tårnene står på.
-  ...PERCHES.map(([x, z, s]) => post(x, z, 0.17, s.high, { stand: false })),
   // Stubben med reiret og sekkene rundt den, og det som står på plassen.
   post(CORE.x, CORE.z, 1.16, 0.33), post(CORE.x, CORE.z, 0.74, 0.56),
   ...PROPS.map(([x, z]) => post(x, z, 0.14, 0.7)), ...CASKS.map(([x, z]) => post(x, z, 0.28, 0.82)), ...CRATES.map(([x, z, size, , lift = 0]) => post(x, z, size * 0.58, size + lift)), post(...SPEARS, 0.2, 1.1, { stand: false }),

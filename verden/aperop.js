@@ -8,7 +8,6 @@ const FAINT = 0.6;           // og så svakt er det
 const AWAY = [9, 24];        // så langt unna høres det ut, i meter
 const FAKE = 0.4;            // så ofte er det en kopi på gresset
 const SOUND = { scarf: 'apeop-bo', acorn: 'apeop-pip', flower: 'apeop-kiki', glasses: 'apeop-pip' };
-const WHO = { 'apeop-pip': 'Pip', 'apeop-bo': 'Bo', 'apeop-kiki': 'Kiki' };
 const ALL = ['apeop-pip', 'apeop-bo', 'apeop-kiki'];
 
 export class FarCalls {
@@ -53,7 +52,5 @@ export class FarCalls {
     const rate = from.same ? 1 : 0.94 + 0.12 * Math.random();
     game.sound.from(from.name, [head.x + (from.at.x - head.x) * go, head.y + 1, head.z + (from.at.z - head.z) * go], { level: FAINT * (from.same ? 1 : 0.8 + 0.4 * Math.random()), rate, reach: 8 });
     this.last = from.name;
-    // Første gang på banen sier Mango hvem det er, ellers tror du at det er Mango som skriker (Peder 31.12).
-    if (!this.named && !game.mate?.caged && !game.note.visible && !game.trip) { this.named = true; setTimeout(() => { if (game.quest === this.quest && !game.note.visible) game.say(`Did you hear that?\nIs it ${WHO[from.name]}?`, 3); }, 1400); }
   }
 }

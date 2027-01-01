@@ -127,7 +127,7 @@ export class MenuBoard {
     dot.position.y = p.y;
     const [x, y] = [(0.5 + p.x / WIDE) * DOTS, (0.5 - p.y / HIGH) * TALL];
     return this.list.findIndex(({ box }, i) => {
-      if (!box) return y >= TOP + i * this.tall && y < TOP + (i + 1) * this.tall;
+      if (!box) return y >= TOP + i * ROW && y < TOP + (i + 1) * ROW;
       return Math.abs(x - box[0] - box[2] / 2) <= (box[2] + GAP) / 2 && Math.abs(y - box[1] - box[3] / 2) <= (box[3] + GAP) / 2;
     });
   }
@@ -275,10 +275,7 @@ export class MenuBoard {
   }
 
   // Så langt ned på tavla knappene går, i punkter.
-  get end() { return 22 + Math.max(...this.list.map(({ box }, i) => (box ? box[1] + box[3] + GAP : TOP + (i + 1) * this.tall))); }
-
-  // Så høy er en knapp. Har siden flere enn det er plass til, blir alle litt lavere.
-  get tall() { return Math.min(ROW, (MOST * ROW) / this.list.length); }
+  get end() { return 22 + Math.max(...this.list.map(({ box }, i) => (box ? box[1] + box[3] + GAP : TOP + (i + 1) * ROW))); }
 
   // Så langt ned overskriften står, i punkter.
   get high() { return 80; }
@@ -300,14 +297,14 @@ export class MenuBoard {
     if (PAPERS.includes(this.page)) paper(this);
     else this.paint((words, x, y, size, colour) => style.write(pen, words, x, y, size, colour, { align: 'center', room: DOTS - 80 }));
     list.forEach(({ name, about, note, mark, big, box, size = 42 }, i) => {
-      const [x, y, w, h] = box ?? [40, TOP + i * this.tall, DOTS - 80, this.tall - GAP];
+      const [x, y, w, h] = box ?? [40, TOP + i * ROW, DOTS - 80, ROW - GAP];
       const on = i === at;
       if (on) style.cap(pen, x, y, w, h - 7);
       else style.panel(pen, x, y, w, h, { tone: mark ? style.SUN : style.ICE, lit: Boolean(mark), edge: mark ? 5 : 2, round: 24 });
       const room = w - 56;
       const beside = note ? 190 : 0;
-      style.write(pen, name, big ? x + w / 2 : x + 32, y + (about ? (box ? 33 : 33 * this.tall / ROW) : h / 2 + 1), big && name.length < 2 ? 56 : size, on ? style.INK : style.PALE, { align: big ? 'center' : 'left', weight: 900, room: room - beside });
-      if (about) style.write(pen, about, x + 32, y + (box ? 68 : 68 * this.tall / ROW), 28, on ? '#4a3a10' : style.SOFT, { weight: 700, room });
+      style.write(pen, name, big ? x + w / 2 : x + 32, y + (about ? 33 : h / 2 + 1), big && name.length < 2 ? 56 : size, on ? style.INK : style.PALE, { align: big ? 'center' : 'left', weight: 900, room: room - beside });
+      if (about) style.write(pen, about, x + 32, y + 68, 28, on ? '#4a3a10' : style.SOFT, { weight: 700, room });
       if (note) style.write(pen, note, DOTS - 72, y + 33, 28, on ? '#4a3a10' : style.SUN, { align: 'right', weight: 700 });
     });
     map.needsUpdate = true;

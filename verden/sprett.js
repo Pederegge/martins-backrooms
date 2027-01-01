@@ -158,7 +158,7 @@ export class Bounce {
       arms.propped = false;
     } else { game.fallSpeed = -up; game.gliding = { x: way.x, z: way.y }; }
     this.hit(spring);
-    game.sound?.from('sopp-sprett', [head.x, base, head.z], { level: 0.9, rate: Math.min(1.2, 0.92 + 0.04 * this.streak) + 0.05 * Math.random(), reach: 3 });
+    game.sound?.from('kroppsfall', [head.x, base, head.z], { level: 0.8, rate: 1.5 + 0.12 * this.streak + 0.2 * Math.random(), reach: 3 });
     game.shudder?.(0.35 + up * 0.05, 90);
     game.world.puffs?.ring(head.x, base + 0.05, head.z, 0.6, { many: 5, size: 0.35, seconds: 0.8, up: 0.4 });
   }

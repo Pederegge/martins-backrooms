@@ -145,8 +145,6 @@ export class Flight {
     this.field.visible = false;
     this.at = new THREE.Vector3();
     this.yaw = this.pitch = this.turning = this.climbing = 0;
-    this.slip = 0;       // meter i sekundet til siden med stikka helt ute, settes i kampen
-    this.slide = [0, 0];
     this.speed = 0;
     this.age = 0;
     this.bump = 0;       // etter et sammenstøt, ned til 0
@@ -248,11 +246,6 @@ export class Flight {
     this.bump = Math.max(0, this.bump - delta * 0.7);
     this.speed += (SPEED * (1 - 0.65 * this.bump) - this.speed) * Math.min(1, delta * 1.6);
     this.at.addScaledVector(this.way, this.speed * delta);
-    // I kampen glir skipet også rett sidelengs, så du kommer unna skudd selv om du alt peker langt ut til siden.
-    this.slide[0] += (x * this.slip - this.slide[0]) * ease;
-    this.slide[1] += (y * this.slip - this.slide[1]) * ease;
-    this.at.x += this.slide[0] * delta;
-    this.at.y += this.slide[1] * delta;
 
     if (goal) {
       const inside = Math.hypot(...this.off(...goal)) < LOCK;

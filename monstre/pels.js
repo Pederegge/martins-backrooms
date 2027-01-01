@@ -39,21 +39,14 @@ function pels(shader) {
 // Geometrien deles mellom alle figurer fra samme fil, én for hvert antall lag.
 const sheets = new Map();
 const THIN = 3; // så mange lag er det når brillene ikke henger med
-const EXTRA = 1.7; // og så mange flere når Quest 3 har plass til det
-let [sparse, dense] = [false, false];
+let sparse = false;
 
-const spread = (made) => { made.g.instanceCount = made.uLayers.value = sparse ? Math.min(THIN, made.layers) : Math.round(made.layers * (dense ? EXTRA : 1)); };
+const spread = (made) => { made.g.instanceCount = made.uLayers.value = sparse ? Math.min(THIN, made.layers) : made.layers; };
 
 // Færre lag i all pelsen, så den blir lettere å tegne.
 export function thinner(on) {
   if (sparse === on) return;
   sparse = on;
-  for (const made of sheets.values()) for (const one of made.values()) spread(one);
-}
-
-export function thicker(on) {
-  if (dense === on) return;
-  dense = on;
   for (const made of sheets.values()) for (const one of made.values()) spread(one);
 }
 

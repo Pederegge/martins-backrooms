@@ -348,9 +348,9 @@ export class Explorers extends Squad {
   }
 
   dispose() {
-    this.letGo();
+    this.calm();
     super.dispose();
   }
 
-  letGo() { for (const m of this.game.monsters ?? []) if (!m.twin) m.prey = null; }
+  calm() { for (const m of this.game.monsters ?? []) if (!m.twin) m.prey = null; }
 }

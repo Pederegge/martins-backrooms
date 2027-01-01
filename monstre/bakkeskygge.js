@@ -11,9 +11,6 @@ const patch = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 const [UP, slope, place, size] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const [face, spin] = [new THREE.Quaternion(), new THREE.Quaternion()];
 
-// Hvor mye av disse myke flekkene som vises. Der figurene har ekte skygger, er de borte, se kastskygge.js.
-export const blobs = { seen: 1 };
-
 export class GroundShadow {
   constructor(parent) {
     this.mesh = new THREE.Mesh(patch, shade);
@@ -30,8 +27,8 @@ export class GroundShadow {
   // Lyset hentes fra figuren, se figur.js. ground svarer med hvor høyt bakken ligger, der den ikke er flat.
   lay(x, y, z, wide, figure, ground = null) {
     const six = figure.uniforms.uSix.value;
-    this.seen = (1 - figure.uniforms.uHazeMix.value) * blobs.seen; // borte i tåka sammen med figuren
-    this.mesh.visible = wide > 0.05 && blobs.seen > 0;
+    this.seen = 1 - figure.uniforms.uHazeMix.value; // borte i tåka sammen med figuren
+    this.mesh.visible = wide > 0.05;
     if (!this.mesh.visible) return;
     const [ax, az] = [six[1].y - six[0].y, six[5].y - six[4].y]; // bort fra lyset
     const side = Math.min(1, Math.hypot(ax, az) / (0.02 + 0.5 * (six[0].y + six[1].y + six[4].y + six[5].y)));

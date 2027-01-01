@@ -1,7 +1,6 @@
 // Livet i den store jungelen når dere ikke leker sisten. Apene bader, stuper, spretter på sopp, bygger en flåte, løper etter hverandre,
 // sitter høyt oppe og ser utover, og kommer bort og blir med deg. Om natten samles de rundt bålet.
 import * as THREE from 'three';
-import { leapAt } from './ape.js';
 import { SURFACE } from './vann.js';
 import { Bot, between, gap } from './medspillere.js';
 import { Pile, air } from './ruinlys.js';
@@ -125,8 +124,8 @@ export class Resident extends Bot {
     chimp.z += (cap.z - chimp.z) * Math.min(1, delta * 4);
     chimp.ground = cap.h + 4 * act.up * act.t * (1 - act.t);
     chimp.spin = act.roll ? 2 * Math.PI * smooth(act.t, 0.15, 0.85) : 0;
-    const high = 0.6 + 0.4 * Math.sin(Math.PI * act.t) + (act.roll ? 0 : 0.8 * chimp.rises);
-    return { leap: act.roll ? null : leapAt(act.t, act.form ??= []), hands: { L: this.at(0.36, high, 0.08), R: this.at(-0.36, high, 0.08) } };
+    const high = 0.6 + 0.4 * Math.sin(Math.PI * act.t);
+    return { hands: { L: this.at(0.36, high, 0.08), R: this.at(-0.36, high, 0.08) } };
   }
 }
 

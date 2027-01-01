@@ -6,7 +6,7 @@ const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip:
 (async () => {
   const [map, seed = 1, most = process.argv[2] === 'martins-kart' ? 560 : 260] = process.argv.slice(2); // i labyrinten går den helt til porten etter Kiki. Det tar rundt 355 s når alt går bra
   const first = map === 'martins-kart';
-  const s = await open({ prepare: "localStorage.setItem('chimps.innstillinger', '{\"help\":2}')", seed: +seed, ...(first ? { fresh: true } : { map }) });
+  const s = await open(first ? { fresh: true, seed: +seed } : { map, seed: +seed });
   await s.run(3);
   if (first) { // velger historien i menyen, hopper over filmen og går ut av lobbyen
     await s.begin();
@@ -37,7 +37,6 @@ const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip:
       if (map === 'ruinbyen') return c.power.found + (c.power.found > 1 && Math.hypot(g.head.x - 42, g.head.z - 91) < 3 ? 1 : 0); // begge delene, og så fram til maskinen
       if (map === 'kopiene') return +c.rooms.some((r) => r.met);
       if (g.bane.key !== start) return 5; // gjennom porten
-      if (map === 'romskip') return +quest.flight.over + +quest.studio.power; // gjennom hele jakten, og så spaken
       return quest.items.filter((i) => ['bit', 'celle'].includes(i.kind) && i.taken).length;
     };
     let from = null, stuck = 0, aside = 0;
@@ -59,19 +58,6 @@ const NEED = { 'martins-kart': 5, havet: 3, bum: 1, oya: 3, kopiene: 1, romskip:
       T.keys(aside > 1.2 ? 'KeyS' : aside > 0 ? T.side : Math.hypot(to.x - g.head.x, to.z - g.head.z) > 0.3 || help.open ? 'KeyW' : '');
     };
   }, map);
-  // På romskipet er det klatring og svinging, og det kan jaktroboten. Den går dit Mango peker, og her måles det at Mango virkelig er der, i minst åtte av ti øyeblikk.
-  if (map === 'romskip') {
-    await s.ev(require('../jaktrobot.cjs'));
-    await s.ev(() => {
-      const g = T.game; T.seen = [0, 0];
-      const got = T.got; T.got = () => (T.seen[0] >= 0.8 * T.seen[1] ? got() : 0);
-      T.each = (dt) => {
-        const f = g.quest.flight, { mate } = g;
-        if (f && !g.trip && !g.quest.finale && !f.over) { const to = f.guide(); T.seen[1]++; if (mate.away && Math.hypot(mate.at.x - to.x, mate.at.z - to.z) < 5) T.seen[0]++; }
-        window.Chaser(dt);
-      };
-    });
-  }
   const began = Date.now();
   let got = 0, last = '';
   while (Date.now() - began < 240000 && await s.ev(() => T.t) < most) {

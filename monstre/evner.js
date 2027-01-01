@@ -97,7 +97,8 @@ export class Skills {
       return s.rest > 0 ? `resting, ${Math.ceil(s.rest)} s` : this.how && !this.busy && id !== 'sjokk' ? `press ${this.how === 'F' ? named('F') : this.how}` : 'ready';
     };
     const lines = [];
-    if (this.chosen) lines.push([SKILLS[this.chosen].name, state(this.chosen), this.ready(this.chosen) || this.active(this.chosen)]);
+    const more = this.how === 'F' && [...this.owned.keys()].filter((id) => !SKILLS[id].passive).length > 1 ? `   ${named('G')}: next` : ''; // på skjerm. I brillene står det på armbåndet
+    if (this.chosen) lines.push([SKILLS[this.chosen].name, state(this.chosen) + more, this.ready(this.chosen) || this.active(this.chosen)]);
     if (this.owned.has('sjokk')) lines.push([SKILLS.sjokk.name, state('sjokk'), this.ready('sjokk')]);
     const text = JSON.stringify(lines);
     if (text === this.shown) return;

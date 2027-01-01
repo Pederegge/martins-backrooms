@@ -10,12 +10,4 @@ export const PETWEAR = [
   { id: 'pet-propeller', slot: 'pethat', name: 'Tiny propeller', price: 160 },
   { id: 'pet-crown', slot: 'pethat', name: 'Tiny crown', price: 300 },
   { id: 'pet-detective', slot: 'pethat', name: 'Detective cap' }, // ikke til salgs, den ligger i gaven dyret snuser seg fram til i jungelen
-  // Rustning er bare til pynt, dyret slåss like godt uten.
-  { id: 'pet-armor', slot: 'petneck', name: 'Pet armor', price: 240 },
-  { id: 'pet-helmet', slot: 'pethat', name: 'Pet helmet', price: 240 },
-  // Det dyret har med hjem når det har vært på tur og lett etter frukt, én ting fra hvert sted. Ikke til salgs, se dyretur.js.
-  { id: 'pet-shells', slot: 'petneck', name: 'Shell necklace' },
-  { id: 'pet-mushroom', slot: 'pethat', name: 'Mushroom cap' },
-  { id: 'pet-leaves', slot: 'pethat', name: 'Golden leaves' },
-  { id: 'pet-coconut', slot: 'pethat', name: 'Coconut hat' },
 ];
