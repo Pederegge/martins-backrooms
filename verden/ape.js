@@ -41,6 +41,8 @@ export function leapAt(t, out = []) {
 const V = (...a) => new THREE.Vector3(...a);
 const clamp = THREE.MathUtils.clamp;
 const smooth = THREE.MathUtils.smoothstep;
+const FLUNG = 1.3;   // så langt glir ikke hånda midt i en kollbøtte
+const CUT = 1.2;     // flytter apen seg så langt på ett bilde, er det et nytt bilde i en film, og da skal hendene være framme med en gang
 const STRETCH = 1.3; // så mye lengre enn ellers kan en arm bli når hånda skal et sted
 const [v, w, w2] = [V(), V(), V()];
 const turn = new THREE.Quaternion();
@@ -277,6 +279,8 @@ export class Chimp {
     const leapt = this.leap;
     this.leap = clamp(this.leap + (leap ? 9 : -6) * delta, 0, 1);
     if (this.leap) { this.height += this.leap * this.form[3] * this.rises * this.root.scale.y; this.tip += this.leap * this.form[4]; }
+    this.cut = this.seen ? this.seen.distanceTo(w.set(this.x, this.ground, this.z)) > CUT : false;
+    (this.seen ??= V()).set(this.x, this.ground, this.z);
     this.place();
     figure.update(delta, eye);
     this.alive.update(delta, { eye: look });
@@ -383,7 +387,7 @@ export class Chimp {
       const next = arm.goal ? w2.copy(arm.goal) : goal;
       if (arm.goal && arm.pace) next.add(arm.pace);
       const jump = arm.kind !== kind || (kind === 'tak' && !arm.fresh && goal.distanceTo(next) > Math.max(0.05, 5 * this.tick));
-      if (jump) { (arm.off ??= V()).copy(arm.at0).sub(goal); (arm.drift ??= V()).multiplyScalar(0.5); }
+      if (jump) { (arm.off ??= V()).copy(arm.at0).sub(goal); (arm.drift ??= V()).multiplyScalar(0.5); if (this.cut || (this.spin && arm.off.length() > FLUNG)) { arm.off.set(0, 0, 0); arm.drift.set(0, 0, 0); } }
       arm.pace = jump || !arm.goal ? null : (arm.pace ?? V()).copy(goal).sub(arm.goal);
       arm.fresh = jump;
     }
@@ -429,7 +433,7 @@ export class Chimp {
     // Armen begynner i vanlig lengde hver gang, og bendArm strekker den hvis den må.
     if (!arm.extra) arm.bones[`Overarm${arm.side}`].scale.setScalar(arm.big);
     // En venn som strekker seg, får en litt lengre arm, men aldri en tykk eller en lang som et tau (Peder 31.12.2026: armen til Pip gikk helt bort til laptopen, og Bo fikk en kjempearm i high fiven).
-    bendArm(arm.bones, arm.side, { position, direction, elbow, most: kind === 'gå' ? undefined : STRETCH + Math.min(0.7, 2.5 * (arm.off?.length() ?? 0)) }, this.heading, arm.big * (arm.extra ? arm.extra.size * this.grown : 1), !arm.extra);
+    bendArm(arm.bones, arm.side, { position, direction, elbow, most: kind === 'gå' ? undefined : STRETCH + (this.spin ? 0 : Math.min(0.7, 2.5 * (arm.off?.length() ?? 0))) }, this.heading, arm.big * (arm.extra ? arm.extra.size * this.grown : 1), !arm.extra);
   }
 
   // Hendene settes i gulvet, en etter en, og kroppen dras etter. Med flere armer ser det ut som en edderkopp.
