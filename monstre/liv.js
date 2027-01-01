@@ -54,8 +54,8 @@ export function livingEye(shader) {
       outgoingLight += uWrong * vec3(1.0, 0.86, 0.70) * smoothstep(0.13, 0.05, length(e - uGaze * 0.8 + inward * 0.25));`);
 }
 
-// Munnen til apene: [høyde midt på, halve bredden, hvor mye hjørnene er løftet, om den kan åpnes (under null: munnen er skåret åpen i formen)], målt på figuren i meter.
-const MOUTHS = { blaa: [0.653, 0.051, 0.025, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, -1], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.6532, 0.046, 0.022, 1], pip: [0.6354, 0.054, 0.0184, 1], bo: [0.6416, 0.062, 0.017, 0],
+// Munnen til apene: [høyde midt på, halve bredden, hvor mye hjørnene er løftet, om den kan åpnes (under null: munnen er skåret åpen i formen, over 1: tenner og en hjørnetann når den flirer)], målt på figuren i meter.
+const MOUTHS = { blaa: [0.653, 0.051, 0.025, 1], anime: [0.636, 0.027, 0.009, 1], baby: [0.647, 0.047, 0.008, 1], loeve: [0.6676, 0.038, 0.010, 1], natt: [0.6424, 0.028, 0.008, 1], r3: [0.655, 0.060, 0.018, -1], r4: [0.6467, 0.030, 0.010, 1], stjerne: [0.660, 0.040, 0.012, 1], kiki: [0.6651, 0.054, 0.0049, 1.25], pip: [0.6354, 0.054, 0.0184, 1], bo: [0.6416, 0.062, 0.017, 0],
   gibbon: [0.656, 0.040, 0.014, -1], orang: [0.6443, 0.060, 0.018, 1], brole: [0.6787, 0.056, 0.015, -1], tamarin: [0.6409, 0.026, 0.007, 1], mandrill: [0.6266, 0.047, 0.017, 1], saki: [0.6473, 0.041, 0.014, 1] };
 export const FACE = 'Pels Hodet'; // materialet på hodet til apene
 export const mouthOf = (name) => new THREE.Vector4(...(MOUTHS[name] ?? MOUTHS.blaa));
@@ -69,7 +69,7 @@ const SKINS = {
   natt: [[0.722, 0.570, 0.457], [0.655, 0.511, 0.422], [0.721, 0.566, 0.451], [0.642, 0.468, 0.393], [0.602, 0.436, 0.368], [0.644, 0.480, 0.402], [0.072, 0.018, 0.014]],
   r4: [[0.818, 0.627, 0.483], [0.703, 0.538, 0.412], [0.803, 0.623, 0.472], [0.729, 0.538, 0.400], [0.725, 0.530, 0.375], [0.738, 0.536, 0.401], [0.078, 0.018, 0.015]],
   stjerne: [[0.774, 0.604, 0.455], [0.713, 0.559, 0.436], [0.785, 0.609, 0.462], [0.734, 0.573, 0.441], [0.730, 0.562, 0.430], [0.743, 0.572, 0.445], [0.078, 0.021, 0.016]],
-  kiki: [[0.793, 0.612, 0.470], [0.735, 0.581, 0.436], [0.741, 0.568, 0.435], [0.743, 0.552, 0.401], [0.755, 0.552, 0.402], [0.733, 0.559, 0.434], [0.080, 0.019, 0.015]],
+  kiki: [[0.790, 0.604, 0.461], [0.781, 0.592, 0.465], [0.684, 0.516, 0.387], [0.768, 0.575, 0.417], [0.834, 0.642, 0.493], [0.785, 0.596, 0.457], [0.084, 0.019, 0.017]],
   pip: [[0.779, 0.591, 0.449], [0.770, 0.584, 0.459], [0.759, 0.574, 0.450], [0.718, 0.497, 0.371], [0.730, 0.531, 0.406], [0.733, 0.559, 0.433], [0.074, 0.019, 0.014]],
   bo: [[0.155, 0.078, 0.103], [0.225, 0.111, 0.143], [0.246, 0.130, 0.161], [0.199, 0.099, 0.129], [0.215, 0.105, 0.138], [0.222, 0.111, 0.143], [0.068, 0.014, 0.015]],
   orang: [[0.464, 0.231, 0.163], [0.490, 0.272, 0.189], [0.484, 0.242, 0.172], [0.431, 0.207, 0.145], [0.447, 0.221, 0.152], [0.428, 0.206, 0.141], [0.091, 0.017, 0.016]],
@@ -81,10 +81,10 @@ export const lipsOf = (name) => (SKINS[name] ?? SKINS.blaa).map((c) => new THREE
 
 // Holdningen som er malt i ansiktet: hvor mye høyere smilet går på den ene siden [jevnt, ytterst], og hvor mye det ene brynet er løftet og begge heller innover.
 // Når den er redd eller trist, trekkes alt dette tilbake, så den ikke flirer i de alvorlige scenene.
-const LEANS = { blaa: [0.009, 0.0236, 0.014, 0.012], bo: [0.0231, 0.0265, 0.020, 0.024], kiki: [0.0109, 0.0176, 0.028, 0.014], pip: [0.0163, 0.0161, 0.022, 0.014] };
+const LEANS = { blaa: [0.009, 0.0236, 0.014, 0.012], bo: [0.0231, 0.0265, 0.020, 0.024], kiki: [0.0018, 0.0260, 0.034, 0.014], pip: [0.0163, 0.0161, 0.022, 0.014] };
 export const leanOf = (name) => new THREE.Vector4(...(LEANS[name] ?? [0, 0, 0, 0]));
-// Slik ser den ut når ingenting spesielt skjer: hvor langt lokkene er nede, et lite smil, og et modig drag over øynene.
-const RESTS = { blaa: [0.08, 0.16, -0.08], bo: [0.66, 0, 0], kiki: [0.16, 0.26, -0.08], pip: [0.16, 0.12, -0.12] };
+// Slik ser den ut når ingenting spesielt skjer: hvor langt lokkene er nede, et lite smil, et modig drag over øynene, og hvor åpent den flirer.
+const RESTS = { blaa: [0.08, 0.16, -0.08], bo: [0.66, 0, 0], kiki: [0.30, 0.10, -0.22, 0.68], pip: [0.16, 0.12, -0.12] };
 
 // Gir en figur ansiktet til apen den er.
 export function faceOf(figure, name) {
@@ -142,7 +142,11 @@ export function livingMouth(shader) {
           float down = line + 0.10 * uMouth.y * round - vSpot.y;
           float inside = smoothstep(-edge, edge, down) * smoothstep(-edge, edge, deep - down) * step(abs(side), wide) * (1.0 - uWrong);
           float tongue = smoothstep(-edge, edge, down - uMood.w * uMouth.y * ${OPENS.toFixed(2)} * (0.56 + 0.35 * side * side));
-          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.105, 0.010, 0.014), vec3(0.62, 0.17, 0.18), tongue), inside);
+          vec3 within = mix(vec3(0.105, 0.010, 0.014), vec3(0.62, 0.17, 0.18), tongue);
+          // Rekka øverst, og en spiss hjørnetann på den siden fliret går opp. Borte når den er redd eller trist.
+          float row = 0.17 * uMouth.y * (1.0 - side * side), fang = 0.34 * uMouth.y * (1.0 - abs(side - 0.50) / 0.13);
+          float teeth = step(1.1, uMouth.w) * (1.0 - smoothstep(0.1, 0.5, grave)) * smoothstep(-edge, edge, max(row, fang) - down);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(within, vec3(0.86, 0.80, 0.70), teeth), inside);
         }
       }
       // En kopi som har sluttet å late som: gliset går helt ut i kinnene, fullt av tynne tenner, og huden mister fargen.
@@ -181,11 +185,11 @@ export const MOODS = {
 // Når den er i en av disse, har den sitt eget, faste uttrykk oppå.
 const EASY = new Set(['calm', 'happy', 'laugh', 'busy']);
 const leaned = [0, 0, 0, 0];
-function leaning(mood, [, smile, bold]) {
+function leaning(mood, [, smile, bold, grins = 0]) {
   leaned[0] = Math.min(1, mood[0] + smile);
   leaned[1] = mood[1];
   leaned[2] = mood[2] + bold;
-  leaned[3] = mood[3];
+  leaned[3] = Math.max(mood[3], grins);
   return leaned;
 }
 
