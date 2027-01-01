@@ -23,6 +23,13 @@ const [EACH, HEAP] = [20, 12]; // pakker i sekundet vi sender, og så mange på 
 const BEFORE = 2;             // pakker fra rett før du begynte, så starten på ordet er med
 const [WAIT, LATE] = [0.12, 0.45]; // så lenge venter vi med å spille av, og så langt etter kan vi bli
 const VOICES = 6;             // så mange du ikke kjenner, hører du på likt på et åpent sted, de nærmeste først. Med flere er det bare støy
+const PRESS = 0.7;            // så lenge må venstre stikke holdes inne for å slå mikrofonen av og på. Et kort trykk bytter våpen
+const LEANS = 0.35;           // er stikka skjøvet lenger enn dette, går man, og da teller ikke trykket
+const [LOUDEST, RISE, CREEP] = [0.02, 1.01, 1.002]; // så høyt kan støyen i rommet bli, og så fort går den opp når ingen snakker og når noen gjør det. Ellers stenger musikken ute stemmen
+const DEAD = 4;               // sekunder uten lyd i det hele tatt før vi henter mikrofonen på nytt. Brillene kan ta den fra oss, for eksempel når de tas av eller menyen er oppe
+const AGAIN = [1, 3, 10, 30]; // sekunder mellom forsøkene
+const LINGER = 4;             // så lenge beholdes den når det bare er en overgang
+const PATIENT = 12;           // sekunder vi venter på at brillene gir oss den
 const MOUTH = 0.14;           // så nær munnen er hånden for et rop
 const HUNG = [-0.17, -0.15, -0.5]; // hvor merket er foran øynene
 
@@ -129,7 +136,7 @@ class Speaker {
 
 export class Voice {
   constructor(together) {
-    Object.assign(this, { together, room: together.room, speakers: new Map(), loud: new Map(), muted: new Set(), on: true, open: 0, noise: 0.004, strength: AIM, sought: 0, kept: [], state: '', near: 0, rest: 0, stamp: 0, problem: '' });
+    Object.assign(this, { together, room: together.room, speakers: new Map(), loud: new Map(), muted: new Set(), on: true, open: 0, noise: 0.004, strength: AIM, sought: 0, kept: [], state: '', near: 0, rest: 0, stamp: 0, problem: '', fails: 0, dead: 0, alive: 0, idle: 0, held: 0 });
     const { room } = this;
     room.on('inne', () => { this.muted.clear(); this.again = 0; this.prove(); });
     room.on('sperr', (them) => { block(them); this.silence(them.seat); });
@@ -172,7 +179,9 @@ export class Voice {
     this.on = !this.on;
     this.quiet();
     this.stamp++;
-    this.together.game.sound?.once('knapp');
+    const { game } = this.together;
+    game.sound?.once('knapp');
+    game.say?.(`Your microphone is ${this.on ? 'on' : 'off'}.${this.on ? '' : `\n${game.inVR ? 'Hold the left stick in' : 'Press M'} to turn it on.`}`, 3);
   }
 
   mute(seat, on = !this.muted.has(seat)) {
@@ -223,27 +232,52 @@ export class Voice {
     let stream;
     let context;
     try {
-      stream = await microphone();
+      stream = await this.fetchMic();
       context = new AudioContext({ sampleRate: RATE });
       await context.audioWorklet.addModule(new URL('./tale-mikrofon.js', import.meta.url));
       const node = new AudioWorkletNode(context, 'mikrofon', { numberOfOutputs: 0 });
-      const encoder = new AudioEncoder({ output: (chunk) => this.packed(chunk), error: (error) => { console.warn(error); this.close(); } });
+      const encoder = new AudioEncoder({ output: (chunk) => this.packed(chunk), error: (error) => { console.warn(error); this.retry(); } });
       encoder.configure({ ...CODE, bitrate: BITS, opus: { frameDuration: PIECE * 1e6 } });
       new MediaStreamAudioSourceNode(context, { mediaStream: stream }).connect(node);
       node.port.onmessage = ({ data }) => this.listen(data);
       this.mic = { stream, context, node, encoder, time: 0 };
+      this.began = this.clock;
       this.problem = '';
+      this.dead = 0;
+      this.alive = this.clock;
       this.sought = 0;
       this.strength = AIM;
       context.resume();
     } catch (error) {
       console.warn(error);
       this.problem = 'NO MICROPHONE';
-      this.again = this.clock + 15;
+      this.again = this.clock + AGAIN[Math.min(this.fails++, AGAIN.length - 1)];
       stream?.getTracks().forEach((t) => t.stop());
       context?.close();
     } finally { this.starting = false; this.stamp++; }
     if (!this.wanted) this.close();
+  }
+
+  // Svarer ikke brillene, prøver vi igjen senere. Kommer den likevel, slippes den.
+  fetchMic() {
+    let late = false;
+    return new Promise((ok, no) => {
+      const wait = setTimeout(() => { late = true; no(new Error('mikrofonen kom ikke')); }, PATIENT * 1000);
+      microphone().then((stream) => { clearTimeout(wait); if (late) stream.getTracks().forEach((t) => t.stop()); else ok(stream); }, (error) => { clearTimeout(wait); no(error); });
+    });
+  }
+
+  // Har den sluttet å virke, hentes den på nytt.
+  retry() {
+    this.close();
+    this.again = this.clock + AGAIN[Math.min(this.fails++, AGAIN.length - 1)];
+  }
+
+  check() {
+    const { mic } = this;
+    if (mic.context.state !== 'running' && mic.context.state !== 'closed') mic.context.resume().catch(() => {});
+    if (mic.encoder.state !== 'configured' || mic.stream.getAudioTracks()[0]?.readyState === 'ended' || this.clock - this.alive > DEAD || this.dead > DEAD) this.retry();
+    else if (!this.dead && this.fails && this.clock - this.began > 20) this.fails = 0;
   }
 
   // Slipper mikrofonen helt, så brillene viser at den ikke er i bruk.
@@ -268,9 +302,11 @@ export class Voice {
   // 60 ms fra mikrofonen. Bare når noen snakker, sendes det noe.
   listen(samples) {
     const { mic } = this;
+    this.alive = this.clock;
+    this.dead = samples.some((x) => x !== 0) ? 0 : this.dead + PIECE;
     if (!mic || !this.wanted || mic.encoder.state !== 'configured') return;
     const level = Math.sqrt(samples.reduce((a, x) => a + x * x, 0) / samples.length);
-    this.noise = Math.min(level < this.noise ? level + 0.5 * (this.noise - level) : this.noise * 1.01 + 1e-6, 0.05);
+    this.noise = Math.min(level < this.noise ? level + 0.5 * (this.noise - level) : this.noise * (this.open > 0 ? CREEP : RISE) + 1e-6, LOUDEST);
     const was = this.open > 0;
     if (level > Math.max(QUIET, this.noise * OVER)) { this.open = HOLD; this.sought = -Infinity; this.strength += (level - this.strength) * 0.1; } else this.open = Math.max(0, this.open - PIECE);
     if (this.open > 0 !== was) this.room.post({ t: 'snakk', on: !was });
@@ -337,12 +373,21 @@ export class Voice {
     if (!there) this.called = false;
   }
 
-  // Stikka på venstre kontroller trykkes inn for å slå mikrofonen av og på.
-  stick() {
+  // Stikka på venstre kontroller: hold den inne for å slå mikrofonen av og på. Et kort trykk bytter våpen og bruker evnen, og skal ikke røre mikrofonen.
+  stick(delta) {
     let down = false;
-    for (const s of this.together.game.renderer.xr.getSession?.()?.inputSources ?? []) if (s.handedness === 'left') down = Boolean(s.gamepad?.buttons[3]?.pressed);
-    if (down && !this.pressed) this.toggle();
-    this.pressed = down;
+    let leans = false;
+    for (const s of this.together.game.renderer.xr.getSession?.()?.inputSources ?? []) {
+      if (s.handedness !== 'left') continue;
+      down = Boolean(s.gamepad?.buttons[3]?.pressed);
+      leans = Math.hypot(s.gamepad?.axes[2] ?? 0, s.gamepad?.axes[3] ?? 0) > LEANS;
+    }
+    if (!down) { this.held = 0; return; }
+    if (this.held === Infinity) return; // dette trykket er brukt
+    this.held = leans ? 0 : this.held + delta;
+    if (this.held < PRESS) return;
+    this.held = Infinity;
+    this.toggle();
   }
 
   // --- Hvert bilde ---
@@ -355,9 +400,10 @@ export class Voice {
     this.clock = (this.clock ?? 0) + delta;
     this.rest -= delta;
     room.sayVoice();
-    if (this.wanted && !this.mic) this.start(); else if (!this.wanted && this.mic) this.close();
+    this.idle = this.wanted ? 0 : this.idle + delta;
+    if (this.wanted && !this.mic) this.start(); else if (this.mic && (!(this.able && this.on && friendsOpen()) || this.idle > LINGER)) this.close(); else if (this.mic && this.wanted) this.check();
     if (this.mic && this.on) { const was = this.silent; this.sought += delta; if (this.silent !== was) this.stamp++; }
-    if (this.able && game.inVR) this.stick();
+    if (this.able && game.inVR) this.stick(delta);
     if (room.inside && !this.able) this.gesture(delta);
     for (const [seat, s] of this.speakers) s.update(delta, together.guests.get(seat), room.mate(seat));
     this.giveWay();

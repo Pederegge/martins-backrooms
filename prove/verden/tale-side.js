@@ -5,7 +5,7 @@ import { askParent, byMail, parentState, takeBack } from './forelder.js';
 import { strangersTalk, roomsOpen } from './rom.js';
 import { askMicrophone, voiceWorks } from './tale.js';
 
-const SIGN = 'A microphone sign shows when the microphone is on. Press the left stick to turn it off.';
+const SIGN = 'A microphone sign shows when the microphone is on. Hold the left stick in to turn it off.';
 const RULES = ['Only friends in the same room can hear you. You choose who gets the code.', 'Voices are never recorded or saved.', SIGN, 'You can mute anyone from the pause menu.'];
 const OPEN_RULES = [
   'Some people lie about their age. Never tell your name, age, school or other accounts, and leave if someone asks.',
