@@ -14,6 +14,7 @@ import { poiseOf, spotOf, weaponOf } from './duell.js';
 import { Shed } from './svevestov.js';
 import { formOf } from './livsform.js';
 import { hide, whole } from './lemmer.js';
+import { LAST, rushOf } from './rasende.js';
 import { rules } from '../verden/nivaa.js';
 import { CELL } from '../verden/bane.js';
 
@@ -172,7 +173,7 @@ export class Monster {
     this.poise = poiseOf(this.kind); // hvor mye som skal til før det mister balansen
     this.opened = this.roar = 0;
     this.friendly = this.kind.lures ? LURES : 0;
-    this.fury = this.due = false;
+    this.fury = this.due = this.wild = this.raged = false; // wild er når den har en firedel igjen, se rasende.js
     this.trick = null;
     this.pressed = this.steel = this.heaved = 0; // slag på rad mot en boss, se brace i flokk.js
     this.shown = false;
@@ -330,6 +331,11 @@ export class Monster {
     if (boss && !this.fury && this.health < HALF * this.full) {
       this.health = Math.max(this.health, Math.min(had, 0.8 * HALF * this.full));
       this.fury = this.due = true;
+      this.wild = Boolean(this.kind.title) && had < LAST * this.full; // den var nesten slått da den kom igjen
+    } else if (boss && this.kind.title && this.fury && !this.wild && this.health < LAST * this.full) {
+      // Og den blir alltid rasende på ordentlig før den faller.
+      this.health = Math.max(this.health, Math.min(had, 0.8 * LAST * this.full));
+      this.wild = this.due = true;
     }
     this.shove(x, z, (0.75 + 0.12 * power) * dizzy); // ikke lenger enn at du kan slå en gang til
     this.hunter.stun = Math.max(this.hunter.stun, (0.42 + 0.06 * power) * dizzy);
@@ -554,6 +560,7 @@ export class Monster {
     const { hunter, figure } = this;
     this.time += delta;
     if (this.friendly > 0 && this.lure(delta, player)) { this.show(); this.draw(eye, look); figure.play('Vink'); this.pose(delta, eye); return false; }
+    hunter.haste = rushOf(this);
     const caught = hunter.update(delta, player);
     // I et hopp eller under sanden. Blir det avbrutt, faller den på plass igjen.
     this.high = this.attack?.lift || this.high * Math.exp(-9 * delta);
