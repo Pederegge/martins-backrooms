@@ -26,7 +26,7 @@ export const SPECIES = {
   frosk: { lid: [0.16, 0.42, 0.02], fur: 0, wide: 0.22, crown: [0.268, 0.090], gait: 'hop', whole: 0.52, sit: [0, 0], look: 0.45 },
   blekk: { lid: [0.36, 0.045, 0.20], fur: 0, wide: 0.25, crown: [0.392, -0.040], gait: 'float', whole: 0.9, sit: [0.018, 0], look: 1.4 },
 };
-// Trinnene et dyr vokser gjennom når det har spist nok, se FORMS i verden/dyret.js. Det første er dyret selv. Laget med verktoy/lag_rovdyr.py.
+// Trinnene et dyr vokser gjennom når det har spist nok, se FORMS i verden/dyret.js. Det første er dyret selv. Laget med verktoy/lag_rovdyr.py og lag_rovdyr2.py.
 // jaw er hvor langt kjeven er åpen i figuren, stern er hvor strengt det ser ut, og prowl hvor lavt det sniker seg når det ikke blir klappet.
 Object.assign(SPECIES, {
   katt2: { chin: [0.155, -0.02], lid: [0.30, 0.165, 0.070], fur: 0.8, wide: 0.20, crown: [0.420, 0.200], whiskers: [0.022, 0.324, 0.300], drowsy: 0.05, gait: 'walk', whole: 0.46, sit: [0.050, -0.50], look: 1.1, jaw: 0.42, stern: 0.30 },
@@ -41,8 +41,17 @@ Object.assign(SPECIES, {
   tapir2: { chin: [0.140, -0.01], lid: [0.13, 0.055, 0.028], fur: 0.4, wide: 0.22, crown: [0.386, 0.195], drowsy: 0.05, gait: 'walk', whole: 0.48, sit: [0.052, -0.46], look: 0.95, jaw: 0.42, stern: 0.35 },
   tapir3: { chin: [0.180, -0.02], lid: [0.060, 0.030, 0.020], fur: 0.2, wide: 0.26, crown: [0.356, 0.255], gait: 'walk', whole: 0.60, sit: [0.052, -0.42], look: 0.9, jaw: 0.42, stern: 0.30, prowl: 0.05 },
   tapir4: { chin: [0.215, -0.03], lid: [0.024, 0.017, 0.014], fur: 0.1, wide: 0.30, crown: [0.354, 0.295], gait: 'walk', whole: 0.72, sit: [0.054, -0.38], look: 0.85, jaw: 0.42, stern: 0.28, prowl: 0.05 },
+  oegle2: { chin: [0.150, -0.02], lid: [0.02, 0.24, 0.24], fur: 0, wide: 0.24, crown: [0.400, 0.215], drowsy: 0.05, gait: 'glide', whole: 0.46, sit: [0.050, -0.46], look: 1.1, jaw: 0.42, stern: 0.35 },
+  oegle3: { chin: [0.200, -0.02], lid: [0.022, 0.110, 0.120], fur: 0, wide: 0.28, crown: [0.396, 0.310], gait: 'glide', whole: 0.58, sit: [0.052, -0.42], look: 1.0, jaw: 0.42, stern: 0.30, prowl: 0.10 },
+  oegle4: { chin: [0.235, -0.03], lid: [0.020, 0.030, 0.038], fur: 0, wide: 0.33, crown: [0.392, 0.345], gait: 'glide', whole: 0.68, sit: [0.054, -0.38], look: 0.95, jaw: 0.42, stern: 0.28, prowl: 0.10 },
+  frosk2: { chin: [0.110, -0.01], lid: [0.12, 0.38, 0.03], fur: 0, wide: 0.23, crown: [0.290, 0.090], gait: 'hop', whole: 0.52, sit: [0, 0], look: 0.45, stern: 0.35 },
+  frosk3: { chin: [0.110, -0.01], lid: [0.030, 0.090, 0.030], fur: 0, wide: 0.24, crown: [0.295, 0.090], gait: 'hop', whole: 0.52, sit: [0, 0], look: 0.45, stern: 0.30 },
+  frosk4: { chin: [0.110, -0.01], lid: [0.024, 0.026, 0.032], fur: 0, wide: 0.25, crown: [0.300, 0.090], gait: 'hop', whole: 0.52, sit: [0, 0], look: 0.45, stern: 0.28 },
+  blekk2: { chin: [0.110, 0], lid: [0.50, 0.070, 0.22], fur: 0, wide: 0.25, crown: [0.400, -0.040], gait: 'float', whole: 0.9, sit: [0.018, 0], look: 1.4, stern: 0.35 },
+  blekk3: { chin: [0.110, 0], lid: [0.170, 0.030, 0.160], fur: 0, wide: 0.26, crown: [0.410, -0.045], gait: 'float', whole: 0.9, sit: [0.018, 0], look: 1.3, stern: 0.30 },
+  blekk4: { chin: [0.110, 0], lid: [0.034, 0.020, 0.060], fur: 0, wide: 0.27, crown: [0.420, -0.050], gait: 'float', whole: 0.9, sit: [0.018, 0], look: 1.2, stern: 0.28 },
 });
-const NEWER = { katt: 'katt-2', ...Object.fromEntries(['katt', 'jaguar', 'panda', 'tapir'].flatMap((k) => [2, 3, 4].map((n) => [k + n, `${k}-trinn${n}`]))) }; // en figur som er endret etter at den ble lagt ut, får nytt navn på filen
+const NEWER = { katt: 'katt-2', ...Object.fromEntries(['katt', 'jaguar', 'panda', 'tapir', 'oegle', 'frosk', 'blekk'].flatMap((k) => [2, 3, 4].map((n) => [k + n, `${k}-trinn${n}`]))), jaguar4: 'jaguar-trinn4-2' }; // en figur som er endret etter at den ble lagt ut, får nytt navn på filen
 const shapeOf = (kind, form) => (form > 1 && SPECIES[kind + form] ? kind + form : kind);
 export const loadPet = (kind, form = 1) => { const shape = shapeOf(kind, form); return loadFigure(`figurer/dyr-${NEWER[shape] ?? shape}.glb`); };
 
@@ -198,8 +207,8 @@ export class SmallPet extends Rigged {
     uniforms.uFur.value = own.fur;
     uniforms.uLid.value = V(...own.lid);
     this.lines = figure.meshes.filter((m) => m.name.endsWith('strek'));
-    for (const m of this.lines) if (own.jaw) { m.removeFromParent(); m.material.dispose(); figure.meshes.splice(figure.meshes.indexOf(m), 1); } else m.geometry = coarse(m.geometry); // streken trenger ikke alle flatene. Rovdyrene har den ikke: den la seg som svarte trekanter i den åpne munnen
-    if (own.jaw) this.lines = [];
+    for (const m of this.lines) if (own.stern) { m.removeFromParent(); m.material.dispose(); figure.meshes.splice(figure.meshes.indexOf(m), 1); } else m.geometry = coarse(m.geometry); // streken trenger ikke alle flatene. Rovdyrene har den ikke: den la seg som svarte trekanter i den åpne munnen
+    if (own.stern) this.lines = [];
     if (FLUFF[shape]) {
       const body = figure.meshes.filter((m) => m.isSkinnedMesh && !m.name.endsWith('strek')).sort((a, b) => b.geometry.index.count - a.geometry.index.count)[0];
       body.geometry = fluffed(body, shape);
@@ -368,7 +377,7 @@ export class SmallPet extends Rigged {
       TAIL.forEach((name, i) => this.bend(name, (i ? 0.05 * Math.sin(t * 1.1 - i) : flat + 0.12 * run - 0.5 * nose) + (i ? -0.10 : 0.12) * run, (0.10 + 0.22 * much + 0.10 * fury) * Math.sin(this.wag - 0.8 * i) - 0.8 * sway * (i ? 0.6 : 1), 0));
     }
 
-    if (own.gait === 'float') this.waves(go, run, leap, pose);
+    if (own.gait === 'float') this.waves(go, run, leap, pose, gather, strike);
     else this.walks({ go, run, flies, whole, arc, reach, leap, pose, gather, strike });
 
     // Ansiktet.
@@ -436,7 +445,7 @@ export class SmallPet extends Rigged {
   }
 
   // De åtte armene går i bølger. Når det går fort, slår de sammen og henger etter.
-  waves(go, run, leap, pose) {
+  waves(go, run, leap, pose, gather, strike) {
     const t = this.time;
     const pulse = Math.sin(2 * Math.PI * this.phase);
     ARMS.forEach((w, i) => {
@@ -449,9 +458,10 @@ export class SmallPet extends Rigged {
         const swim = go * 0.26 * Math.sin(2 * Math.PI * this.phase + 0.5 * i);
         const wave = this.joy > 0.7 && i === 1 ? 0.6 * smooth(this.joy, 0.7, 1) * (0.7 + 0.3 * Math.sin(t * 7)) * (side > 0 || leap > 0 ? 1 : 0) : 0; // den vinker
         const drop = -(0.16 + 0.30 * run) * go + (pose === 'lie' ? 0.06 : 0) - 0.4 * leap;
-        const lifts = idle + swim + drop + wave;
+        const slam = i < 2 ? (i ? 0.6 : 1) * (0.9 * gather - 0.35 * strike) + 0.30 * this.fury * (1 - strike) : 0; // de fremste løftes og slår ned
+        const lifts = idle + swim + drop + wave + slam;
         this.turn(`Arm${i}a${s}`, this.raise(a, lifts, 0.5 * run * go * (fore > 0 ? 1 : 0.2)));
-        this.turn(`Arm${i}b${s}`, this.raise(a, 0.9 * idle - 0.35 * go * (0.5 + 0.5 * pulse) + 0.5 * wave));
+        this.turn(`Arm${i}b${s}`, this.raise(a, 0.9 * idle - 0.35 * go * (0.5 + 0.5 * pulse) + 0.5 * wave + 0.7 * slam));
         this.turn(`Arm${i}c${s}`, this.raise(a, 0.16 * Math.sin(t * 1.5 + mine - 0.9) - 0.4 * go + 0.4 * wave));
         this.turn(`Arm${i}d${s}`, this.raise(a, 0.24 * Math.sin(t * 1.5 + mine - 1.7) + 0.3 * wave * Math.sin(t * 7)));
       }

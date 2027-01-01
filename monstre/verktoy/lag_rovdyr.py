@@ -444,7 +444,7 @@ class Flekket:
         lx, ly, lz = l.T
         M, night = self.M, self.night
         rough = 0.012 * (noise(p, 50, 3) - 0.5)
-        coal = vec(0.030, 0.027, 0.034)
+        coal = vec(0.030, 0.027, 0.034) * (1 if night < 0.9 else 0.45)
         turn_ = lambda c, k=1.0: mix(np.ones((1, 3), np.float32) * vec(*c), coal, np.array([night * k], np.float32))[0]
         gold, deep, cream, ink = turn_((0.74, 0.300, 0.045)), turn_((0.50, 0.170, 0.026)), turn_((0.93, 0.85, 0.70), 0.86), vec(0.012, 0.008, 0.009)
         head = smooth(0.012, -0.004, np.minimum(self.solid(p), self.ear(q))) * (ly < 0.075) * (lz > -0.125)
@@ -459,7 +459,7 @@ class Flekket:
         pale = np.maximum(belly, front)
         c = mix(c, cream, trunk * pale)
         # Rosettene. Når pelsen er svart, er det de som er lyse, som på en ekte svart jaguar.
-        ring = mix(np.ones((1, 3), np.float32) * ink, vec(0.200, 0.105, 0.050), np.array([smooth(0.6, 0.9, night)], np.float32))[0]
+        ring = mix(np.ones((1, 3), np.float32) * ink, vec(0.105, 0.052, 0.026), np.array([smooth(0.6, 0.9, night)], np.float32))[0]
         big = 0.058 * self.spots
         d, k = cells(p * vec(1, 0.86, 1), big)
         d = d * big + 0.9 * rough
@@ -529,7 +529,7 @@ class Skygge(Flekket, Sabeltann):
     LEGS, SHINS, PAW = (0.065, 0.046, 0.039), (0.080, 0.050, 0.032, 0.034), 1.34
     lugs, square, sock = 0.66, 1.22, 0
     brow, ruff, tufts, hump, crest, fangs, claws, dark, scars = 1.0, 0.45, 0.0, 1.18, 0, 0.054, 0.026, 0.9, 2
-    night, spots = 0.93, 0.84
+    night, spots = 1.0, 0.84
 
 
 class Rust:
@@ -777,8 +777,10 @@ def build(kind, folder, size=1024):
     s.clean()
     pet = kind()
     bones, far = d_.pieces(pet)
-    at = pet.HEAD + pet.S * HINGE
-    bones.append(('Kjeve', tuple(map(float, at)), tuple(map(float, at + vec(0, -0.08, -0.03))), 'Hode'))
+    jawed = hasattr(pet, 'lower')                                      # frosken og blekkspruten har ingen kjeve som åpner seg
+    at = pet.HEAD + pet.S * HINGE if jawed else None
+    if jawed:
+        bones.append(('Kjeve', tuple(map(float, at)), tuple(map(float, at + vec(0, -0.08, -0.03))), 'Hode'))
     rig = s.rig_of(bones)
     points, faces = f.surface(pet.shape, pet.low, pet.high, pet.step)
     body = f.make_mesh('Kropp', points, faces, pet.triangles, 46)
@@ -797,17 +799,20 @@ def build(kind, folder, size=1024):
     image[:int(STRIP * size)] = np.where((wide < 0.5)[..., None], bone_, claw)
     weights = d_.weigh(pet, body, far)
     # Hele poten følger foten. Ellers henger klørne igjen når den løftes.
-    spot, foot = f.points_of(body.data), pet.FRONT[-1]
+    spot, foot = f.points_of(body.data), pet.FRONT[-1] if jawed else vec(0, 0, -1)
     grip = smooth(foot[2] + 0.030, foot[2] + 0.004, spot[:, 2]) * smooth(0.075, 0.045, spot[:, 1] - foot[1])
     for side, m in (('L', 1), ('R', -1)):
+        if not jawed:
+            break
         on = grip * (spot[:, 0] * m > 0)
         weights = {k: w * (1 - on) for k, w in weights.items()}
         weights[f'Pote.{side}'] = weights[f'Pote.{side}'] + on
     p = f.points_of(mesh)
-    l = pet.local(mirror(p))
-    jaw = smooth(0.0035, -0.0035, pet.lower(l) - pet.upper(l)) * smooth(HINGE[1] + 0.004, HINGE[1] - 0.026, l[:, 1]) * smooth(0.02, 0.008, pet.lower(l))
-    weights['Kjeve'] = weights['Hode'] * jaw
-    weights['Hode'] = weights['Hode'] * (1 - jaw)
+    if jawed:
+        l = pet.local(mirror(p))
+        jaw = smooth(0.0035, -0.0035, pet.lower(l) - pet.upper(l)) * smooth(HINGE[1] + 0.004, HINGE[1] - 0.026, l[:, 1]) * smooth(0.02, 0.008, pet.lower(l))
+        weights['Kjeve'] = weights['Hode'] * jaw
+        weights['Hode'] = weights['Hode'] * (1 - jaw)
     # Tennene og klørne legges til i samme flate.
     more, tris, spots, owner = [p], [list(q.vertices) for q in mesh.polygons], [uv], []
     n = len(p)
@@ -846,7 +851,7 @@ def build(kind, folder, size=1024):
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(folder, f'{pet.name}.glb'), export_format='GLB', use_selection=True, export_apply=True, export_animations=False,
                               export_yup=True, export_attributes=True, export_image_format='WEBP', export_image_quality=88)
-    print(pet.name, len(body.data.polygons), 'trekanter. Øyet:', np.round(pet.eye.at, 3), 'hodet:', pet.HEAD, flush=True)
+    print(pet.name, len(body.data.polygons), 'trekanter. Øyet:', np.round(pet.eye.at, 3), 'hodet:', pet.HEAD if jawed else '', flush=True)
 
 
 ALL = [Villkatt, Jeger, Sabeltann, Streifer, Jaguar, Skygge, Raner, Herjer, Ildbeist, Villsvin, Piggrygg, Kolossen]
