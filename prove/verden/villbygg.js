@@ -873,7 +873,7 @@ export async function build(bane, renderer) {
     const { game } = bane;
     bits.burst(at, 7, 0.8);
     bits.burst({ x: game.head.x, y: Math.min(sling.top.y, game.head.y + 2.2), z: game.head.z }, 9 + Math.round(6 * hard), 0.7, 1);
-    game.sound?.from('blader', at.toArray(), { level: 0.7, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
+    game.sound?.from('blader', at.toArray(), { level: 0.35, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
   };
   bane.vines = { grabbed, leafy: 1, lands: bane.race ? PIECES.filter((p) => p.h0 === p.h1 && p.h0 > 2 && ['dekk', 'gren', 'ruin', 'klippe'].includes(p.kind)) : null, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: curl(), material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
