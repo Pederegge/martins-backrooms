@@ -1,7 +1,8 @@
-// Max, hunden du kan låse opp i lobbyen. Han følger deg, vil bli klappet, henter leker, og slåss sammen med deg i arenaen.
+// Max, hunden, slik han er når han slåss sammen med deg i arenaen. Han er ett av dyrene du kan velge på toppen, og der og i lobbyen er han DogPet i makshund.js.
 // Han er ikke sterkere enn en av apene på laget, og i Gladiator og Bossjakt har du ham i stedet for en av dem, så topplistene er like for alle.
 // Han blir aldri borte: når han har fått nok, løper han unna, legger seg og puster, og så kommer han tilbake.
-// Hvordan han ser ut og beveger seg, står i monstre/hund.js. Kurven og skiltet i lobbyen står i makskrok.js.
+// Alt han gjør, står i beside(), så dyret ditt kan slåss på samme måte, se kampdyr.js.
+// Hvordan han ser ut og beveger seg, står i monstre/hund.js.
 import * as THREE from 'three';
 import { Dog, loadMax } from '../monstre/hund.js';
 import { attackOf } from '../monstre/angrep.js';
@@ -9,10 +10,8 @@ import { worn } from './oppgaver.js';
 import { Berth } from '../monstre/fri.js';
 import { between, gap, pick, wrap } from './smaatt.js';
 
-const HEALTH = 3;            // så mange slag tåler han før han må hvile
-const FORCE = 0.5;           // så hardt biter han, der 1 er et vanlig slag med sverdet ditt
-const HITS = 0.75;           // så ofte får han tak
-const REST = [2, 3.6];       // sekunder mellom hvert bitt
+// health er hvor mange slag han tåler før han må hvile, force hvor hardt han biter, der 1 er et vanlig slag med sverdet ditt, hits hvor ofte han får tak, og rest sekunder mellom hvert bitt.
+export const SKILL = { health: 3, force: 0.5, hits: 0.75, rest: [2, 3.6] };
 const NAP = 14;              // sekunder han hviler når han er sliten
 const REACH = 0.62;          // så nær må han være, i meter ut fra et monster i vanlig størrelse
 const LANDS = 0.3;           // sekunder fra han starter til tennene treffer, se BITE i monstre/hund.js
@@ -28,22 +27,18 @@ const TURN = 6.5;            // så fort kan han snu seg, i radianer i sekundet
 const V = (...a) => new THREE.Vector3(...a);
 const { clamp } = THREE.MathUtils;
 
-export const SOUNDS = ['max-bjeff', 'max-bjeff2', 'max-knurr', 'max-klynk', 'max-pes', 'max-bitt'];
+const VOICES = { call: 'max-bjeff', calls: 'max-bjeff2', growl: 'max-knurr', cry: 'max-klynk', pant: 'max-pes', bite: 'max-bitt' };
+export const SOUNDS = Object.values(VOICES);
 
 // Er han din, og vil du ha ham med?
 export const hasMax = () => worn().dog === 'max';
 
-export class Max extends Dog {
-  // place er det samme som for apene, se Mate i apeliv.js: free, ground og route.
-  static async make(game, group, place, at) {
-    const file = await loadMax();
-    game.sound?.prepare?.(...SOUNDS);
-    return new Max(file, game, group, place, at, game.figureLight); // lyset kan bli laget mens filen hentes
-  }
-
-  constructor(file, game, group, place, at, light) {
-    super(file, light, group, at);
-    Object.assign(this, { game, place, size: 1, act: null, pace: 0, still: 0, mood: 0.4, petted: 0, idle: between(4, 8), trick: null, health: HEALTH, wait: 1, foe: null, bout: null, floored: false, nap: 0, seen: new Map(), yelp: 0, puff: 0 });
+// En som er med deg og slåss sammen med deg. Body er kroppen, med update(), spot(), head, mouth, snap(), woof() og shiver().
+// place er det samme som for apene, se Mate i apeliv.js: free, ground og route. body er det kroppen trenger.
+export const beside = (Body) => class extends Body {
+  constructor(game, place, ...body) {
+    super(...body);
+    Object.assign(this, { game, place, size: this.size ?? 1, act: null, pace: 0, still: 0, mood: 0.4, petted: 0, idle: between(4, 8), trick: null, health: this.skill.health, wait: 1, foe: null, bout: null, floored: false, nap: 0, seen: new Map(), yelp: 0, puff: 0 });
     this.ground = place.ground(this.x, this.z);
     this.berth = new Berth();
     this.click = (e) => { if (e.button === 0 && document.pointerLockElement) this.clicked = true; };
@@ -51,12 +46,18 @@ export class Max extends Dog {
     game.cold = true;
   }
 
+  get skill() { return SKILL; }
+  get voices() { return VOICES; }
+  get name() { return 'Max'; }
+  get arm() { return 0; }    // så mye lenger når han enn Max
+  get back() { return 0.42 - this.held.drop; }
+
   // Det som er etter ham, bruker de samme navnene som for apene.
   get chimp() { return this; }
 
-  say(name, level = 0.9, rate = 1) { this.game.sound.from(name, [this.x, this.ground + 0.5, this.z], { level, rate: rate * between(0.97, 1.03), reach: 4 }); }
+  say(what, level = 0.9, rate = 1) { const name = this.voices[what]; if (name) this.game.sound.from(name, [this.x, this.ground + 0.5, this.z], { level, rate: rate * between(0.97, 1.03), reach: 4 }); }
 
-  call(twice = false) { this.woof(); this.say(twice ? 'max-bjeff2' : 'max-bjeff'); this.again = twice ? 0.3 : 0; }
+  call(twice = false) { this.woof(); this.say(twice ? 'calls' : 'call'); this.again = twice ? 0.3 : 0; }
 
   face(delta, at, quick = TURN) {
     const off = wrap(Math.atan2(at.x - this.x, at.z - this.z) - this.heading);
@@ -98,7 +99,7 @@ export class Max extends Dog {
     if (gap(game.head, this) > 1.9) { this.petted = Math.max(0, this.petted - delta); return false; }
     const top = this.head.add(V(0, 0.09, 0));
     let hand = null;
-    if (game.inVR) hand = Object.entries(game.hands()).find(([, h]) => h.position.distanceTo(top) < TOUCH || h.position.distanceTo(this.spot(0, 0.42 - this.at.drop, 0)) < TOUCH);
+    if (game.inVR) hand = Object.entries(game.hands()).find(([, h]) => h.position.distanceTo(top) < TOUCH || h.position.distanceTo(this.spot(0, this.back, 0)) < TOUCH);
     else if (clicked && new THREE.Ray(game.head.clone(), game.forward.clone()).distanceToPoint(top) < 0.3) this.petted = 1.6;
     if (hand) {
       this.petted = 0.8;
@@ -119,7 +120,7 @@ export class Max extends Dog {
     if (to) Object.assign(this, to);
     if (this.again > 0 && (this.again -= delta) <= 0) this.woof();
     this.ground += (this.place.ground(this.x, this.z) + (this.lifted ?? 0) - this.ground) * Math.min(1, delta * 10);
-    if (how.pant && (this.puff -= delta) < 0) { this.puff = 2.3; this.say('max-pes', 0.5); }
+    if (how.pant && (this.puff -= delta) < 0) { this.puff = 2.3; this.say('pant', 0.5); }
     if (!how.pant) this.puff = Math.min(this.puff, 0.3);
     super.update(delta, head, { happy: this.mood, ...how });
   }
@@ -203,7 +204,7 @@ export class Max extends Dog {
   // --- Kampen ---
 
   // Alt på nytt.
-  heal() { Object.assign(this, { health: HEALTH, floored: false, foe: null, bout: null, nap: 0, trick: null }); this.seen.clear(); }
+  heal() { Object.assign(this, { health: this.skill.health, floored: false, foe: null, bout: null, nap: 0, trick: null }); this.seen.clear(); }
 
   // foes er monstrene som er oppe. keen er monsteret som er etter ham nå, om noe er det.
   fight(delta, foes, keen = null) {
@@ -222,7 +223,7 @@ export class Max extends Dog {
     const { hunter } = foe;
     const at = V(hunter.x, foe.root.position.y + 0.7 * foe.kind.size, hunter.z);
     const far = gap(this, hunter);
-    const reach = REACH + 0.34 * foe.kind.size;
+    const reach = REACH + this.arm + 0.34 * foe.kind.size;
     // Den som er midt i et angrep, går han ikke inn på.
     const wild = foe.attack && !foe.attack.done;
     if (this.wait <= 0 && !wild) {
@@ -238,7 +239,7 @@ export class Max extends Dog {
     // Ellers går han rundt det, knurrer og bjeffer.
     if ((this.grumble = (this.grumble ?? 1) - delta) < 0) {
       this.grumble = between(2.2, 4.5);
-      if (Math.random() < 0.55) this.call(Math.random() < 0.4); else this.say('max-knurr', 0.8);
+      if (Math.random() < 0.55) this.call(Math.random() < 0.4); else this.say('growl', 0.8);
     }
     const ring = reach + 1.1;
     this.round ??= pick([-1, 1]);
@@ -269,20 +270,20 @@ export class Max extends Dog {
     this.show(delta, { pose: 'tense', angry: 1, look: V(foe.hunter.x, foe.root.position.y + 0.6 * foe.kind.size, foe.hunter.z) });
     if (bout.time < 0.65) return;
     this.bout = null;
-    this.wait = between(...REST);
+    this.wait = between(...this.skill.rest);
     this.round = pick([-1, 1]);
   }
 
   land(m) {
     const { game } = this;
     const { hunter, kind } = m;
-    this.say('max-bitt', 1);
-    if (gap(this, hunter) > REACH + 0.34 * kind.size + 0.45 || Math.random() > HITS) return;
+    this.say('bite', 1);
+    if (gap(this, hunter) > REACH + this.arm + 0.34 * kind.size + 0.45 || Math.random() > this.skill.hits) return;
     const at = this.mouth;
     const dull = m.blocks(this.x, this.z) || m.armour > 0 || m.roar > 0;
     if (dull) game.spark(at, 8); else game.glint(at, 8);
     m.voice.once(dull ? 'dunk' : 'slag', 0.5, undefined, 1.3);
-    const dead = m.aid(this.x, this.z, game.sword.power, FORCE);
+    const dead = m.aid(this.x, this.z, game.sword.power, this.skill.force);
     if (m.prey) m.prey.had = m.health;
     if (!dead) return;
     game.fell(m, V(hunter.x - this.x, 0, hunter.z - this.z).normalize());
@@ -311,12 +312,12 @@ export class Max extends Dog {
     this.health--;
     this.bout = null;
     this.wait = between(1, 2);
-    this.say('max-klynk', 1);
+    this.say('cry', 1);
     this.game.glint(this.spot(0, 0.4, 0), 10);
     this.shiver();
     if (this.health > 0) return;
     Object.assign(this, { floored: true, nap: 0, foe: null, bed: null });
-    if (!this.told) { this.told = true; this.game.say('Max needs a rest.\nHe will be back!', 3); }
+    if (!this.told) { this.told = true; this.game.say(`${this.name} needs a rest.\nBack soon!`, 3); }
   }
 
   // Han løper unna, legger seg og puster. Så reiser han seg, rister på seg og kommer tilbake.
@@ -362,5 +363,13 @@ export class Max extends Dog {
   dispose() {
     removeEventListener('mousedown', this.click);
     super.dispose();
+  }
+};
+
+export class Max extends beside(Dog) {
+  static async make(game, group, place, at) {
+    const file = await loadMax();
+    game.sound?.prepare?.(...SOUNDS);
+    return new this(game, place, file, game.figureLight, group, at); // lyset kan bli laget mens filen hentes
   }
 }

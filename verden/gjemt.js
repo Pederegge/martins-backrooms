@@ -1,6 +1,7 @@
 // Kister, tønner og kasser. Noen av tingene du trenger, og noen av dem du bare har lyst på, ligger i dem.
 // Kista åpner seg når du tar på den. Tønna og kassa går i stykker. Så stiger tingen opp, og du tar den som vanlig.
 import * as THREE from 'three';
+import { trample } from './eng.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import * as look from './flater.js';
 import { CELL } from './bane.js';
@@ -10,10 +11,10 @@ import { freeCells } from './steder.js';
 // kinds er det som finnes på banen, share hvor mye av hvert slag ting som ligger gjemt, fra 0 til 1, og empty hvor mange som er tomme.
 // Det lyser svakt av dem det er noe i. De tomme er mørke.
 const PLACES = {
-  'martins-kart': { kinds: ['kasse', 'tonne'], share: { bit: 0.5, evne: 0.7, liv: 0.7 }, empty: 5 },
-  havet: { kinds: ['kiste'], share: { evne: 1, liv: 1 }, empty: 3 },
-  bum: { kinds: ['tonne', 'kasse', 'kiste'], share: { evne: 0.7, liv: 0.7 }, empty: 6 },
-  romskip: { kinds: ['skrin'], share: { celle: 0.5, evne: 0.7, liv: 0.7 }, empty: 3 },
+  'martins-kart': { kinds: ['kasse', 'tonne'], share: { bit: 0.5, evne: 0.7, liv: 0.7 }, empty: 2 },
+  havet: { kinds: ['kiste'], share: { evne: 1, liv: 1 }, empty: 1 },
+  bum: { kinds: ['tonne', 'kasse', 'kiste'], share: { evne: 0.7, liv: 0.7 }, empty: 2 },
+  romskip: { kinds: ['skrin'], share: { celle: 0.5, evne: 0.7, liv: 0.7 }, empty: 0 }, // på flukten har man ikke tid til å åpne tomme (Peder 31.12.2026)
 };
 const HIGH = { kasse: 0.62, tonne: 0.86, kiste: 0.5, skrin: 0.5 };
 const WALL = 0.5;      // så langt fra veggen står midten av dem, i meter
@@ -239,6 +240,7 @@ export class Hidden {
     const { bane, group } = this.quest;
     const at = nook(bane, spot.x, spot.z);
     const floor = bane.groundAt(at.x, at.z) - (bane.sea ? bane.deepAt(at.x, at.z) : 0);
+    if (bane.ground && bane.outdoorsAt(Math.floor(at.x / CELL), Math.floor(at.z / CELL))) trample(bane.ground, at.x, at.z); // ellers vokser gresset opp gjennom kista
     const mesh = new THREE.Mesh(shapeOf(kind), material([0.3, 0.32, 0.32], GLOW[item?.kind] ?? [1, 1, 1], bane.sea));
     mesh.position.set(at.x, floor, at.z);
     mesh.rotation.y = at.turn;

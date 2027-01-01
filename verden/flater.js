@@ -31,6 +31,9 @@ export const shared = {
   uShade: { value: new THREE.Vector3(1, 1, 1) }, // fargen det mørke i bildet får på denne banen
   uGrade: { value: new THREE.Vector3(1, 1, 1) }, // og det lyse
   uFine: { value: 1 }, // 0 slår av relieffet når brillene ikke rekker det, se skarphet.js
+  uRich: { value: 0 }, // 1 når det ekstra til Quest 3 er på, se svake.js og skarphet.js
+  uCast: { value: null }, // skyggene på sanden i arenaen, se kastskygge.js: ilden, de to lyskasterne og contact shadows
+  uFires: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) }, // det som speiler seg i vannet i arenaen: åtte ildfat, fire ildkar og to lyskastere. w er styrken
   uAround: { value: null }, // det du har rundt deg, som metall speiler, se gjenskinn.js. Det gamle bildet går over i det nye
   uAroundOld: { value: null },
   uAroundFade: { value: 1 },
@@ -282,6 +285,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       #endif
       #ifdef DUNES
         uniform sampler2D uTracks; uniform vec3 uTracksAt, uBowls[8]; uniform vec4 uSpots[2];
+        uniform sampler2D uCast; uniform float uRich;
         // Høyden på sporene: det som er skjøvet opp, minus det som er trykket ned.
         float trodden(vec2 at) { vec2 t = texture2D(uTracks, at).rg; return t.g * 0.55 - t.r; }
       #endif
@@ -571,11 +575,13 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #ifdef DUNES
           // Lyskasterne. Lyset kommer skrått ovenfra, så sporene og bølgene får form i det også.
           vec3 spots_ = vec3(0.0);
+          vec4 cast_ = uRich > 0.0 ? texture2D(uCast, spot) * uRich : vec4(0.0);
           for (int i = 0; i < 2; i++) {
             float in_ = length(vWorld.xz - uSpots[i].xy) / uSpots[i].z;
-            spots_ += uSpots[i].w * (0.16 * smoothstep(1.05, 0.78, in_) + 0.03 * exp(-in_ * in_ * 0.6)) * vec3(0.72, 0.9, 1.0);
+            spots_ += uSpots[i].w * (0.16 * smoothstep(1.05, 0.78, in_) + 0.03 * exp(-in_ * in_ * 0.6)) * vec3(0.72, 0.9, 1.0) * (1.0 - (i == 0 ? cast_.g : cast_.b));
           }
-          spots_ *= c;
+          spots_ *= c * (1.0 - 0.6 * cast_.a);
+          c *= (1.0 - 0.82 * cast_.r) * (1.0 - 0.88 * cast_.a);
         #endif
         #ifdef SEA // månelyset som slipper ned gjennom flaten, i et nett som beveger seg
           c *= vLight + vec3(0.05, 0.135, 0.165) * uDeep * (0.22 + max(normalize(cross(dFdx(vWorld), dFdy(vWorld))).y, 0.0)) * (0.7 + 2.6 * pow(max(1.0 - abs(net) * 5.0, 0.0), 2.0)) * max(smoothstep(-24.0, 0.0, vWorld.y), 0.3);
@@ -658,6 +664,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #if PAINT == 1
           f *= 1.0 - 0.45 * uDay; // fargen på husene er et spor, og skal synes på avstand om dagen
         #endif
+        #ifdef DUNES
+          haze *= (1.0 - 0.8 * cast_.a) * (1.0 - 0.45 * cast_.r); // i mørket er det disen som lyser opp sanden, og den er borte i skyggen like ved
+        #endif
         c = mix(c, haze, f);
         #ifdef CROWN
           c *= smoothstep(0.0, 0.3, left_);
@@ -736,7 +745,7 @@ export function water() {
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise, uLamps;
-      uniform vec4 uLevels; uniform float uMoon;
+      uniform vec4 uLevels, uFires[14]; uniform float uMoon, uRich;
       varying vec3 vLight, vWorld; varying float vDeep;
       const vec3 MOON = vec3(${MOON.join(', ')});
       ${FINISH}
@@ -780,6 +789,22 @@ export function water() {
         vec3 deep = mix(vec3(0.05, 0.16, 0.15), vec3(0.012, 0.05, 0.075), min(vDeep, 1.0)) * air * (1.0 + 1.6 * wave.x);
         vec3 c = mix(deep, mirror, fresnel);
         float f = fogAmount(d);
+        float lit_ = 0.0;
+        // Ilden og lyskasterne står som lange, urolige striper i vannet.
+        if (uRich > 0.0 && uFires[0].w > 0.0) {
+          vec2 chop = texture2D(uNoise, vWorld.xz * 0.9 + uTime * vec2(0.03, -0.021)).rg + texture2D(uNoise, vWorld.zx * 1.7 + uTime * vec2(-0.027, 0.033)).ba - 1.0;
+          vec3 s = reflect(toPoint / d, normalize(vec3(wave.x * 0.05 + chop.x * 0.09, 1.0, wave.y * 0.05 + chop.y * 0.09)));
+          s.y = max(s.y, 0.02);
+          vec3 glow_ = vec3(0.0);
+          for (int i = 0; i < 14; i++) {
+            vec3 to = uFires[i].xyz - vWorld; float t = dot(to, s);
+            vec3 q = s * t - to; float across = dot(q.xz, q.xz);
+            float much = uFires[i].w * step(0.0, t) * exp(-across * 2.6 - q.y * q.y * 0.34);
+            glow_ += much * (i < 12 ? vec3(1.0, 0.43, 0.11) * uLevels.w : vec3(0.5, 0.72, 1.0));
+          }
+          glow_ *= uRich * (0.26 + 0.9 * fresnel) * (1.0 + 0.7 * chop.x);
+          c += glow_; lit_ = min(1.0, glow_.r + glow_.b);
+        }
         c = mix(c, uFogColour * (0.02 + vLight * 0.55), f);
         float thick = mix(0.5, 0.86, min(vDeep, 1.0));
         if (uMoon > 0.0) {
@@ -791,7 +816,7 @@ export function water() {
           gl_FragColor.rgb /= gl_FragColor.a; // like lyst som havet utenfor, også der du ser ned i dypet
           return;
         }
-        gl_FragColor = vec4(finish(c), max(mix(thick, 0.96, fresnel), f));
+        gl_FragColor = vec4(finish(c), max(max(mix(thick, 0.96, fresnel), f), lit_));
         #include <colorspace_fragment>
       }`,
   });

@@ -57,7 +57,7 @@ export class LeftBehind {
     this.traces = [];
     const goal = bane.things.find((t) => t.type === 'portal' && t.locked);
     const base = bane.things.find((t) => t.type === (bane.key === 'martins-kart' ? 'base' : 'start')) ?? bane.start();
-    const list = LEFT[bane.key];
+    const list = LEFT[bane.key]?.filter((t) => !quest.keeps?.has(t.kind)); // har du tatt den, ligger den der ikke når du kommer tilbake fra en bonusverden
     if (!list || (!goal && !list.some((t) => t.path || t.ahead))) return;
     const along = goal && list.some((t) => t.at) ? route(bane, base, goal) : [];
     if (goal && bane.key === 'martins-kart') this.gate = goal;

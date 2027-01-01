@@ -146,7 +146,7 @@ export class Water {
       const speed = p.clone().sub(was.at).divideScalar(delta);
       if (speed.length() > 25 || now.wait > 0) continue;
       if (this.under) { // bobler etter hånden når du svømmer
-        if (speed.length() > 1.6 && p.y < surface) { now.wait = AGAIN; this.spray.bubbles(p.x, p.y, p.z, surface, 3, speed); }
+        if (speed.length() > 1.6 && p.y < surface) { now.wait = AGAIN; this.spray.bubbles(p.x, p.y, p.z, surface, 3, speed); if (this.quiet <= 0) { this.quiet = 0.45; game.flat?.('tak-dyp', 0.4); } }
         continue;
       }
       const [low, high] = [Math.min(p.y, was.at.y), Math.max(p.y, was.at.y)];
@@ -166,7 +166,9 @@ export class Water {
     this.spray.burst(x, y, z, hard, push);
     if (this.quiet > 0) return;
     this.quiet = 0.15;
-    game.flat?.('plask', 0.25 + 0.75 * hard);
+    // Et tak er mykt og kommer ofte. Bare det som virkelig slår i vannet, plasker.
+    if (hard < 0.3) game.flat?.(this.under ? 'tak-dyp' : 'tak-over', 0.3 + 0.6 * hard);
+    else game.flat?.('plask', 0.25 + 0.75 * hard);
   }
 
   // Ringene rundt kroppen: tette og med skum når du er i fart, og rolige når du ligger stille.
