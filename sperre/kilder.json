@@ -1,5 +1,14 @@
 [
   {
+    "navn": "Lyden av havet, øya og lobbyen",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 117854 (klangfabrik), 145721 (Rmutt), 154655 (crcavol), 231438 (6polnic), 244765 (plymrphx), 369642 (SpliceSound), 384218 (felix.blume), 393819 (Kinoton), 423800 (klangfabrik), 480733 (craigsmith), 480838 (craigsmith), 482292 (richwise), 482848 (craigsmith), 493239 (Hashdemboii), 503667 (RavenWolfProds), 507091 (paulprit), 507093 (paulprit), 507094 (paulprit), 510236 (felix.blume), 532953 (nataliabm09), 561314 (jay_mar), 576593 (Nox_Sound), 628628 (el_boss), 705058 (felix.blume), 771130 (SpinOpel), 815116 (L.Finck), 817150 (craigsmith), 843241 (nicotep), 843242 (nicotep), 862995 (Valerie-Vivegnis)",
+    "lisens": "CC0",
+    "bevis": "Lisensen er sett på siden til hvert opptak 1.1.2027. vann.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/vann",
+    "filer": {
+      "verden/lyd": "dyp-stor-2.mp3 dyp-stor-3.mp3 dyp-stor.mp3 dyp-vrak-2.mp3 dyp-vrak-3.mp3 dyp-vrak.mp3 flate-slag-2.mp3 flate-slag-3.mp3 flate-slag.mp3 lob-liv-2.mp3 lob-liv-3.mp3 lob-liv.mp3 oy-palme-2.mp3 oy-palme-3.mp3 oy-palme.mp3 oy-taarn-2.mp3 oy-taarn-3.mp3 oy-taarn.mp3 sted-dyp.mp3 sted-flate.mp3 sted-lobby.mp3 sted-oy.mp3 tak-dyp-2.mp3 tak-dyp-3.mp3 tak-dyp-4.mp3 tak-dyp.mp3 tak-over-2.mp3 tak-over-3.mp3 tak-over-4.mp3 tak-over.mp3"
+    }
+  },
+  {
     "navn": "Lyden av romskipet, Endless halls og ruinbyen",
     "kilde": "Opptak fra freesound.org, klippet og satt sammen: 51158 (RutgerMuller), 104087 (RutgerMuller), 104350 (RutgerMuller), 117504 (klangfabrik), 117854 (klangfabrik), 131934 (mcpable), 166014 (amenhotepIV), 182359 (mrmccormack), 197147 (Yuval), 264889 (EpicWizard), 268909 (caoimhe_s1), 324641 (kangaroovindaloo), 325186 (kangaroovindaloo), 381645 (AlanCat), 389303 (AlanCat), 394124 (envirOmaniac2), 396533 (pavelvon), 416080 (davidlay1), 457294 (brunoboselli), 483225 (craigsmith), 496836 (hinchinbrook), 574100 (TRP), 577277 (TRP), 625616 (hannahbelle144), 663928 (davidnz), 777053 (kentspublicdomain). Resten er regnet ut fra bunnen av",
     "lisens": "CC0",
