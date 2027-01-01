@@ -4,9 +4,22 @@ import { later } from '../verden/senere.js';
 
 const own = (name) => `./lyd/${name}.mp3`;
 const FILES = { pust: '../verden/lyd/pust.mp3', hvisk: '../verden/lyd/hvisking.mp3' };
-for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag', 'skrik', 'skrik2', 'skrik3', 'sug', 'knas', 'negler', 'mumle', 'skudd', 'fnis', 'boing', 'spilledåse', 'dyp', 'smell', 'jakt1', 'jakt2', 'glefs', 'spytt', 'brus', 'plasma', 'plasmastor', 'plasmatreff', 'plasmasmell', 'lad', 'damp', 'klikk', 'nedslag', 'parade', 'lystreff', 'avvæpnet', 'nådestøt', 'bossfall', 'kjedetomgang', 'kjedegass', 'kjederus', 'kjedebitt', 'sverdsus', 'sverdhugg', 'eparade', 'etenn', 'espinn', 'elyn', 'sverdlad', 'sverdkling']) FILES[name] = own(name.replace('æ', 'ae').replace('å', 'aa').replace('ø', 'oe'));
-const TAKES = { slag: 4, dunk: 3, sjokk: 3, sverdsus: 4, sverdhugg: 4, eparade: 2 }; // de som høres ofte, finnes i flere utgaver
-for (const [name, count] of Object.entries(TAKES)) for (let i = 2; i <= count; i++) FILES[`${name}-${i}`] = own(`${name}-${i}`);
+for (const name of ['hyl', 'hyl2', 'hyl3', 'tramp', 'plask', 'dunk', 'knurr', 'pustnær', 'hjerte', 'slag', 'ambolt', 'hogg', 'shing', 'sjokk', 'evne', 'klask', 'sving', 'uhyre', 'sveip', 'sag', 'skrik', 'skrik2', 'skrik3', 'sug', 'knas', 'negler', 'mumle', 'skudd', 'fnis', 'boing', 'spilledåse', 'dyp', 'smell', 'jakt1', 'jakt2', 'glefs', 'spytt', 'brus', 'plasma', 'plasmastor', 'plasmatreff', 'plasmasmell', 'lad', 'damp', 'klikk', 'nedslag', 'parade', 'lystreff', 'avvæpnet', 'nådestøt', 'bossfall', 'kjedetomgang', 'kjedegass', 'kjederus', 'kjedebitt', 'sverdsus', 'eparade', 'etenn', 'espinn', 'elyn', 'sverdlad', 'sverdkling']) FILES[name] = own(name.replace('æ', 'ae').replace('å', 'aa').replace('ø', 'oe'));
+const TAKES = { slag: 4, ambolt: 3, hogg: 3, shing: 2, dunk: 3, sjokk: 3, sverdsus: 4, fsus: 4, ftreff: 4, fching: 3, fsyng: 3, eparade: 2 }; // de som høres ofte, finnes i flere utgaver
+for (const name of ['fsus', 'ftreff', 'fching', 'fsyng', 'fkraft', 'ftrekk']) FILES[name] = `../verden/lyd/${name}.mp3`; // sverdet, som også brukes i Build to survive
+for (const [name, count] of Object.entries(TAKES)) for (let i = 2; i <= count; i++) FILES[`${name}-${i}`] = FILES[name].replace('.mp3', `-${i}.mp3`);
+// Monstrene i The Colosseum har sine egne stemmer: [lyden de har i stedet, hvor sterk den er mot den gamle, og hvor dypt og lyst den kan spilles].
+const HOME = new Set(['arena', 'gladiator', 'bossjakt']);
+const WILD = { knurr: ['mknurr', 0.8, 0.8, 1.25], hyl2: ['mknurr', 0.95, 0.85, 1.3], hyl3: ['mfall', 1.5, 0.75, 1.25], uhyre: ['mbrol', 1, 0.7, 1.1], tramp: ['mtramp', 0.45, 0.8, 1.2], sving: ['msus', 0.85, 0.8, 1.2], hjerte: ['hjerte', 0.55, 0.9, 1.1] };
+const OWN = { mknurr: 4, mfall: 3, mbrol: 3, mtramp: 4, msus: 3, mvondt: 4, 'mtelle-stikk': 2, 'mtelle-sveip': 2, 'mtelle-tungt': 2, mpust: 1 };
+Object.assign(TAKES, OWN);
+const NEW = Object.entries(OWN).flatMap(([name, count]) => Array.from({ length: count }, (_, i) => (i ? `${name}-${i + 1}` : name)));
+for (const name of NEW) FILES[name] = own(name);
+const [NEAR, APART] = [7, 0.17]; // så nær må den være for at skrittene høres, i meter, og sekunder mellom hvert
+const trod = new WeakMap();
+const FAINT = 2200; // varsler som gjelder andre, mangler det lyse som betyr at det er deg
+const SORE = 0.35; // sekunder mellom hver gang det roper av et treff
+export const WARNS = { stikk: 0.48, sveip: 0.58, tungt: 0.68 }; // så lenge varer varslene. De slutter idet slaget kommer
 const last = {};
 function take(name) {
   if (!TAKES[name]) return name;
@@ -146,8 +159,9 @@ export class Voice {
     if (output.room) this.panner.connect(output.room); // etterklangen, se verden/klang.js
     this.wired = false; // se update
     this.loops = [];
-    this.loop('pust', this.breath);
-    later(() => { for (const name of Object.keys(FILES)) load(context, name).catch(() => {}); });
+    this.wild = HOME.has(bane?.key);
+    this.loop(this.wild ? 'mpust' : 'pust', this.breath);
+    later(() => { for (const name of Object.keys(FILES)) if (this.wild || !NEW.includes(name)) load(context, name).catch(() => {}); });
   }
 
   async loop(name, output) {
@@ -157,8 +171,57 @@ export class Voice {
 
   // Uten egen tonehøyde blir den litt ulik hver gang, så det samme ikke høres helt likt ut.
   async once(name, volume, output = this.filter, pitch = this.pitch * (0.95 + 0.1 * Math.random())) {
+    if (this.wild) {
+      if (name === 'slag' && output === this.filter) this.sore();
+      if (name === 'tramp' && !this.treads()) return null;
+      const other = WILD[name];
+      if (other) { name = other[0]; volume *= other[1]; pitch = Math.min(other[3], Math.max(other[2], pitch)); }
+    }
     const buffer = await load(this.context, take(name)).catch(() => null);
     return this.play(buffer, volume, output, pitch);
+  }
+
+  // Skal dette skrittet høres? De store høres alltid. Av de andre er det bare de nære, ikke for tett, og aldri oppå et varsel som gjelder deg.
+  treads() {
+    if (this.pitch < 0.62) return true;
+    const now = this.context.currentTime;
+    if (this.far > NEAR || now - (trod.get(this.context) ?? -9) < APART || this.output.warned?.()) return false;
+    trod.set(this.context, now);
+    return true;
+  }
+
+  // Det gjør vondt. Ikke for hvert treff når de kommer tett.
+  sore() {
+    const now = this.context.currentTime;
+    if (now - (this.cried ?? -9) < SORE) return;
+    this.cried = now;
+    this.once('mvondt', 0.7);
+  }
+
+  // Slaget begynner. I The Colosseum er det bare et lavt knurr, for det egentlige varselet kommer til slutt, se warn.
+  tells(name, volume = 1) { return this.once(this.wild ? 'knurr' : name, this.wild ? 0.55 * volume : volume); }
+
+  // De siste tidelene før slaget kommer. Alle varslene slutter likt, så du lærer å kjenne dem igjen. Gjelder det deg, viker musikken og publikum.
+  warn(kind, mine) {
+    // Det skal høres like godt om det står rett ved deg eller fire meter unna.
+    const pitch = 0.97 + 0.06 * Math.random();
+    if (mine) {
+      this.once(`mtelle-${kind}`, 1.9 * Math.min(2.2, 1 + 0.5 * Math.max(0, this.far - 1.6)), undefined, pitch);
+      this.output.danger?.(WARNS[kind] + 0.1);
+      return;
+    }
+    if (!this.dull) { this.dull = new BiquadFilterNode(this.context, { type: 'lowpass', frequency: FAINT }); this.dull.connect(this.filter); }
+    this.once(`mtelle-${kind}`, 0.35, this.dull, pitch);
+  }
+
+  // Slag nummer to og tre i et angrep: bare det siste av varselet.
+  async again(kind) {
+    const buffer = await load(this.context, take(`mtelle-${kind}`)).catch(() => null);
+    if (!buffer || this.stopped) return;
+    const source = new AudioBufferSourceNode(this.context, { buffer });
+    source.connect(new GainNode(this.context, { gain: 1.2 })).connect(this.filter);
+    source.start(0, Math.max(0, WARNS[kind] - 0.25));
+    this.output.danger?.(0.3);
   }
 
   // En lyd som er hentet et annet sted, for eksempel ordene til Mimicen i verden/mimic.js.
@@ -192,7 +255,7 @@ export class Voice {
     // Pusten går hele tiden. Er den for langt unna til å høres, kobles den fra, for retningen koster brillene noe også når det er stille.
     const breathes = present && this.far < (this.wired ? 22 : 19);
     if (breathes && !this.wired) { this.breath.connect(this.filter); this.wired = true; }
-    this.breath.gain.setTargetAtTime(breathes ? (chasing ? 1 : 0.6) : 0, now, 0.15);
+    this.breath.gain.setTargetAtTime(breathes ? (chasing ? 1 : 0.6) * (this.wild ? 0.7 : 1) : 0, now, 0.15);
     if (breathes || !this.wired) this.still = now;
     else if (now - this.still > 1.5) { this.breath.disconnect(); this.wired = false; }
   }

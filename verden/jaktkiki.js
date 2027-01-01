@@ -20,7 +20,8 @@ const CATCHES = [14, 2];      // meter igjen til porten når du begynner å hale
 const WAITS = 11;             // er han framme før deg, går han inn når du er så nær
 const TOUCH = 2.3;            // så nær er du når du nesten har henne
 const [FAST, TOP, SLOW] = [4.6, 9, 1.8]; // meter i sekundet: når du løper rett bak, det meste han klarer, og når han er godt foran og du skal få ta ham igjen. Han står aldri stille og venter
-const CROWDS = 0.4;           // kommer du opp på siden av ham eller forbi, stopper han. Han løper aldri etter deg
+const CROWDS = 0.4;           // kommer du opp på siden av ham eller forbi, løper han fra deg, så han alltid er først inn i porten (Peder 31.12.2026)
+const [SPURTS, SPURT] = [5, 11]; // så nær porten setter han inn en spurt om du er tett på, og så fort løper han da
 const [SKIPS, FURTHER] = [3.2, 14]; // og når han er ute av syne, står han så langt foran deg igjen, bak et hjørne om det finnes
 const GIVES = 5;              // står du stille så lenge, viser Mango vei i stedet
 const LOST = 20;              // er du så langt unna, begynner det på nytt der du er
@@ -194,8 +195,9 @@ export class Chase extends Runner {
     const keeps = THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(this.end - this.s, CATCHES[1], CATCHES[0]), CATCHES[1], CATCHES[0], ALMOST, AHEAD);
     let wants = THREE.MathUtils.clamp(this.yours + (keeps - ahead) * 1.5, SLOW, TOP);
     if (comes) wants = this.hold ? 0 : FAST;
-    else if (last || ahead < CROWDS) wants = 0; // du er kommet opp på siden av ham eller forbi
-    this.speed += (wants - this.speed) * Math.min(1, delta * 4);
+    else if (last) wants = 0;
+    else if (ahead < CROWDS || (this.end - this.s < SPURTS && ahead < ALMOST)) wants = SPURT;
+    this.speed += (wants - this.speed) * Math.min(1, delta * (wants === SPURT ? 9 : 4));
     this.s = Math.min(this.end, this.s + this.speed * delta);
     if (last && near < WAITS && !quest.bane.wallsBetween(head.x, head.z, this.gate.x, this.gate.z)) { this.leap(); return; }
     this.place(delta);

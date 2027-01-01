@@ -1,11 +1,12 @@
-// Takene: en hemmelig verden over skyene ved solnedgang. Bare de høyeste husene stikker opp. Portalen står øverst på parkeringshuset i ruinbyen.
+// Takene: en hemmelig verden på toppen av skyskraperne ved solnedgang. Du ser helt ned til gata, se storby.js. Portalen står øverst på parkeringshuset i ruinbyen.
 // Du svinger i krokene fra kranene, kjører heisen til vindusvaskeren, balanserer på en kranarm og blir blåst opp av en vifte.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { Height, Secret, finish, fling, pin, plate } from './hemmelig.js';
+import { Height, Secret, finish, disc, fling, pin, plate } from './hemmelig.js';
 import { sign } from './skilt.js';
+import { bigCity } from './storby.js';
 import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
-import { Shade, leafy, mist, rich } from './dagslys.js';
+import { Shade, leafy, rich } from './dagslys.js';
 import { Bits, Parrots, loadBeasts } from './dyr.js';
 import { grounded } from './underskygge.js';
 import { painted } from './maling.js';
@@ -16,7 +17,7 @@ import * as dress from './takpynt.js';
 const [WIDE, LONG] = [64, 82];
 const START = { x: 16, y: 33, turn: 0 };
 
-// Sola står rett over skyene i vest, og alt blir oransje og rosa.
+// Sola står lavt over elva i vest, og alt blir oransje og rosa.
 MOODS.tak = { low: [0.5, 0.2, 0.18], glow: [1.25, 0.42, 0.12], high: [0.1, 0.13, 0.36], sun: [3.1, 1.75, 0.95], soft: [0.46, 0.42, 0.58], way: [-0.8, 0.34, -0.5], thick: 0.0016 };
 
 // Husene du kan stå på: x0, x1, z0, z1, høyden på taket, hvor tykt det er, og hva det er.
@@ -47,9 +48,12 @@ const CHIMNEYS = [[25.4, 74.6, 14], [26.8, 74.8, 14], [38.6, 52.6, 14], [56.6, 4
 const VENTS = [[27.2, 61.8, 14], [38.8, 65.9, 14], [25.4, 40.2, 14], [17, 53, 12.6], [47.4, 54.6, 17], [26.4, 21.4, 19], [16.8, 21.2, 16], [36.2, 14.8, 26]];
 const DISHES = [[25.2, 62.4, 14, 0.5], [57, 54.4, 17, 2.4], [39, 31.4, 19, -0.8]];
 const PARASOLS = [[26.6, 68.6, 14], [48.6, 48.4, 17]];
+const LOUNGERS = [[25.8, 14, 67.4, -1.9], [25.9, 14, 69.8, -1.4], [47.6, 17, 47.4, 2.4], [29.4, 26, 13.6, -0.6]]; // solstolene: midten, høyden og hvilken vei de står
 const POLES = [[24.4, 76.6, 14], [39.6, 76.6, 14], [24.4, 60.4, 14], [27.3, 7.3, 26], [36.7, 7.3, 26], [36.7, 15.7, 26], [27.3, 15.7, 26]];
 const PLANK = { x0: 17.7, x1: 24.3, z0: 45.6, z1: 46.8, h0: 12.65, h1: 14.05, along: 'x', solid: false, thick: 0.2 };
 const STAIR = { x0: 12.6, x1: 14.2, z0: 31.8, z1: 40.2, h0: 16.05, h1: 12.65, along: 'z', solid: false, thick: 0.2 };
+// Stolpene i rekkverket, på hver side av trappa: x, z og høyden på trinnet.
+const RAILS = [STAIR.x0, STAIR.x1].map((x) => Array.from({ length: 7 }, (_, i) => [x, STAIR.z0 + 0.05 + (i / 6) * (STAIR.z1 - STAIR.z0 - 0.1), STAIR.h0 + (i / 6) * (STAIR.h1 - STAIR.h0)]));
 const LIFT = { x: 43, z: 48, wide: 3.6, deep: 5, low: 13.9, high: 17.1 };
 const FAN = { x: 32, z: 22.4, r: 1.5, up: 14.2 };
 
@@ -73,13 +77,23 @@ export function map() {
   const lift = { ...flat([LIFT.x - LIFT.wide / 2, LIFT.x + LIFT.wide / 2, LIFT.z - LIFT.deep / 2, LIFT.z + LIFT.deep / 2, LIFT.low, 0.4, 'heis']), moves: true };
   const bane = new Height({
     name: 'The rooftops', key: 'takene', wide: WIDE / 2, long: LONG / 2, kill: 6, roof: 44, open: [[4, 4, WIDE - 4, LONG - 4]], start: START,
-    pieces: [...PLACES.map(flat), ...CHIMNEYS.map(([x, z, h]) => flat([x - 0.45, x + 0.45, z - 0.45, z + 0.45, h + 1.8, 1.9, 'pipe'])), PLANK, STAIR, lift],
+    pieces: [...PLACES.map(flat), ...CHIMNEYS.map(([x, z, h]) => flat([x - 0.45, x + 0.45, z - 0.45, z + 0.45, h + 1.8, 1.9, 'pipe'])),
+      ...disc(37.3, 61.7, 1.85, 23.6, 3.1, 'tank').map(flat), ...PARASOLS.flatMap(([x, z, h]) => disc(x + 0.12, z, 1.3, h + 2.4, 0.5, 'duk').map(flat)), PLANK, STAIR, lift],
+    trunks: [
+      ...CHIMNEYS.map(([x, z, h]) => ({ x, z, r: 0.28, low: h + 1.7, top: h + 2.25, stand: true })),
+      ...PLACES.filter((p) => p[6] === 'bed').flatMap((p) => dress.stems(p, p[0]).filter((s) => s.high).map(({ x, z, high }) => ({ x, z, r: 0.08, low: p[4] - 0.1, top: p[4] + high - 0.1 }))),
+      ...DISHES.map(([x, z, h]) => ({ x, z, r: 0.5, low: h + 0.65, top: h + 1.45, stand: true })),
+      // Solstolene: setet og ryggen.
+      ...LOUNGERS.flatMap(([x, h, z, turn]) => [[0.25, 0.34, 0.3], [-0.6, 0.36, 0.9]].map(([out, r, top]) => ({ x: x + Math.sin(turn) * out, z: z + Math.cos(turn) * out, r, low: h, top: h + top, stand: true }))),
+    ],
     things: [{ type: 'portal', x: 16, y: 37, turn: 0, colour: 'varm', to: 'ruinbyen' }, { type: 'portal', x: 14, y: 4, turn: 2, colour: 'varm', to: 'ruinbyen' }],
   });
   // Stolper, rør og beina under vanntårnet. Høyere enn et hode når de du ikke skal klatre i.
   const post = (x, z, h) => pin(x, z, h - 0.2, h + 2.6);
   bane.plates.push(
-    ...[[35.6, 60.8], [39, 60.8], [39, 62.6], [35.6, 62.6], [22.4 + 0.07, 60.5], [39.6 + 0.07, 60.5], [24.2, 61.8], [37.8, 61.8], [35.4, 66.6], [36, 67.2], [25, 66], [25, 73.4], [39, 40]].map(([x, z]) => post(x, z, 14)),
+    ...RAILS.flatMap((line) => line.slice(1).map(([x, z, y], i) => plate([line[i][0], line[i][1]], [x, z], y - 0.1, line[i][2] + 0.95))),
+    ...[[35.6, 60.8], [39, 60.8], [39, 62.6], [35.6, 62.6]].map(([x, z]) => pin(x, z, 13.8, 20.6)),
+    ...[[22.4 + 0.07, 60.5], [39.6 + 0.07, 60.5], [24.2, 61.8], [37.8, 61.8], [35.4, 66.6], [36, 67.2], [25, 66], [25, 73.4], [39, 40]].map(([x, z]) => post(x, z, 14)),
     ...[...VENTS, ...DISHES, ...PARASOLS, ...POLES].map(([x, z, h]) => post(x, z, h)),
     post(35.4, 14.2, 26), post(28, 8.2, 26), post(27, 27.5, 19), post(26.4, 30.6, 19), post(12.6, 27.5, 16), post(16.6, 52.6, 12.6), post(56.6, 54.6, 17),
     ...[7.4, 12, 16.6].flatMap((x) => [post(x, 24.4, 16), post(x, 22.8, 16)]),
@@ -87,7 +101,7 @@ export function map() {
   );
   Object.assign(bane, { lift, air: 'tak' });
   bane.build = (renderer) => build(bane, renderer);
-  bane.chapter = (quest) => new Secret(quest, { hello: 'We are above\nthe clouds!', nuggets: NUGGETS, chest: { at: [30.6, 62.9], turn: 0.5 }, slings: { list: ROPES, ...bane.hooks }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
+  bane.chapter = (quest) => new Secret(quest, { hello: 'On top of the city!\nDare to look down?', far: 620, nuggets: NUGGETS, chest: { at: [30.6, 62.9], turn: 0.5 }, slings: { list: ROPES, ...bane.hooks }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
   return bane;
 }
 
@@ -110,53 +124,6 @@ function tick({ game, bane, secret, delta, under }) {
 const at = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 const lathe = (points, sides = 32) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), sides);
 
-// Husene lenger borte, som bare stikker toppen opp av skyene.
-const FAR = [[-34, 60, 16, 14, 17], [-22, 18, 12, 14, 24], [-52, 24, 20, 18, 13], [-40, -18, 16, 16, 30], [-8, -34, 18, 14, 21], [22, -46, 14, 14, 36], [48, -28, 18, 18, 24], [78, 0, 16, 20, 29], [92, 40, 20, 18, 18], [82, 74, 16, 16, 25], [60, 104, 18, 14, 16], [20, 116, 20, 16, 22], [-16, 98, 14, 16, 28], [-70, 78, 18, 18, 26], [-88, -10, 22, 18, 22], [118, -36, 22, 20, 34], [-60, -64, 20, 20, 22], [76, -84, 24, 22, 28]];
-
-// Skyene: en myk, bulkete flate som driver. Toppene fanger sola, og dalene er blå.
-function clouds() {
-  const g = new THREE.PlaneGeometry(1, 1, 190, 190).rotateX(-Math.PI / 2);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { // tettest i midten
-    const [a, b] = [p.getX(i) * 2, p.getZ(i) * 2];
-    p.setXYZ(i, WIDE / 2 + (a * 0.35 + 0.65 * a ** 3) * 240, 0, LONG / 2 + (b * 0.35 + 0.65 * b ** 3) * 240);
-  }
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uWay: { value: new THREE.Vector3(...MOODS.tak.way).normalize() } },
-    vertexShader: /* glsl */`
-      uniform float uTime; uniform vec3 uWay; varying vec3 vP; varying float vH, vLit;
-      float ball(vec2 q, float s) { // runde topper side om side
-        q *= s; vec2 c = floor(q), f = fract(q); float h = 0.0;
-        for (int i = -1; i < 2; i++) for (int j = -1; j < 2; j++) {
-          vec2 o = vec2(i, j); vec2 r = fract(sin(vec2(dot(c + o, vec2(12.7, 31.1)), dot(c + o, vec2(26.9, 18.3)))) * 4375.85);
-          float d = length(o + 0.2 + r * 0.6 - f); h = max(h, sqrt(max(0.0, 1.0 - d * d)) * (0.5 + 0.5 * r.x));
-        }
-        return h;
-      }
-      float high(vec2 q) { q += uTime * vec2(0.35, 0.12); return ball(q, 0.05) * 4.2 + ball(q + 9.0, 0.13) * 2.6 + ball(q, 0.3) * 1.0; }
-      void main() {
-        vec3 p = position; float h = high(p.xz), e = 1.6;
-        vec3 n = normalize(vec3(h - high(p.xz + vec2(e, 0.0)), e * 0.55, h - high(p.xz + vec2(0.0, e))));
-        vLit = dot(n, uWay); vH = h; p.y += h; vP = p;
-        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-      }`,
-    fragmentShader: /* glsl */`
-      uniform vec3 uWay; varying vec3 vP; varying float vH, vLit;
-      void main() {
-        float far = length(vP.xz - cameraPosition.xz), lit = smoothstep(-0.1, 0.8, vLit), top = smoothstep(2.6, 7.2, vH);
-        vec3 c = mix(vec3(0.05, 0.035, 0.14), vec3(0.42, 0.13, 0.2), top * 0.85 + 0.1);
-        c = mix(c, vec3(1.0, 0.42, 0.18), lit * (0.25 + 0.75 * top));
-        vec3 v = normalize(vP - cameraPosition); float sun = pow(max(dot(normalize(vec3(v.x, 0.0, v.z)), normalize(vec3(uWay.x, 0.0, uWay.z))), 0.0), 3.0);
-        c = mix(c, mix(vec3(0.42, 0.17, 0.2), vec3(1.0, 0.45, 0.17), sun), smoothstep(70.0, 230.0, far) * 0.9);
-        gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
-      }`,
-  }));
-  mesh.position.y = 0;
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
 async function build(bane, renderer) {
   const [plaster, paper, rust, planks, leaves, beasts] = await Promise.all([painted(), picture('by-betong', { renderer, along: 4 }), picture('by-rust', { renderer }), picture('tinghus-tre', { renderer, along: 4 }), picture('jungel-blader', { repeat: false, renderer }), loadBeasts()]);
   const group = new THREE.Group();
@@ -164,32 +131,31 @@ async function build(bane, renderer) {
   const [shadows, lit] = [[], []];
   const piles = { wood, gloss, glass, green };
   const mats = {
-    walls: rich(grit(plaster, { pale: 0, bright: 1.25 }), { relief: 0.004, worn: 0.12 }), roofs: rich(grit(paper, { pale: 0.8, bright: 1.45 }), { relief: 0.012, worn: 0.2 }),
+    walls: rich(grit(plaster, { pale: 0, bright: 1.25 }), { relief: 0.004, worn: 0.12 }), roofs: rich(grit(paper, { pale: 0.9, bright: 1.35 }), { relief: 0.003, worn: 0.12 }),
     iron: rich(grit(rust, { pale: 0.8, bright: 1.5, wet: 0.2 }), { relief: 0.01, worn: 0.15 }), wood: rich(grit(planks, { pale: 0, bright: 1.15 }), { relief: 0.02, worn: 0.12 }),
     gloss: rich(grit(painted(), { pale: 0, bright: 1.1, wet: 0.5 }), { relief: 0, worn: 0.1 }),
   };
   const [white, red, yellow, dark, rusty, teal] = [[0.95, 0.92, 0.88], [0.85, 0.2, 0.13], [1, 0.66, 0.1], [0.2, 0.21, 0.26], [0.5, 0.26, 0.2], [0.3, 0.6, 0.6]];
   // Et hus med vinduer på alle sidene. Noen har lys inne.
-  const house = ([x0, x1, z0, z1, h], tint, seed, { deep = 16, near = true } = {}) => {
-    const [cx, cz, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
+  const house = ([x0, x1, z0, z1, h], tint, seed) => {
+    const [cx, cz, w, d, deep] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 16];
     walls.box([cx, h - deep / 2 - 0.02, cz], [w, deep, d], { tint, under: false, scale: 0.12 });
-    if (near) dress.felt(roofs, shadows, [x0, x1, z0, z1, h], felts[seed - 1], seed);
-    else roofs.quad([x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], [0.9, 0.76, 0.72], null, 0.3);
+    dress.felt(roofs, shadows, [x0, x1, z0, z1, h], felts[seed - 1], seed);
+    walls.box([cx, h - deep, cz], [w + 1.1, 0.5, d + 1.1], { tint: tint.map((c) => c * 1.1), scale: 0.12 }); // gesimsen, der storby.js tar over
     walls.box([cx, h - 1.05, cz], [w + 0.5, 0.35, d + 0.5], { tint: tint.map((c) => c * 1.15), scale: 0.12 });
     for (const [ax, az, long, nx, nz] of [[cx, z1, w, 0, 1], [cx, z0, w, 0, -1], [x1, cz, d, 1, 0], [x0, cz, d, -1, 0]]) {
       const many = Math.round(long / 2.6);
       for (let row = 0; row < Math.floor(deep / 3.1); row++) for (let k = 0; k < many; k++) {
         const s = (k + 0.5) * (long / many) - long / 2;
         const y = h - 2.9 - row * 3.1;
-        if (y < 1.5) continue;
         const [x, z] = [ax + (nx ? 0 : s), az + (nz ? 0 : s)];
         const r = roll(seed * 7 + k * 3.7 + row * 11.3 + nx * 5 + nz * 9);
         const pane = [r > 0.6 ? 1 : 0, roll(r * 91), 0];
         const [hw, hh] = [0.62, 0.95];
         const q = (a, b, o) => [x + nx * o + (nz ? a * nz : 0), y + b, z + nz * o + (nx ? -a * nx : 0)];
-        if (near) walls.box(q(0, 0, 0), nx ? [0.24, hh * 2 + 0.3, hw * 2 + 0.3] : [hw * 2 + 0.3, hh * 2 + 0.3, 0.24], { tint: tint.map((c) => c * 1.2), scale: 0.12 });
+        walls.box(q(0, 0, 0), nx ? [0.24, hh * 2 + 0.3, hw * 2 + 0.3] : [hw * 2 + 0.3, hh * 2 + 0.3, 0.24], { tint: tint.map((c) => c * 1.2), scale: 0.12 });
         glass.quad(q(-hw, -hh, 0.14), q(hw, -hh, 0.14), q(hw, hh, 0.14), q(-hw, hh, 0.14), pane, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-        if (near) walls.box(q(0, -hh - 0.2, 0.12), nx ? [0.4, 0.12, hw * 2 + 0.5] : [hw * 2 + 0.5, 0.12, 0.4], { tint: tint.map((c) => c * 1.3), scale: 0.12 });
+        walls.box(q(0, -hh - 0.2, 0.12), nx ? [0.4, 0.12, hw * 2 + 0.5] : [hw * 2 + 0.5, 0.12, 0.4], { tint: tint.map((c) => c * 1.3), scale: 0.12 });
       }
     }
   };
@@ -200,12 +166,6 @@ async function build(bane, renderer) {
     // En lav kant på hjørnene, ikke der du skal hoppe.
     const [x0, x1, z0, z1, h] = p;
     for (const [a, b] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) walls.box([a + (a === x0 ? 0.3 : -0.3), h + 0.22, b + (b === z0 ? 0.3 : -0.3)], [0.6, 0.45, 0.6], { tint: paints[i].map((c) => c * 1.2), scale: 0.12 });
-  });
-  FAR.forEach(([x, z, w, d, h], i) => {
-    house([x - w / 2, x + w / 2, z - d / 2, z + d / 2, h], paints[(i * 3) % 7].map((c) => c * 0.8), i + 40, { deep: h, near: false });
-    if (i % 3 === 0) gloss.tube([x, h, z], [x, h + 9, z], 0.16, dark, 5);
-    else if (i % 3 === 1) { dress.tank(piles, [x - 2, h + 2.4, z + 1], 1.7, 2.6, i); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) gloss.rod([x - 2 + a * 1.2, h, z + 1 + b * 1.2], [x - 2 + a * 1.2, h + 2.5, z + 1 + b * 1.2], 0.1, dark, 4); }
-    else walls.box([x + 2, h + 1.4, z - 1], [w * 0.4, 2.8, d * 0.4], { tint: paints[i % 7].map((c) => c * 0.75), scale: 0.12 });
   });
   const slab = (pile, [x0, x1, z0, z1, h, thick], tint, more) => pile.box([(x0 + x1) / 2, h - thick / 2, (z0 + z1) / 2], [x1 - x0, thick, z1 - z0], { tint, ...more });
   // En fagverksbjelke: fire rør og kryss mellom dem.
@@ -249,7 +209,9 @@ async function build(bane, renderer) {
   const down = Math.atan2(3.4, 8.4);
   iron.box([13.4, 14.27, 36], [1.6, 0.12, 9.06], { tint: [0.7, 0.5, 0.42], turn: new THREE.Matrix4().makeRotationX(down) });
   for (let k = 0; k < 17; k++) iron.box([13.4, 16.05 - k * 0.2125, 31.9 + k * 0.52], [1.6, 0.07, 0.22], { tint: [0.95, 0.7, 0.5] });
-  for (const s of [-0.8, 0.8]) gloss.rod([13.4 + s, 17, 31.8], [13.4 + s, 13.6, 40.2], 0.04, dark, 6);
+  // Rekkverket står på stolper, med en stang til midt på.
+  for (const [x, z, y] of RAILS.flat()) gloss.rod([x, y - 0.12, z], [x, y + 0.98, z], 0.035, dark, 6);
+  for (const line of RAILS) for (const up of [0.5, 0.95]) gloss.rod([line[0][0], line[0][2] + up, line[0][1]], [line.at(-1)[0], line.at(-1)[2] + up, line.at(-1)[1]], up > 0.9 ? 0.04 : 0.025, dark, 6);
   // Krana på hustaket i øst: tårn, førerhus, motvekt og vaiere. Den andre bærer krokene over den første gata.
   truss([52.2, 17, 44], [52.2, 17.01, 45.4], 1.4, 0.1, yellow);
   for (const [a, b] of [[51.4, 42.4], [53, 42.4], [53, 44], [51.4, 44]]) gloss.tube([a, 17, b], [a, 27, b], 0.09, yellow, 12);
@@ -285,7 +247,7 @@ async function build(bane, renderer) {
   for (const [x, z, h] of VENTS) dress.vent(piles, shadows, [x, h, z], 1);
   for (const [x, z, h, turn] of DISHES) dress.dish(piles, shadows, [x, h, z], turn);
   for (const [k, [x, z, h]] of PARASOLS.entries()) dress.parasol(piles, shadows, [x, h, z], k ? teal : red);
-  for (const [x, y, z, turn, tint] of [[25.8, 14, 67.4, -1.9, red], [25.9, 14, 69.8, -1.4, teal], [47.6, 17, 47.4, 2.4, red], [29.4, 26, 13.6, -0.6, yellow]]) dress.lounger(piles, shadows, [x, y, z], turn, tint);
+  for (const [k, [x, y, z, turn]] of LOUNGERS.entries()) dress.lounger(piles, shadows, [x, y, z], turn, [red, teal, red, yellow][k]);
   for (const [x, z, h] of POLES) { gloss.tube([x, h, z], [x, h + 3.1, z], 0.05, dark, 12); gloss.add(new THREE.SphereGeometry(0.08, 12, 8), at(x, h + 3.12, z), yellow); shadows.push({ at: [x, h, z], wide: [0.06, 0.06], round: 1, soft: 0.2 }); }
   for (const [a, b, sag] of [[[24.4, 17, 76.6], [39.6, 17, 76.6], 0.8], [[39.6, 17, 76.6], [39.02, 19.4, 62.6], 1.2], [[24.4, 17, 76.6], [24.4, 17, 60.4], 0.8], [[27.3, 29, 15.7], [27.3, 29, 7.3], 0.5], [[27.3, 29, 7.3], [36.7, 29, 7.3], 0.6], [[36.7, 29, 7.3], [36.7, 29, 15.7], 0.5]]) lit.push(...dress.bulbs(gloss, a, b, sag));
   // Antenner, piper og tøy på snor.
@@ -298,8 +260,7 @@ async function build(bane, renderer) {
   const meshes = { walls: walls.mesh(mats.walls), roofs: roofs.mesh(mats.roofs), iron: iron.mesh(mats.iron), wood: wood.mesh(mats.wood), gloss: gloss.mesh(mats.gloss) };
   const plants = green.mesh(leafy(leaves, { bright: 1.7, sway: 0.8 }));
   dress.shine(group, lit);
-  const sea = clouds();
-  group.add(...Object.values(meshes), glass.mesh(dress.panes(MOODS.tak.way)), plants, grounded(shadows), sea, mist(7.2, [WIDE / 2, LONG / 2], 130, [0.7, 0.32, 0.3], 0.12));
+  group.add(...Object.values(meshes), glass.mesh(dress.panes(MOODS.tak.way)), plants, grounded(shadows), ...bigCity(PLACES.filter((p) => p[6] === 'hus')));
   // Heisen til vindusvaskeren: en kurv i to vaiere.
   const basket = new Pile();
   basket.box([0, -0.12, 0], [LIFT.wide, 0.2, LIFT.deep], { tint: [0.75, 0.75, 0.78] });
@@ -318,17 +279,17 @@ async function build(bane, renderer) {
   put(['HOLD ON', 'TO YOUR HAT'], { kind: 'metall', wide: 2, high: 0.9, board: '#b3261c', ink: '#fff0d8', bright: 0.9 }, [35.2, 20, 21.4], 0);
   put(['PIGEONS', 'ONLY'], { wide: 1.5, high: 0.7, board: '#e9dcc0', ink: '#3c5a5a', bright: 0.9 }, [12, 13.5, 45], 0.2);
   put(['HOTEL APE'], { kind: 'lys', wide: 7, high: 1.4, board: '#2a2340', ink: '#ff9d5c', bright: 1.1 }, [32, 24.2, 16.14]);
-  // Sola, stor og lav over skyene.
-  const [sx, sy, sz] = new THREE.Vector3(...MOODS.tak.way).setY(0.16).normalize().multiplyScalar(225).toArray();
-  for (const [size, tint] of [[230, [0.55, 0.22, 0.07]], [62, [1.5, 0.75, 0.3]], [26, [3, 2.2, 1.2]]]) {
+  // Sola, stor og lav over elva, bak alle husene.
+  const [sx, sy, sz] = new THREE.Vector3(...MOODS.tak.way).setY(0.13).normalize().multiplyScalar(520).toArray();
+  for (const [size, tint] of [[530, [0.5, 0.2, 0.06]], [143, [1.5, 0.75, 0.3]], [58, [3, 2.2, 1.2]]]) {
     const sun = look.billboards([{ place: [WIDE / 2 + sx, sy, LONG / 2 + sz, 0], size: [size, size], tint: [...tint, 0] }], look.halo());
     sun.renderOrder = 11; // etter himmelen
     group.add(sun);
   }
   // Lamper på kantene og de røde lysene på antennene.
   const glow = (spots, tint, size) => group.add(look.billboards(spots.map((p) => ({ place: [...p, 0], size: [size, size], tint: [...tint, 0] })), look.halo()));
-  glow([[35.4, 30, 14.2], [52.2, 29.2, 43.2], ...FAR.filter((_, i) => i % 3 === 0).map(([x, z, , , h]) => [x, h + 9, z])], [1.6, 0.16, 0.08], 2.2);
-  const birds = new Parrots(beasts, [[8.2, 15, 42.4], [10.4, 15, 44.6], [13, 12.6, 42], [24.6, 14, 39], [39.4, 14, 60.6], [47, 17, 55], [57, 17, 41], [26, 19, 21], [17, 16, 31], [36, 26, 8], [49.55, 17.5, 20], [33, 14, 40]], 7, { coat: 'due', call: 'vinger', size: 0.8 });
+  glow([[35.4, 30, 14.2], [52.2, 29.2, 43.2]], [1.6, 0.16, 0.08], 2.2);
+  const birds = new Parrots(beasts, [[8.2, 15, 42.4], [10.4, 15, 44.6], [13, 12.6, 42], [24.6, 14, 39], [39.4, 14, 60.6], [47, 17, 55], [57, 17, 41], [26, 19, 21], [17, 16, 31], [36, 26, 8], [49.55, 17.5, 20], [33, 14, 40]], 7, { coat: 'due', call: 'vinger-2', size: 0.8 });
   group.add(birds.group);
   const bits = new Bits([[0.6, 0.55, 0.5], [0.4, 0.38, 0.36]], { size: 0.03 });
   group.add(bits.mesh);
@@ -342,7 +303,6 @@ async function build(bane, renderer) {
 
   const shade = renderer ? new Shade(renderer, Object.values(meshes).map((m) => ({ geometry: m.geometry })), new THREE.Vector3(32, 16, 42), MOODS.tak.way, 50) : null;
   const world = await finish(bane, renderer, group, { mood: 'tak', fog: [0.6, 0.36, 0.34], dispose: () => shade?.dispose(), update: (delta) => {
-    sea.material.uniforms.uTime.value += delta;
     birds.update(delta, bane.game);
     fan.rotation.y += delta * 14;
     lift.position.set(LIFT.x, bane.lift.h0, LIFT.z);

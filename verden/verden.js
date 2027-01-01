@@ -17,6 +17,7 @@ import { buildShip, holo } from './skip.js';
 import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
 import { buildDeep, loadDeep } from './dypet.js';
+import { buildFar } from './havfjernt.js';
 import { Sleeper } from './sovende.js';
 import { guide } from './veiviser.js';
 import { isMade, madeRooms } from './gulerom.js';
@@ -475,9 +476,11 @@ function buildLamps(bane, set) {
   return out;
 }
 
-const portalPlace = (bane, t) => { const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]; return [x, bane.groundAt(x, z) - bane.deepAt(x, z) + middleOf(bane), z]; };
+const portalPlace = (bane, t) => { const [x, z] = [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]; return [x, bane.groundAt(x, z) - bane.deepAt(x, z) + middleOf(bane), z - backOf(bane)]; };
 // Midten av portalen over gulvet. Under vann er den større, så den fyller porten.
-function middleOf(bane) { return bane.sea ? 2.5 : 1.22; }
+function middleOf(bane) { return bane.sea ? 1.95 : 1.22; }
+// I havet står portalen bak dørene og under buen, så den aldri dekker perlene, se sjodor.js.
+const backOf = (bane) => (bane.sea ? 1.4 : 0);
 
 // Et kart over lampene i taket. Vannet bruker det til å speile dem.
 function lampMap(bane) {
@@ -555,6 +558,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   const lampsHere = bane.things.filter((t) => t.type === 'lampe' && t.mode !== 'odelagt').map((t) => ({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL, rgb: LAMP_COLOURS[t.colour].rgb, group: lampGroup(t) }));
   const rooms = bane.glows ? await Promise.all(['gulerom', 'kjeller'].map((name) => madeRooms(name, renderer, pictures, lampsHere, behind))) : [];
   const made = rooms.length && rooms.every(Boolean) ? rooms : null;
+  if (bane.airy) parts.done = (x, y) => bane.airy(x, y); // hallene på romskipet tegnes av jaktmaskin.js
   if (made) {
     parts.done = (x, y) => isMade(bane.floorAt(x, y));
     for (const g of bane.glows) light.sources.push({ ...g, group: STEADY, down: null, reach: g.under ? 6 : 9, soft: 2, corners: [[0, 0]] });
@@ -590,7 +594,7 @@ export async function buildWorld(bane, renderer, behind = false) {
     const low = bane.groundAt(x, z) - bane.deepAt(x, z);
     if (t.type === 'portal' && !t.gate) { // de i hallen tegnes av portalhall.js
       const { rgb } = LAMP_COLOURS[t.colour];
-      const item = { place: [x, low + middleOf(bane), z, doors.seed(t.to, Math.random())], size: bane.sea ? [4.4, 5.8] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : 0] };
+      const item = { place: [x, low + middleOf(bane), z - backOf(bane), doors.seed(t.to, Math.random())], size: bane.sea ? [3.7, 4.0] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : 0] };
       if (t.locked || sealed(t)) {
         const mesh = look.billboards([item], doors);
         locked.set(t, { mesh, shut: 1, opening: false });
@@ -634,7 +638,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   }
   if (bane.floor.includes(GRASS)) { group.add(...buildOutdoors(parts, bane, set)); furnish(parts, bane); if (bane.belongings) group.add(placeBelongings(parts, bane, await loadBelongings())); }
   if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane, await loadDeep()));
-  if (bane.sleeper) { bane.asleep = await Sleeper.make(bane); group.add(bane.asleep.kraken.root); }
+  if (bane.sleeper) { bane.asleep = await Sleeper.make(bane); group.add(bane.asleep.kraken.root, bane.asleep.edge, ...buildFar(bane, (await loadDeep()).shapes)); }
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
   const fittings = bane.fittings ? await buildFittings(bane, light, renderer) : null;
   if (fittings) group.add(fittings.group);
@@ -813,7 +817,9 @@ export async function buildWorld(bane, renderer, behind = false) {
         power.level += ((power.out > 0 ? 0.03 : 1) - power.level) * Math.min(1, delta * (power.out > 0 ? 9 : 3));
       }
       this.dark = power.level < 0.3 && !safe;
-      const fire = 0.88 + 0.07 * Math.sin(time * 5.1) + 0.05 * Math.sin(time * 7.7 + 1);
+      const { dimmed = 0 } = this; // entreen i arenaen demper lyset, se entre.js
+      if (dimmed > 0.002) look.shared.uAmbient.value.multiplyScalar(1 - 0.75 * dimmed);
+      const fire = (1 - 0.84 * dimmed) * (0.88 + 0.07 * Math.sin(time * 5.1) + 0.05 * Math.sin(time * 7.7 + 1));
       look.shared.uLevels.value.set(...(safe ? [1, 1, 1] : [1, flicker[0].level, flicker[1].level].map((l) => l * power.level * fed)), fire);
     },
     dispose() {

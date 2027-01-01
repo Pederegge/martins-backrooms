@@ -22,6 +22,8 @@ const mouth = new THREE.Vector3();
 // Hvert høydepunkt i kampen har sin egen vibrasjon: [styrke, millisekunder, pause etterpå].
 const JOLTS = {
   parade: [[1, 40, 25], [1, 70]],
+  hammer: [[1, 60, 14], [0.6, 45, 18], [0.35, 45, 24], [0.2, 60]], // et tungt slag: smellet, og så dirrer det i skaftet
+  hogg: [[0.85, 45, 12], [0.35, 55]],
   lystreff: [[1, 130, 20], [0.35, 70, 20], [0.35, 70]],
   avvæpnet: [[1, 90, 60], [0.6, 60, 70], [0.35, 40]],
   nådestøt: [[0.35, 140], [1, 320]],
@@ -288,7 +290,7 @@ export class ScareGame extends Game {
       if (this.quest) this.quest.lose(true);
       else this.loseSkills();
       this.onDeath();
-      this.world.arena?.react('tapt');
+      this.world.arena?.react(this.quest?.chapter?.styled && this.quest.lives > 0 ? 'falt' : 'tapt');
       this.place(this.quest?.chapter?.revives?.() ?? this.bane.start());
       this.body.position.y = this.low;
       this.body.updateMatrixWorld(true);

@@ -1,7 +1,7 @@
 // Showet på catwalken: apene kommer fram én og én i ting fra den store butikken, snur seg, poserer og går tilbake.
 // Du kan be dem stå stille så lenge du vil, gå rett til den neste, eller prøve det samme på din egen ape. Ingenting haster, og det står ingen priser her.
 // Er du i et rom med venner, går en av dem sammen med deg når det er din tur, i det den har på seg nå. Dere slår hendene sammen forrest.
-// Broen, lysene og publikum er i catwalk.js. Rommet og knappene er i butikkrom.js.
+// Broen, lysene og kameraene er i catwalk.js, og positurene i poseringer.js. Rommet og knappene er i butikkrom.js.
 import * as THREE from 'three';
 import { chosenApe } from '../monstre/valgt.js';
 import { Chimp, loadApes } from './ape.js';
@@ -10,11 +10,13 @@ import { FIGURES, figureOf } from './figurer.js';
 import { lookOf } from './gjest.js';
 import { hatOff, putHat } from './hatter.js';
 import { limelight } from './lysramme.js';
+import { POSES, handAt } from './poseringer.js';
 import { live, takeOff, wear } from './pynt-paa.js';
 import { goodOf, partsIn } from './varer.js';
 
 const [WALK, RUSH] = [1.45, 2.3];       // meter i sekundet for en ape på en meter, fram og tilbake
 const STAND = 7;                        // sekunder forrest
+const HELD = 2.4;                       // og i hver positur
 const CLEAR = -1.6;                     // når den som går tilbake, er så langt inne, kan den neste komme
 const BEHIND = -LONG - 0.95;            // der de venter, bak forhenget
 const ASIDE = 0.3;                      // så langt til siden de går når de møtes
@@ -28,14 +30,6 @@ const smooth = (k) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3
 const pack = (id) => ({ row: 'set', id, goods: partsIn(id).filter((g) => g.slot !== 'build').map((g) => g.id) });
 const one = (...goods) => ({ row: goodOf(goods[0]).slot, id: goods[0], goods });
 const LOOKS = () => [pack('godteri'), one('ninja', 'band'), pack('robot'), one('drage', 'stjernebriller'), one('frosk', 'and'), one('romfarer', 'stjerner'), one('pels-lava', 'lava'), pack('pirat'), one('gull', 'gullhender'), one('pels-frost', 'is'), one('skjelett', 'salamander'), one('pels-rainbow', 'regnbue', 'briller')];
-
-// Hvor hendene er i hver positur, sett fra apen, når den har stått så lenge.
-const POSES = [
-  (t) => ({ L: [0.34, 0.98 + 0.05 * Math.sin(t * 7), 0.1], R: [-0.34, 0.42, 0.2] }),                         // vinker
-  () => ({ L: [0.36, 0.86, 0.02], R: [-0.36, 0.86, 0.02] }),                                                    // viser musklene
-  (t) => ({ L: [0.3, 0.44, 0.2], R: [-0.24, 1.02 + 0.03 * Math.sin(t * 5), 0.16] }),                         // peker opp
-  () => ({ L: [0.5, 0.62, 0.1], R: [-0.5, 0.62, 0.1] }),                                                        // armene ut
-];
 
 export class Parade {
   constructor(room) {
@@ -142,7 +136,7 @@ export class Parade {
       moving = true;
       w.z = Math.min(0, w.z + delta * WALK * (w.fast ? 1.8 : 1));
       w.x = w.mate ? 0 : -ASIDE * smooth((-3.6 - w.z) / 1.4);
-      if (w.z === 0) { Object.assign(w, { phase: 'stand', time: 0 }); room.cheer(); room.walk.shoot(3); this.load(); }
+      if (w.z === 0) { Object.assign(w, { phase: 'stand', time: 0 }); room.walk.shower(5); this.load(); }
     } else if (w.phase === 'back') {
       moving = true;
       w.z -= delta * RUSH * (w.fast ? 1.35 : 1) * smooth(0.25 + w.time * 0.6);
@@ -172,8 +166,9 @@ export class Parade {
     me.root.scale.setScalar(size);
     let hands = null;
     if (w.phase === 'stand') {
-      const pose = POSES[(w.pose + (w.time > 4.9 ? 1 : 0)) % POSES.length](w.time);
-      hands = Object.fromEntries(Object.entries(pose).map(([side, p]) => [side, me.spot(...p.map((v) => v * size))]));
+      const { L, R, hop = 0 } = POSES[(w.pose + 3 * Math.floor(w.time / HELD) + (beside > 0 ? 1 : 0)) % POSES.length](w.time);
+      me.ground += hop * size;
+      hands = Object.fromEntries(Object.entries({ L, R }).map(([side, p]) => [side, handAt(me, p, size)]));
       if (w.armed) hands.R = Object.assign(me.spot(-0.42 * size, 0.42 * size, 0.3 * size), { way: me.spot(-0.6, -1, 0.4).sub(me.spot(0, 0, 0)).normalize() });
       if (beside && w.time < 2.2) {
         // Dere slår hendene sammen, og holder dem oppe litt.
@@ -182,7 +177,7 @@ export class Parade {
         room.show.localToWorld(at);
         const near = ['L', 'R'].sort((a, b) => me.spot(a === 'L' ? 0.3 : -0.3, 0.6, 0, to).distanceTo(at) - me.spot(b === 'L' ? 0.3 : -0.3, 0.6, 0, to).distanceTo(at))[0];
         hands = { [near]: at.clone() };
-        if (!w.clapped && up === 1) { w.clapped = true; room.game.sound?.once('klapp'); room.walk.shoot(1); }
+        if (!w.clapped && up === 1) { w.clapped = true; room.game.sound?.once('klapp'); }
       }
       if (this.still) hands = w.armed ? { R: hands.R } : null;
     }

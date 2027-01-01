@@ -1,11 +1,92 @@
 [
   {
+    "navn": "Lyden av den store jungelen: insekter, fugler, frosker, vind og vann",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 22604 (martypinso), 163115 (agarwalkunal), 188195 (SpliceSound), 192361 (jamesrodavidson), 278872 (Sandermotions), 318064 (ceich93), 330967 (deleted_user_2104797), 347557 (Kinoton), 353173 (ivolipa), 354132 (betterchinese), 398734 (Anthousai), 407583 (felix.blume), 408048 (felix.blume), 414671 (zouzmusic), 465697 (Breviceps), 501741 (DavidLamhauge), 518799 (Mateusz_Chenc), 528067 (laughatlantic), 528250 (csaszi), 535066 (derjuli), 554651 (HMTSCCSound), 563571 (Cinetony), 653742 (nonamethefish), 653743 (nonamethefish), 682102 (denkmal), 724054 (paulprit). Resten er regnet ut fra bunnen av",
+    "lisens": "CC0",
+    "bevis": "Alle kom fra søk på freesound.org begrenset til CC0 31.12.2026, og hver rad er merket med lisensen. Sidene til opptakene er ikke åpnet hver for seg. stedet.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/jungelen/stedet",
+    "filer": {
+      "verden/lyd": "jun-bakke.mp3 jun-frosk-2.mp3 jun-frosk-3.mp3 jun-frosk-4.mp3 jun-frosk.mp3 jun-frukt-2.mp3 jun-frukt-3.mp3 jun-frukt.mp3 jun-fugl-a-2.mp3 jun-fugl-a-3.mp3 jun-fugl-a-4.mp3 jun-fugl-a.mp3 jun-fugl-b-2.mp3 jun-fugl-b-3.mp3 jun-fugl-b-4.mp3 jun-fugl-b.mp3 jun-kast-2.mp3 jun-kast-3.mp3 jun-kast.mp3 jun-knak-2.mp3 jun-knak-3.mp3 jun-knak.mp3 jun-krone.mp3 jun-lagune.mp3 jun-morgen-2.mp3 jun-morgen.mp3 jun-natt.mp3 jun-nattdyr-2.mp3 jun-nattdyr-3.mp3 jun-nattdyr-4.mp3 jun-nattdyr.mp3 jun-topp.mp3 jun-vinge-2.mp3 jun-vinge-3.mp3 jun-vinge-4.mp3 jun-vinge.mp3"
+    }
+  },
+  {
+    "navn": "Lianer, bark, løv, landinger og sopp i den store jungelen",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 254735 (jergonda), 273530 (Raulitoto), 319208 (worthahep88), 347557 (Kinoton), 388307 (isbeorn), 405705 (apinasaundi), 464125 (takeabeat), 516923 (mariethompson), 518799 (Mateusz_Chenc), 521587 (Fission9), 532130 (j1987), 547862 (gear_clinkz), 734609 (Vrymaa), 827322 (qubodup). Resten er regnet ut fra bunnen av",
+    "lisens": "CC0",
+    "bevis": "Alle er CC0 på freesound.org, sett 31.12.2026 på siden til opptaket eller i søk begrenset til CC0. Hvilken av delene står ved hvert opptak i kilder.txt. bevegelse.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/jungelen/bevegelse",
+    "filer": {
+      "verden/lyd": "bark-grep-2.mp3 bark-grep-3.mp3 bark-grep-4.mp3 bark-grep.mp3 gren-land-2.mp3 gren-land-3.mp3 gren-land-4.mp3 gren-land.mp3 liane-grep-2.mp3 liane-grep-3.mp3 liane-grep-4.mp3 liane-grep.mp3 liane-slipp-2.mp3 liane-slipp-3.mp3 liane-slipp-4.mp3 liane-slipp.mp3 liane-stram-2.mp3 liane-stram-3.mp3 liane-stram-4.mp3 liane-stram.mp3 lov-sveip-2.mp3 lov-sveip-3.mp3 lov-sveip-4.mp3 lov-sveip.mp3 mose-land-2.mp3 mose-land-3.mp3 mose-land-4.mp3 mose-land.mp3 orevind.mp3 sopp-sprett-2.mp3 sopp-sprett-3.mp3 sopp-sprett-4.mp3 sopp-sprett.mp3"
+    }
+  },
+  {
+    "navn": "Trommelagene og merkene i musikken i The Colosseum",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 218890 (qubodup), 329515 (LPA134), 350414 (bevibeldesign), 464125 (takeabeat), 481787 (Crinkem), 512177 (Metamorphose), 530209 (Richard27), 546402 (szegvari), 556714 (NachtmahrTV), 593489 (Scottrex05), 669719 (vestibule-door), 784156 (loganzsound), 841804 (OOF9), 844329 (NahuelMartinez), 883375 (CaveDwellerFan26). Trommene er fra VCSL (Versilian Studios) og Virtuosity Drums på GitHub, begge CC0",
+    "lisens": "CC0",
+    "bevis": "Lisensen er sett på siden til hvert opptak 31.12.2026. colosseum.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/colosseum/musikk",
+    "filer": {
+      "verden/lyd/puls": "arena-bolge.mp3 arena-bunn.mp3 arena-inn.mp3 arena-krig1.mp3 arena-krig2.mp3 arena-krig3.mp3 arena-seier.mp3 arena-siste.mp3 arena-tap.mp3"
+    }
+  },
+  {
+    "navn": "Publikum og vinden i The Colosseum",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 197435 (Yuval), 199282 (qubodup), 264378 (HowardV), 264499 (noah0189), 265538 (Refrain), 386560 (laptaper), 449915 (jonsept), 452484 (kyles), 462654 (vhschool2019), 464125 (takeabeat), 557189 (Julien_Matthey), 678538 (mglennsound), 763812 (ShangusBurger), 763813 (ShangusBurger), 763816 (ShangusBurger), 763820 (ShangusBurger), 763823 (ShangusBurger), 763828 (ShangusBurger), 763829 (ShangusBurger), 763830 (ShangusBurger), 763833 (ShangusBurger), 763834 (ShangusBurger), 763835 (ShangusBurger), 763838 (ShangusBurger), 763842 (ShangusBurger), 763855 (ShangusBurger), 763857 (ShangusBurger), 763858 (ShangusBurger), 763866 (ShangusBurger), 763867 (ShangusBurger), 763868 (ShangusBurger), 763869 (ShangusBurger), 763870 (ShangusBurger), 763873 (ShangusBurger), 763874 (ShangusBurger), 763875 (ShangusBurger), 763876 (ShangusBurger), 763881 (ShangusBurger), 763882 (ShangusBurger), 763883 (ShangusBurger), 763895 (ShangusBurger), 763896 (ShangusBurger), 763897 (ShangusBurger), 784295 (dilly_deelin)",
+    "lisens": "CC0",
+    "bevis": "Lisensen er sett på siden til hvert opptak 31.12.2026. publikum.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/colosseum/publikum",
+    "filer": {
+      "verden/lyd": "atmos-vind.mp3 pub-buu-2.mp3 pub-buu-3.mp3 pub-buu.mp3 pub-eksplo-2.mp3 pub-eksplo.mp3 pub-gisp-2.mp3 pub-gisp-3.mp3 pub-gisp.mp3 pub-hei-2.mp3 pub-hei-3.mp3 pub-hei-4.mp3 pub-hei.mp3 pub-jubel-2.mp3 pub-jubel-3.mp3 pub-jubel-4.mp3 pub-jubel.mp3 pub-latter-2.mp3 pub-latter-3.mp3 pub-latter.mp3 pub-murr.mp3 pub-ooh-2.mp3 pub-ooh-3.mp3 pub-ooh-4.mp3 pub-ooh.mp3 pub-pust.mp3 pub-stamp.mp3 pub-varm.mp3 pub-vill.mp3"
+    }
+  },
+  {
+    "navn": "Stemmene, skrittene og varslene til monstrene i The Colosseum",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 179341 (lolamadeus), 194870 (toadie), 194871 (toadie), 257858 (tompallant), 365142 (gibarroule), 383490 (Daphne_in_Wonderland), 385912 (Pól), 388307 (isbeorn), 397236 (black_trillium), 401820 (Mystikuum), 507470 (Danjocross), 516923 (mariethompson), 536187 (IENBA), 538697 (bruno.auzet), 581156 (ChunaawChika09), 629942 (kyles), 667283 (alegemaate), 680733 (nifvimp), 680735 (nifvimp), 685761 (jlseagull), 693564 (schots), 740195 (el_boss), 830862 (Sheyvan), 844329 (NahuelMartinez), 849186 (Diim_1). Resten er regnet ut fra bunnen av",
+    "lisens": "CC0",
+    "bevis": "Lisensen er sett på siden til hvert opptak 31.12.2026. monstre.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/colosseum/monstre",
+    "filer": {
+      "monstre/lyd": "mbrol-2.mp3 mbrol-3.mp3 mbrol.mp3 mfall-2.mp3 mfall-3.mp3 mfall.mp3 mknurr-2.mp3 mknurr-3.mp3 mknurr-4.mp3 mknurr.mp3 mpust.mp3 msus-2.mp3 msus-3.mp3 msus.mp3 mtelle-stikk-2.mp3 mtelle-stikk.mp3 mtelle-sveip-2.mp3 mtelle-sveip.mp3 mtelle-tungt-2.mp3 mtelle-tungt.mp3 mtramp-2.mp3 mtramp-3.mp3 mtramp-4.mp3 mtramp.mp3 mvondt-2.mp3 mvondt-3.mp3 mvondt-4.mp3 mvondt.mp3"
+    }
+  },
+  {
+    "navn": "Fantasylydene til buen og sverdet",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 179996 (calvarychurchatlanta), 205938 (Twisted_Euphoria), 211072 (taylorb_123), 320521 (deleted_user_2906614), 347884 (arcandio), 364530 (Christopherderp), 384918 (Ali_6868), 394004 (DigPro120), 394180 (saturdaysoundguy), 394208 (saturdaysoundguy), 471095 (spycrah), 490556 (Paveroux), 507466 (Danjocross), 507470 (Danjocross), 511490 (Lydmakeren), 518992 (Amaiguri), 534956 (JoeDinesSound), 536068 (EminYILDIRIM), 542559 (matthewHoldenSound), 564668 (dingeaux), 574821 (Wenpire), 581594 (SamsterBirdies), 591155 (ultraaxvii), 676988 (NearTheAtmoshphere), 802473 (Sadiquecat), 825864 (Alliare), 882994 (Ontrar-dd), 886823 (Qvantor). Luft, tyngde og litt av stålklangen er regnet ut fra bunnen av",
+    "lisens": "CC0",
+    "bevis": "Alle er CC0. Lisensen er sett på siden til hvert opptak 31.12.2026, og for 347884 i søket på freesound.org som bare viser CC0. fantasi.py og opptakene i prosjektmappen musikk/vaapen-31-12",
+    "filer": {
+      "verden/lyd": "bue-ladet.mp3 bue-slipp-2.mp3 bue-slipp-3.mp3 bue-slipp.mp3 bue-spenn.mp3 fching-2.mp3 fching-3.mp3 fching.mp3 fkraft.mp3 fsus-2.mp3 fsus-3.mp3 fsus-4.mp3 fsus.mp3 fsyng-2.mp3 fsyng-3.mp3 fsyng.mp3 ftreff-2.mp3 ftreff-3.mp3 ftreff-4.mp3 ftreff.mp3 ftrekk.mp3 pil-sus-2.mp3 pil-sus.mp3 pil-treff-2.mp3 pil-treff-3.mp3 pil-treff.mp3"
+    }
+  },
+  {
+    "navn": "Mer sus og metall i sverdet, og smellet i bazookaen",
+    "kilde": "Skrevet for spillet. Suset har også litt av opptaket 263595 (PorkMuncher, CC0) fra freesound.org, og smellet litt av eksplosjon.mp3 fra spillet",
+    "lisens": "CC0",
+    "bevis": "runde-31-12.py i prosjektmappen musikk/lydeffekter",
+    "filer": {
+      "verden/lyd": "rakettskudd.mp3 rakettsmell-2.mp3 rakettsmell-3.mp3 rakettsmell.mp3"
+    }
+  },
+  {
     "navn": "Sverdet, suset og hugget",
     "kilde": "Opptak fra freesound.org: 263595 (PorkMuncher), 784302 (SecureSubset), 411122 (vdovitsky), 782966 (GrayEpic), 448009 (Kneeling) og 523514 (Eelke), klippet og satt sammen",
     "lisens": "CC0",
     "bevis": "Lisensen er sett på siden til hvert opptak 28.12.2026. sverdlyd.py og opptakene i prosjektmappen musikk/lydeffekter",
     "filer": {
-      "monstre/lyd": "sverdhugg-2.mp3 sverdhugg-3.mp3 sverdhugg-4.mp3 sverdhugg.mp3 sverdsus-2.mp3 sverdsus-3.mp3 sverdsus-4.mp3 sverdsus.mp3"
+      "monstre/lyd": "sverdsus-2.mp3 sverdsus-3.mp3 sverdsus-4.mp3 sverdsus.mp3"
+    }
+  },
+  {
+    "navn": "Tyngden i treffene i The Colosseum",
+    "kilde": "Skrevet for spillet: hammer på ambolt, bladet som synger og et tungt hogg. Hogget har også litt av sverdhugg.mp3, som er klippet av CC0-opptak",
+    "lisens": "CC0",
+    "bevis": "kamp-tyngde.py i prosjektmappen musikk/lydeffekter",
+    "filer": {
+      "monstre/lyd": "ambolt-2.mp3 ambolt-3.mp3 ambolt.mp3 hogg-2.mp3 hogg-3.mp3 hogg.mp3 shing-2.mp3 shing.mp3"
+    }
+  },
+  {
+    "navn": "Hånden til Produsenten",
+    "kilde": "Opptak fra freesound.org: 452621 (kyles), 536187 (IENBA), 686709 (Janijs), 818513 (X3SB) og 616850 (TRP), klippet og satt sammen",
+    "lisens": "CC0",
+    "bevis": "Lisensen er sett på siden til hvert opptak 30.12.2026. lyd.py og opptakene i prosjektmappen verktoy/produsent",
+    "filer": {
+      "verden/lyd": "produsent-hand-2.mp3"
     }
   },
   {
@@ -35,7 +116,7 @@
       "Karoryfer"
     ],
     "filer": {
-      "verden/lyd": "bygg-laat.mp3 lagune-laat.mp3 lek-laat.mp3 maane-laat.mp3 oy-snik.mp3 romskip-laat.mp3 ruinby-laat.mp3 skog-laat.mp3 storm-laat.mp3 traer-laat.mp3",
+      "verden/lyd": "bygg-runde.mp3 lagune-laat.mp3 lek-laat.mp3 maane-laat.mp3 oy-snik-2.mp3 romskip-laat.mp3 ruinby-laat.mp3 skog-laat.mp3 storm-laat.mp3 traer-laat.mp3",
       "verden/lyd/puls": "arena-driv1.mp3 arena-driv2.mp3 arena-fjern.mp3 arena-klage1.mp3 arena-klage2.mp3 arena-rolig1.mp3 arena-rolig2.mp3 arena-rolig3.mp3 arena-streng.mp3 arena-tegn.mp3 arena-tema1-stor.mp3 arena-tema1.mp3 arena-tema2-stor.mp3 arena-tema2.mp3 arena-tema3-stor.mp3 arena-tema3.mp3 arena-tema4-stor.mp3 arena-tema4.mp3 arena-under1.mp3 arena-under2.mp3 arena-under3.mp3 arena-under4.mp3 arena-under5.mp3 baal-flate-a.mp3 baal-flate-b.mp3 baal-flate-c.mp3 baal-flate-d.mp3 baal-harpe-a.mp3 baal-harpe-b.mp3 baal-harpe-c.mp3 baal-harpe-d.mp3 baal-himmel1.mp3 baal-himmel2.mp3 baal-himmel3.mp3 baal-himmel4.mp3 baal-nynn1.mp3 baal-nynn2.mp3 baal-okarina1.mp3 baal-okarina2.mp3 baal-plukk-a.mp3 baal-plukk-b.mp3 baal-plukk-c.mp3 baal-plukk-d.mp3 baal-stjerner.mp3 baal-venn1.mp3 baal-venn2.mp3 bass-a1.flac bass-a2.flac bass-a3.flac bass-a4.flac bass-bb1.flac bass-bb2.flac bass-c1.flac bass-c2.flac bass-c3.flac bass-d1.flac bass-d2.flac bass-e1.flac bass-e2.flac bass-f1.flac bass-f2.flac bass-f3.flac bass-fis1.flac bass-fis2.flac bass-g1.flac bass-g2.flac bom1.flac bom2.flac bongo-d1.flac bongo-d2.flac bongo-d3.flac bongo-d4.flac bongo-h1.flac bongo-h2.flac bongo-h3.flac bongo-h4.flac bongo-l1.flac bongo-l2.flac bongo-l3.flac bongo-l4.flac boss-glass1.mp3 boss-glass2.mp3 boss-mot1.mp3 boss-mot2.mp3 boss-mot3.mp3 boss-rop1.mp3 boss-rop2.mp3 boss-rop3.mp3 boss-slag1.mp3 boss-slag2.mp3 boss-slag3.mp3 boss-slag4.mp3 boss-svar1.mp3 boss-svar2.mp3 braak.mp3 brems1.mp3 brems2.mp3 brems3.mp3 conga1.flac conga2.flac conga3.flac conga4.flac dub1.flac dub2.flac dub3.flac dub4.flac dub5.flac dub6.flac duell-flate1.mp3 duell-flate2.mp3 duell-flate3.mp3 duell-plukk1.mp3 duell-plukk2.mp3 duell-rekke1.mp3 duell-rekke2.mp3 duell-rekke3.mp3 duell-ro1.mp3 duell-ro2.mp3 duell-ro3.mp3 duell-ro4.mp3 duell-sang1.mp3 duell-sang2.mp3 duell-sang3.mp3 duell-stot1.mp3 duell-stot2.mp3 duell-sug.mp3 ett-rop1.mp3 ett-rop2.mp3 ett-rop3.mp3 ett-svar1.mp3 ett-svar2.mp3 ett-svar3.mp3 ett-svar4.mp3 fare-fagott.mp3 fare-glass.mp3 fare-klar1.mp3 fare-klar2.mp3 fare-plukk.mp3 fare-stryk.mp3 fare-tre.mp3 fare-tre2.mp3 fare-varsel.mp3 fly-aper1.mp3 fly-aper2.mp3 fly-bunn1.mp3 fly-bunn2.mp3 flukt-rop1.mp3 flukt-rop2.mp3 fly-tema1.mp3 fly-tema2.mp3 gang-mot1.mp3 gang-mot2.mp3 gang-rop1.mp3 gang-rop2.mp3 gang-rop3.mp3 gang-rop4.mp3 gang-slag1.mp3 gang-slag2.mp3 gang-slag3.mp3 gang-svar1.mp3 gang-svar2.mp3 gang-svar3.mp3 gang-svar4.mp3 gjem-mot1.mp3 gjem-mot2.mp3 gjem-rop1.mp3 gjem-rop2.mp3 gjem-rop3.mp3 gjem-rop4.mp3 gjem-slag1.mp3 gjem-slag2.mp3 gjem-slag3.mp3 gjem-svar1.mp3 gjem-svar2.mp3 gjem-svar3.mp3 gjem-svar4.mp3 glad-mot1.mp3 glad-mot2.mp3 glad-mot3.mp3 glad-rop1.mp3 glad-rop2.mp3 glad-rop3.mp3 glad-slag1.mp3 glad-slag2.mp3 glad-slag3.mp3 glad-slag4.mp3 glad-streng1.mp3 glad-streng2.mp3 glad-svar1.mp3 glad-svar2.mp3 gong1.flac gong2.flac grunn.mp3 hatt1.mp3 hatt2.mp3 hatt3.mp3 hatt4.mp3 hjem-aper.mp3 hjem-bunn1.mp3 hjem-bunn2.mp3 hjem-tema1.mp3 hjem-tema2.mp3 hyper-aper1.mp3 hyper-aper2.mp3 hyper-bunn1.mp3 hyper-bunn2.mp3 hyper-tema1.mp3 hyper-tema2.mp3 jakt-bass1.mp3 jakt-fele2.mp3 jakt-horn1.mp3 jakt-horn2.mp3 jakt-saks1.mp3 jakt-stikk1.mp3 jakt-stryk1.mp3 jakt-stryk2.mp3 jern1.mp3 jern2.mp3 jern3.mp3 jungel-2-klimp1.mp3 jungel-2-komp-a1.mp3 jungel-2-komp-a2.mp3 jungel-2-komp-b1.mp3 jungel-2-komp-c1.mp3 jungel-2-komp-d1.mp3 jungel-2-lek1.mp3 jungel-2-slag1.mp3 jungel-2-tull1.mp3 jungel-2-tull2.mp3 jungel-2-vandre1.mp3 jungel-2-vandre2.mp3 jungel-2-venn1.mp3 jungel-2-venn2.mp3 jungel-2-venn3.mp3 kant1.flac kant2.flac kant3.flac kasse1.flac kasse2.flac kasse3.flac kjempe1.flac kjempe2.flac kjempe3.flac kjempe4.flac klokke.mp3 kloss1.flac kloss2.flac kloss3.flac kokos-mot1.mp3 kokos-mot2.mp3 kokos-mot3.mp3 kokos-rop1.mp3 kokos-rop2.mp3 kokos-rop3.mp3 kokos-slag1.mp3 kokos-slag2.mp3 kokos-slag3.mp3 kokos-slag4.mp3 kokos-svar1.mp3 kokos-svar2.mp3 kokos-svar3.mp3 krasj.mp3 laas-horn.mp3 laas-stryk2.mp3 lab-bue1.mp3 lab-bue2.mp3 lab-dase1.mp3 lab-dase2.mp3 lab-dase3.mp3 lab-dyp1.mp3 lab-dyp2.mp3 lab-gang1.mp3 lab-gang2.mp3 lab-horn1.mp3 lab-horn2.mp3 lab-jag1.mp3 lab-jag2.mp3 lab-klar1.mp3 lab-messing1.mp3 lab-messing2.mp3 lab-skrik1.mp3 leik-2-komp-a.mp3 leik-2-komp-c.mp3 leik-2-lop1.mp3 leik-2-lop2.mp3 leik-2-tull.mp3 leik-2-vandre.mp3 leik-2-venn1.mp3 lobby-cello1.mp3 lobby-munn3.mp3 lobby-munn4.mp3 lobby-plukk3.mp3 lobby-plukk4.mp3 lobby-vibra3.mp3 lub1.flac lub2.flac lub3.flac lub4.flac lub5.flac lub6.flac lub7.flac lub8.flac mandolin1.mp3 mandolin2.mp3 marsj-apning.mp3 marsj-slag.mp3 marsj-steg0.mp3 marsj-steg1.mp3 marsj-steg2.mp3 marsj-tema1-stor.mp3 marsj-tema1.mp3 marsj-tema2-stor.mp3 marsj-tema2.mp3 metall1.mp3 metall2.mp3 metall3.mp3 metall4.mp3 mon-mot1.mp3 mon-mot2.mp3 mon-mot3.mp3 mon-rop1.mp3 mon-rop2.mp3 mon-rop3.mp3 mon-slag1.mp3 mon-slag2.mp3 mon-slag3.mp3 mon-svar1.mp3 mon-svar2.mp3 mon-svar3.mp3 mon-svar4.mp3 munn1.mp3 munn2.mp3 natt-2-komp-a.mp3 natt-2-komp-c.mp3 natt-2-vandre1.mp3 natt-2-venn1.mp3 natt-2-vibra1.mp3 opptakt.mp3 pauke-a1.flac pauke-a2.flac pauke-a3.flac pauke-e1.flac pauke-e2.flac pauke-e3.flac plukk1.mp3 plukk2.mp3 pust1.mp3 rist1.flac rist2.flac rist3.flac rist4.flac ro-klar1.mp3 ro-klar2.mp3 ro-mandolin3.mp3 ro-mandolin4.mp3 ro-munn.mp3 savn-2-komp1.mp3 savn-2-komp2.mp3 savn-2-venn1.mp3 savn-2-venn2.mp3 savn-2-vibra1.mp3 siste-fele1.mp3 siste-fele2.mp3 siste-horn1.mp3 siste-horn2.mp3 siste-opptakt.mp3 siste-stryk1.mp3 siste-stryk2.mp3 smekk1.mp3 smekk2.mp3 smekk3.mp3 spark1.mp3 spark2.mp3 spark3.mp3 start-horn.mp3 stokk1.flac stokk2.flac stokk3.flac stokk4.flac stot.mp3 takk1.flac takk2.flac takk3.flac tatt-flate1.mp3 tatt-flate2.mp3 tatt-harpe1.mp3 tatt-harpe2.mp3 tatt-stor1.mp3 tatt-stor2.mp3 tatt-venn1.mp3 tatt-venn2.mp3 tenk-komp-a.mp3 tenk-komp-b.mp3 tenk-komp-c.mp3 tenk-komp-d.mp3 tenk-lur1.mp3 tenk-lur2.mp3 tenk-mork1.mp3 tenk-mork2.mp3 tenk-skjelv.mp3 tenk-svar1.mp3 tenk-svar2.mp3 tenk-tema1.mp3 tenk-tema1k.mp3 tenk-tema2.mp3 tenk-tema2k.mp3 tenk-tema3.mp3 tenk-tema3k.mp3 tenk-tema4.mp3 tikk1.flac tikk2.flac tikk3.flac ting-mot1.mp3 ting-mot2.mp3 ting-mot3.mp3 ting-rop1.mp3 ting-rop2.mp3 ting-rop3.mp3 ting-slag1.mp3 ting-slag2.mp3 ting-slag3.mp3 ting-svar1.mp3 ting-svar2.mp3 ting-svar3.mp3 tom1.flac tom2.flac tom3.flac tom4.flac topp-apning.mp3 topp-flate0.mp3 topp-flate1.mp3 topp-flate2.mp3 topp-harpe0.mp3 topp-harpe1.mp3 topp-harpe2.mp3 topp-horn1.mp3 topp-horn2.mp3 topp-vandre.mp3 topp-venn1.mp3 topp-venn2.mp3 tumba1.flac tumba2.flac tumba3.flac tumba4.flac ufo-glass.mp3 ufo-jag1.mp3 ufo-jag2.mp3 ufo-messing1.mp3 ufo-messing2.mp3 ufo-stemme1.mp3 ufo-stemme2.mp3 ufo-stemme3.mp3 ufo-stot1.mp3 uro-klar1.mp3 uro-mandolin1.mp3 uro-mandolin2.mp3 uro-mandolin3.mp3 uro-munn1.mp3 uro-tre.mp3 uro-varsel.mp3 ut-drag.mp3 vibra1.mp3 vibra2.mp3"
     }
   },
@@ -51,6 +132,26 @@
     ],
     "filer": {
       "verden/lyd": "loype-laat.mp3 apeop-bo.mp3 apeop-kiki.mp3 apeop-pip.mp3 sjimp-glad.mp3 sjimp-klynk.mp3 sjimp-klynk2.mp3 sjimp-rop.mp3 sjimp-skrik.mp3 sjimp-skrik2.mp3 sjimp-vaakne.mp3"
+    }
+  },
+  {
+    "navn": "Katten",
+    "kilde": "Freesound 679954 (dinoroki), 618900 (ZJ-Davis) og 575933 (RazzleDizzle)",
+    "lisens": "CC0",
+    "bevis": "Sidene hos Freesound sett 31.12.2026",
+    "credits": [],
+    "filer": {
+      "verden/lyd": "katt-fres.mp3 katt-klynk.mp3 katt-maling.mp3 katt-mjau.mp3 katt-murr.mp3"
+    }
+  },
+  {
+    "navn": "Rovdyrstemmen til dyret",
+    "kilde": "Freesound 675497 og 437978 (craigsmith)",
+    "lisens": "CC0",
+    "bevis": "Sidene hos Freesound sett 31.12.2026",
+    "credits": [],
+    "filer": {
+      "verden/lyd": "rovdyr-bitt.mp3 rovdyr-brol.mp3 rovdyr-knurr.mp3"
     }
   },
   {
@@ -76,14 +177,17 @@
   },
   {
     "navn": "Apespråket",
-    "kilde": "Freesound 219816, 588625, 417823 og 59827",
-    "lisens": "CC0",
+    "kilde": "Freesound 219816, 588625, 417823 og 59827. Ropet til Bo er kuttet og filtrert fra samme opptak som apeop-bo, doi.org/10.1371/journal.pone.0076674",
+    "lisens": "CC0, og CC BY 4.0 for ropet til Bo",
     "bevis": "Sidene hos Freesound sett 27.12.2026",
     "credits": [
-      "saraonsins"
+      "saraonsins",
+      "Slocombe",
+      "PLoS ONE",
+      "CC BY 4.0"
     ],
     "filer": {
-      "verden/lyd": "apesprak2.mp3"
+      "verden/lyd": "apesprak3.mp3"
     }
   },
   {
@@ -140,7 +244,7 @@
     "bevis": "monstre/verktoy/ og verden/verktoy/",
     "filer": {
       "monstre/lyd": "boing.mp3 brus.mp3 damp.mp3 dyp.mp3 evne.mp3 fnis.mp3 glefs.mp3 hyl.mp3 hyl2.mp3 hyl3.mp3 jakt1.mp3 jakt2.mp3 klikk.mp3 knurr.mp3 lad.mp3 motorsag.mp3 mumle.mp3 negler.mp3 plask.mp3 plasma.mp3 plasmasmell.mp3 plasmastor.mp3 plasmatreff.mp3 pustnaer.mp3 sag.mp3 sagtomgang.mp3 skrik.mp3 skrik2.mp3 skrik3.mp3 skudd.mp3 smell.mp3 spilledaase.mp3 spytt.mp3 sug.mp3 sveip.mp3 sverdkling.mp3 sverdlad.mp3 sving.mp3 uhyre.mp3",
-      "verden/lyd": "alarm.mp3 armslag.mp3 atmos-arena.mp3 atmos-by.mp3 atmos-bygg.mp3 atmos-flate.mp3 atmos-hav.mp3 atmos-jungel.mp3 atmos-lek.mp3 atmos-lobby.mp3 atmos-natt.mp3 atmos-oy.mp3 atmos-skip.mp3 atmos-smelte.mp3 atmos-storm.mp3 atmos-ute.mp3 avgang.mp3 banking.mp3 bazooka.mp3 bensin.mp3 bit.mp3 blader.mp3 blekkbrol.mp3 bobler.mp3 bolge.mp3 drypp.mp3 eksplosjon.mp3 fall.mp3 fallvind.mp3 felt.mp3 feltav.mp3 foss.mp3 gisp.mp3 gjennom.mp3 holo.mp3 horn.mp3 hval.mp3 hvisking.mp3 hyper.mp3 ild.mp3 jubel.mp3 kast.mp3 kjetting.mp3 klapp-2.mp3 klapp.mp3 klikker.mp3 klossdyr.mp3 knapp.mp3 knirk.mp3 kokos.mp3 kraake.mp3 kroppsfall-2.mp3 kroppsfall-3.mp3 kroppsfall.mp3 lampeknus.mp3 laser.mp3 lavaelv.mp3 lavasprut.mp3 liv.mp3 loft.mp3 maake.mp3 max-bitt.mp3 max-bjeff.mp3 max-bjeff2.mp3 max-klynk.mp3 max-knurr.mp3 max-pes.mp3 metall.mp3 motor.mp3 motorhost.mp3 musikk-arena.mp3 musikk-bum.mp3 musikk-hjem.mp3 musikk-jakt.mp3 musikk-jakt2.mp3 musikk-jungel.mp3 musikk-kor.mp3 musikk-lobby.mp3 musikk-morke.mp3 musikk-puls.mp3 musikk-radio.mp3 musikk-romskip.mp3 musikk-skog.mp3 musikk-sol.mp3 musikk-spilledase.mp3 musikk-uro.mp3 nokkel.mp3 nottdunk-2.mp3 nottdunk-3.mp3 nottdunk.mp3 nottgrep.mp3 nottreff-2.mp3 nottreff-3.mp3 nottreff.mp3 nottskudd-2.mp3 nottskudd-3.mp3 nottskudd-4.mp3 nottskudd.mp3 nottstokk.mp3 nottsus-2.mp3 nottsus-3.mp3 nottsus.mp3 nottsveiv.mp3 papegoye.mp3 pesing.mp3 piggtraad.mp3 ping.mp3 piping.mp3 plaskstor.mp3 pod.mp3 port.mp3 portal.mp3 porttung.mp3 publikum-bra.mp3 publikum-buu.mp3 publikum-gisp.mp3 publikum-sorl.mp3 pust.mp3 ras.mp3 regn.mp3 rorslag.mp3 sag.mp3 sandbrudd.mp3 servo.mp3 sirene.mp3 skann.mp3 skriklangt.mp3 skritt.mp3 skrogslag.mp3 skurr.mp3 spak.mp3 spenn.mp3 startsnor.mp3 steg.mp3 steinape.mp3 steinklakk.mp3 stot.mp3 straale.mp3 straalejakt.mp3 summing.mp3 susing.mp3 svar.mp3 syre.mp3 syretreff.mp3 titanbrol.mp3 titanloft.mp3 titansteg.mp3 titantramp.mp3 torden.mp3 tungeskritt.mp3 ufo.mp3 vann.mp3 varsel.mp3 verktoy.mp3 vifte.mp3 vind.mp3 vinger.mp3"
+      "verden/lyd": "alarm.mp3 armslag.mp3 atmos-arena.mp3 atmos-by.mp3 atmos-bygg.mp3 atmos-flate.mp3 atmos-hav.mp3 atmos-jungel.mp3 atmos-lek.mp3 atmos-lobby.mp3 atmos-natt.mp3 atmos-oy.mp3 atmos-skip.mp3 atmos-smelte.mp3 atmos-storm.mp3 atmos-ute.mp3 avgang.mp3 banking.mp3 bazooka.mp3 bensin.mp3 bit.mp3 blader.mp3 blekkbrol.mp3 bobler.mp3 bolge.mp3 drypp.mp3 eksplosjon.mp3 fall.mp3 fallvind.mp3 felt.mp3 feltav.mp3 foss.mp3 gisp.mp3 gjennom.mp3 holo.mp3 horn.mp3 hval.mp3 hvisking.mp3 hyper.mp3 ild.mp3 jubel.mp3 kast.mp3 kjetting.mp3 klapp-2.mp3 klapp.mp3 klikker.mp3 klossdyr.mp3 knapp.mp3 knirk.mp3 kokos.mp3 kraake.mp3 kroppsfall-2.mp3 kroppsfall-3.mp3 kroppsfall.mp3 lampeknus.mp3 laser.mp3 lavaelv.mp3 lavasprut.mp3 liv.mp3 loft.mp3 maake.mp3 max-bitt.mp3 max-bjeff.mp3 max-bjeff2.mp3 max-klynk.mp3 max-knurr.mp3 max-pes.mp3 metall.mp3 motor.mp3 motorhost.mp3 musikk-arena.mp3 musikk-bum.mp3 musikk-hjem.mp3 musikk-jakt.mp3 musikk-jakt2.mp3 musikk-jungel.mp3 musikk-kor.mp3 musikk-lobby.mp3 musikk-morke.mp3 musikk-puls.mp3 musikk-radio.mp3 musikk-romskip.mp3 musikk-skog.mp3 musikk-sol.mp3 musikk-spilledase.mp3 musikk-uro.mp3 nokkel.mp3 nottdunk-2.mp3 nottdunk-3.mp3 nottdunk.mp3 nottgrep.mp3 nottreff-2.mp3 nottreff-3.mp3 nottreff.mp3 nottskudd-2.mp3 nottskudd-3.mp3 nottskudd-4.mp3 nottskudd.mp3 nottstokk.mp3 nottsus-2.mp3 nottsus-3.mp3 nottsus.mp3 nottsveiv.mp3 papegoye.mp3 pesing.mp3 piggtraad.mp3 ping.mp3 piping.mp3 plaskstor.mp3 pod.mp3 port.mp3 portal.mp3 porttung.mp3 publikum-bra.mp3 publikum-buu.mp3 publikum-gisp.mp3 publikum-sorl.mp3 pust.mp3 ras.mp3 regn.mp3 rorslag.mp3 sag.mp3 sandbrudd.mp3 servo.mp3 sirene.mp3 skann.mp3 skriklangt.mp3 skritt.mp3 skrogslag.mp3 skurr.mp3 spak.mp3 spenn.mp3 startsnor.mp3 steg.mp3 steinape.mp3 steinklakk.mp3 stot.mp3 straale.mp3 straalejakt.mp3 summing.mp3 susing.mp3 svar.mp3 syre.mp3 syretreff.mp3 titanbrol.mp3 titanloft.mp3 titansteg.mp3 titantramp.mp3 torden.mp3 tungeskritt.mp3 ufo.mp3 vann.mp3 varsel.mp3 verktoy.mp3 vifte.mp3 vind.mp3 vinger-2.mp3"
     }
   },
   {
@@ -249,7 +353,7 @@
     "lisens": "vår egen",
     "bevis": "monstre/verktoy/",
     "filer": {
-      "monstre/figurer": "aal.glb angrep-sag.glb angrep.glb aper-2.webp bamse-2.glb bamse.glb blaster.glb blekksprut-lett.glb boddel.glb boss-bukk.glb boss-edderkopp.glb boss-flaggermus.glb boss-golem.glb boss-krabbe.glb boss-orm.glb dypaal.glb dyr-blekk.glb dyr-frosk.glb dyr-jaguar.glb dyr-katt-2.glb dyr-oegle.glb dyr-panda.glb dyr-tapir.glb fange-anime.glb fange-baby.glb fange-bo-2.glb fange-brole.glb fange-gibbon.glb fange-kiki-2.glb fange-loeve.glb fange-mandrill.glb fange-natt.glb fange-orang.glb fange-pip-2.glb fange-r3.glb fange-r4.glb fange-saki.glb fange-stjerne.glb fange-tamarin.glb fange-2.glb max.glb mester.glb monster-hornet.glb monster-kjempe.glb monster-kriger.glb monster-kryper.glb monster-liten.glb monster-sag.glb monster-spytter.glb monster-stor.glb monster.glb motaper.webp mutant-2.glb mutant.glb ridderskjold-tre.glb ridderskjold.glb romvesen-2.glb romvesen-arm.glb romvesen.glb sagmann.glb skjelett.glb spiller-anime.glb spiller-baby.glb spiller-bo-2.glb spiller-brole.glb spiller-gibbon.glb spiller-kiki-2.glb spiller-loeve.glb spiller-mandrill.glb spiller-natt.glb spiller-orang.glb spiller-pip-2.glb spiller-r3.glb spiller-r4.glb spiller-saki.glb spiller-stjerne.glb spiller-tamarin.glb spiller-2.glb titan-lett.glb titan.glb vakt-2-fjern.bin vakt-2.glb vakt-lett.glb vakt.glb venneaper-2.webp"
+      "monstre/figurer": "aal.glb angrep-sag.glb angrep.glb aper-2.webp bamse-3.glb bamse.glb blaster.glb blekksprut-lett.glb boddel.glb boss-bukk.glb boss-edderkopp.glb boss-flaggermus.glb boss-golem.glb boss-krabbe.glb boss-orm.glb dypaal.glb dyr-blekk-trinn2.glb dyr-blekk-trinn3.glb dyr-blekk-trinn4.glb dyr-blekk.glb dyr-frosk-trinn2.glb dyr-frosk-trinn3.glb dyr-frosk-trinn4.glb dyr-frosk.glb dyr-jaguar-trinn2.glb dyr-jaguar-trinn3.glb dyr-jaguar-trinn4-2.glb dyr-jaguar.glb dyr-katt-2.glb dyr-katt-trinn2.glb dyr-katt-trinn3.glb dyr-katt-trinn4.glb dyr-oegle-trinn2.glb dyr-oegle-trinn3.glb dyr-oegle-trinn4.glb dyr-oegle.glb dyr-panda-trinn2.glb dyr-panda-trinn3.glb dyr-panda-trinn4.glb dyr-panda.glb dyr-tapir-trinn2.glb dyr-tapir-trinn3.glb dyr-tapir-trinn4.glb dyr-tapir.glb fange-2.glb fange-anime.glb fange-baby.glb fange-bo-2.glb fange-brole.glb fange-gibbon.glb fange-kiki-3.glb fange-loeve.glb fange-mandrill.glb fange-natt.glb fange-orang.glb fange-pip-2.glb fange-r3.glb fange-r4.glb fange-saki.glb fange-stjerne.glb fange-tamarin.glb max.glb mester.glb monster-hornet.glb monster-kjempe.glb monster-kriger.glb monster-kryper.glb monster-liten.glb monster-sag.glb monster-spytter.glb monster-stor.glb monster.glb motaper.webp mutant-2.glb mutant.glb produsent.glb produsentstol.glb ridderskjold-tre.glb ridderskjold.glb romvesen-2.glb romvesen-arm.glb romvesen.glb sagmann.glb skjelett.glb spiller-2.glb spiller-anime.glb spiller-baby.glb spiller-bo-2.glb spiller-brole.glb spiller-gibbon.glb spiller-kiki-3.glb spiller-loeve.glb spiller-mandrill.glb spiller-natt.glb spiller-orang.glb spiller-pip-2.glb spiller-r3.glb spiller-r4.glb spiller-saki.glb spiller-stjerne.glb spiller-tamarin.glb titan-lett-2.glb titan.glb vakt-2-fjern.bin vakt-2.glb vakt-lett.glb vakt.glb venneaper-2.webp"
     }
   },
   {
@@ -286,8 +390,35 @@
     "bevis": "verden/verktoy/ og tools/",
     "filer": {
       "room": "carpet.webp ceiling.webp lamp.webp lightmap.webp wallpaper-leaf.webp",
-      "verden/bilder": "bane-arena-1.webp bane-basseng-1.webp bane-betong-1.webp bane-bum-3.webp bane-bunker-1.webp bane-gule-1.webp bane-jungelen-2.webp bane-kopiene-1.webp bane-oya-1.webp bane-romning-1.webp bane-romskip-1.webp bane-ruinbyen-2.webp bane-villmark-1.webp bark.webp bok-blader.webp bokbilder-19.webp borgkart-3.webp butikk-2.webp butikkrom-5.webp by-lys.webp cockpit-data.webp cockpit-farge.webp cockpit-form.webp cockpit-skilt.webp flis-gulv.webp flis-vegg.webp forside.webp gjengen-2.webp gress.webp gulerom-blink.webp gulerom-lys.webp himmel.webp hus-gulv.webp hus-inne.webp ikon-2.webp jungel-blader-2.webp jungel-blader.webp jungel-bunn.webp kjeller-blink.webp kjeller-lys.webp kontroll-data.webp kontroll-farge.webp kontroll-form.webp kontroll-skilt.webp kulisser-1.webp lobby-data.webp lobby-farge.webp lobby-form.webp lobby-gulv.webp lobby-skilt.webp lobby-vegg.webp loevrom-1.webp logo-2.webp maskin-data.webp maskin-farge.webp maskin-form.webp maskin-skilt.webp metall-vegg.webp moderskip-data.webp moderskip-farge.webp moderskip-form.webp ombord2-data.webp ombord2-farge.webp ombord2-form.webp ombord2-skilt.webp oppdragsbilder-1.webp overvaaking-1.webp pakker.webp portal-arena-2.webp portal-bossjakt-2.webp portal-bum-1.webp portal-duell-3.webp portal-gladiator-2.webp portal-havet-1.webp portal-jungel-3.webp portal-kjokken-4.webp portal-klosser-2.webp portal-kokos-1.webp portal-kopiene-1.webp portal-lava-1.webp portal-maane-2.webp portal-martins-kart-4.webp portal-monsteret-3.webp portal-overlev-1.webp portal-romskip-1.webp portal-ruinbyen-1.webp portal-sandbox-1.webp portal-takene-2.webp portal-ting-2.webp portal-tretopp-1.webp portal-uendelig-1.webp romskip-gulv.webp romskip-vegg.webp ruin-kort.webp ruin-vegg.webp sand.webp side-ace.webp side-acehode.webp side-bo.webp side-kiki.webp side-logo.webp side-pip.webp side-scene.webp side-stol.webp side-tre.webp skiprom-data.webp skiprom-farge.webp skiprom-form.webp skiprom-skilt.webp skum.webp statuehall-bla.webp statuehall-blink.webp statuehall-gulv.webp statuehall-lys.webp statuehall-marmor.webp statuehall-rod.webp statuehall-stein.webp statuehall-ting.webp stealthjet-data.webp stealthjet-farge.webp stealthjet-form.webp stealthjet-skilt.webp stein-vegg.webp teknikk-data.webp teknikk-farge.webp teknikk-form.webp teknikk-skilt.webp tinghus-blink.webp tinghus-fliser.webp tinghus-gang.webp tinghus-kjokken.webp tinghus-lekerom.webp tinghus-lys.webp tinghus-soverom.webp tinghus-spisestue.webp tinghus-stue.webp tinghus-ting.webp tinghus-verksted.webp tittel.webp tre.webp trofeer-1.webp ufo-data.webp ufo-farge.webp ufo-form.webp",
+      "verden/bilder": "bane-arena-1.webp bane-basseng-1.webp bane-betong-1.webp bane-bum-3.webp bane-bunker-1.webp bane-gule-1.webp bane-jungelen-2.webp bane-kopiene-1.webp bane-oya-1.webp bane-romning-1.webp bane-romskip-1.webp bane-ruinbyen-2.webp bane-villmark-1.webp bark.webp bok-blader.webp bokbilder-23.webp borgkart-3.webp butikk-2.webp butikkrom-5.webp by-lys.webp cockpit-data.webp cockpit-farge.webp cockpit-form.webp cockpit-skilt.webp flis-gulv.webp flis-vegg.webp forside.webp gjengen-2.webp gress.webp gulerom-blink.webp gulerom-lys.webp himmel.webp hus-gulv.webp hus-inne.webp ikon-2.webp jungel-blader-2.webp jungel-blader.webp jungel-bunn.webp kjeller-blink.webp kjeller-lys.webp kontroll-data.webp kontroll-farge.webp kontroll-form.webp kontroll-skilt.webp kulisser-1.webp kulisser-2.webp lobby-data.webp lobby-farge.webp lobby-form.webp lobby-gulv.webp lobby-skilt.webp lobby-vegg.webp loevrom-1.webp logo-2.webp maskin-data.webp maskin-farge.webp maskin-form.webp maskin-skilt.webp metall-vegg.webp moderskip-data.webp moderskip-farge.webp moderskip-form.webp ombord2-data.webp ombord2-farge.webp ombord2-form.webp ombord2-skilt.webp oppdragsbilder-1.webp overvaaking-1.webp pakker.webp portal-arena-2.webp portal-bossjakt-2.webp portal-bum-1.webp portal-duell-3.webp portal-gladiator-2.webp portal-havet-1.webp portal-jungel-3.webp portal-kjokken-4.webp portal-klosser-3.webp portal-kokos-1.webp portal-kopiene-1.webp portal-lava-1.webp portal-maane-2.webp portal-martins-kart-4.webp portal-monsteret-3.webp portal-overlev-1.webp portal-romskip-1.webp portal-ruinbyen-1.webp portal-sandbox-1.webp portal-takene-3.webp portal-ting-2.webp portal-tretopp-1.webp portal-uendelig-1.webp produsent-hjemme.webp romskip-gulv.webp romskip-vegg.webp ruin-kort.webp ruin-vegg.webp sand.webp side-ace.webp side-acehode.webp side-bo.webp side-kiki.webp side-logo.webp side-pip.webp side-scene.webp side-stol.webp side-tre.webp skiprom-data.webp skiprom-farge.webp skiprom-form.webp skiprom-skilt.webp skum.webp statuehall-bla.webp statuehall-blink.webp statuehall-gulv.webp statuehall-lys.webp statuehall-marmor.webp statuehall-rod.webp statuehall-stein.webp statuehall-ting.webp stealthjet-data.webp stealthjet-farge.webp stealthjet-form.webp stealthjet-skilt.webp stein-vegg.webp teknikk-data.webp teknikk-farge.webp teknikk-form.webp teknikk-skilt.webp tinghus-blink.webp tinghus-fliser.webp tinghus-gang.webp tinghus-kjokken.webp tinghus-lekerom.webp tinghus-lys.webp tinghus-soverom.webp tinghus-spisestue.webp tinghus-stue.webp tinghus-ting.webp tinghus-verksted.webp tittel.webp tre.webp trofeer-1.webp ufo-data.webp ufo-farge.webp ufo-form.webp",
       "verden/bilder/lett": "cockpit-farge.webp gulerom-blink.webp gulerom-lys.webp jungel-blader-2.webp jungel-blader.webp kjeller-blink.webp kjeller-lys.webp kontroll-farge.webp moderskip-farge.webp ombord2-farge.webp romskip-vegg.webp skiprom-farge.webp statuehall-blink.webp statuehall-lys.webp stealthjet-farge.webp teknikk-farge.webp tinghus-blink.webp tinghus-lys.webp tinghus-ting.webp"
+    }
+  },
+  {
+    "navn": "Lydene i appen",
+    "kilde": "Laget av opptak fra VCSL, VSCO 2 CE og Virtuosity Drums. Papirlyden er regnet ut av oss",
+    "lisens": "CC0",
+    "bevis": "app_sfx2.py i prosjektmappen musikk/app-31-12/runde-2",
+    "filer": {
+      "tv/lyd": "bolge_starter.mp3 foresporsel.mp3 godtatt.mp3 kan_ikke.mp3 kort_trekkes.mp3 kort_ut.mp3 monster_ut.mp3 ny_avis.mp3 oppgradering.mp3 publikum_gisper.mp3 publikum_jubler.mp3 seier.mp3 stjerne.mp3 taarn_bygges.mp3 tap.mp3 tilbake.mp3 trykk.mp3"
+    }
+  },
+  {
+    "navn": "Musikken i appen (romvesenklubben)",
+    "kilde": "Skrevet av oss og spilt på opptak fra VCSL, VSCO 2 CE og Karoryfer",
+    "lisens": "CC0",
+    "bevis": "ny3.py og ny3miks.py (appA) i prosjektmappen musikk/bygg-31-12/runde-2",
+    "filer": {
+      "tv/lyd": "musikk_kamp.mp3 musikk_rolig.mp3"
+    }
+  },
+  {
+    "navn": "Hånden fra taket i flukten",
+    "kilde": "Laget av oss, regnet ut fra bunnen av i kode",
+    "lisens": "Vår egen",
+    "bevis": "verden/verktoy/romhand.py",
+    "filer": {
+      "monstre": "romhand.bin"
     }
   }
 ]

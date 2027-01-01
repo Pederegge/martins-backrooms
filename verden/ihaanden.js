@@ -101,7 +101,9 @@ export function* carried(game) {
   const kind = THROWN[throws?.kind];
   if (kind) for (const mesh of [throws.held.R, throws.held.L, throws.held.mus, throws.palm[throws.kind]]) if (mesh?.visible) { yield [kind, mesh, throws.side]; break; }
   const tool = chapter?.gathering?.tool;
-  if (tool) yield [chapter.gathering.sharp ? 'steinspyd' : 'klubbe', tool, 'R'];
+  const forged = chapter?.armoury?.model;
+  if (forged) yield ['sverd', forged.root, 'R'];
+  else if (tool) yield [chapter.gathering.sharp ? 'steinspyd' : 'klubbe', tool, 'R'];
   const { sofa } = lobby ?? {};
   if (sofa?.seated) yield ['kontroller', sofa.pads[sofa.seated.side].mesh, inVR ? 'R' : null];
   const flung = game.cast?.powers?.throws.held;
