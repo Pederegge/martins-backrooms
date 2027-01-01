@@ -9,7 +9,10 @@ const KINDS = ['senator', 'soldat', 'hette', 'patrisier'];
 const NEAR = LIGHT ? 6 : 10;   // så nær må de være for å tegnes med alle detaljene, i meter
 const MOST = LIGHT ? 10 : 26;   // men aldri flere enn så mange, ellers blir det for tungt når du står inntil benkene
 const STRIDE = 0.8; // og så langt går du før det regnes ut på nytt
+const [ASIDE, TURNED] = [Math.cos(75 * Math.PI / 180), Math.cos(8 * Math.PI / 180)]; // i brillene tegnes de som er innenfor 75 grader fra der du ser, og det regnes ut på nytt når du har snudd deg åtte
+const ALWAYS = 2.5;  // og de som er nærmere enn dette, uansett
 
+const eye = new THREE.Vector3(), ahead = new THREE.Vector3();
 let file = null;
 export function loadCrowd() {
   return (file ??= new GLTFLoader().loadAsync(new URL('./modeller/publikum.glb', import.meta.url).href)
@@ -186,7 +189,33 @@ export class Crowd {
       });
       return { members, near, far };
     });
+    // Rett før hvert bilde vet vi hvem som ser. three spør bare det som har isLOD om det, og denne har ingen form selv.
+    const watch = Object.assign(new THREE.Object3D(), { isLOD: true, autoUpdate: true, update: (camera) => this.seen(camera) });
+    this.group.children.unshift(watch);
+    watch.parent = this.group;
     this.sort(new THREE.Vector3());
+  }
+
+  // Bare de du ser mot, tegnes i brillene. Alle andre kameraer, som kartet, filmene og reprisen, får alle sammen.
+  seen(camera) {
+    if (!camera.isArrayCamera) {
+      if (this.way) { this.way = null; this.sort(this.at); }
+      return;
+    }
+    const e = camera.matrixWorld.elements;
+    eye.set(e[12], e[13], e[14]);
+    ahead.set(-e[8], -e[9], -e[10]).normalize();
+    if (this.way && this.way.dot(ahead) > TURNED && this.at.distanceToSquared(eye) < STRIDE * STRIDE) return;
+    (this.way ??= new THREE.Vector3()).copy(ahead);
+    this.at.copy(eye);
+    this.sort(eye);
+  }
+
+  // Er noen på dette stedet utenfor det du ser?
+  behind(p) {
+    const [x, y, z] = [p.place[0] - this.at.x, p.place[1] + 0.8 - this.at.y, p.place[2] - this.at.z];
+    const far = Math.hypot(x, y, z);
+    return far > ALWAYS && x * this.way.x + y * this.way.y + z * this.way.z < ASIDE * far;
   }
 
   // De nærmeste får alle detaljene, resten den enkle utgaven.
@@ -196,6 +225,7 @@ export class Crowd {
     for (const { members, near, far } of this.flocks) {
       const counts = [0, 0];
       for (const p of members) {
+        if (this.way && this.behind(p)) continue;
         const close = closest.has(p);
         const { attributes } = (close ? near : far).geometry;
         const i = 4 * counts[close ? 0 : 1]++;
@@ -215,7 +245,7 @@ export class Crowd {
     const { uCheer, uBoo } = this.material.uniforms;
     uCheer.value += (Number(cheering) - uCheer.value) * Math.min(1, delta * 2.5);
     uBoo.value += ((booing ? 1 : 0) - uBoo.value) * Math.min(1, delta * 2.5);
-    if (!eye || !this.group.visible || this.at.distanceToSquared(eye) < STRIDE * STRIDE) return;
+    if (!eye || this.way || !this.group.visible || this.at.distanceToSquared(eye) < STRIDE * STRIDE) return;
     this.at.copy(eye);
     this.sort(eye);
   }

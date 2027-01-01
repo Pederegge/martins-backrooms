@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CELL, HEIGHT, SAND } from './bane.js';
 import { FIRE, STEADY } from './lys.js';
 import * as look from './flater.js';
-import { BAYS, TORCH, gallery, glows } from './galleri.js';
+import { BAYS, TORCH, gallery } from './galleri.js';
 import { Crowd } from './publikum.js';
 import { Stands } from './tribunelyd.js';
 import { CRATER, Tracks } from './sand.js';
@@ -12,6 +12,7 @@ import { Illusion, clearing, crumbling } from './illusjon.js';
 import { roll } from './smaatt.js';
 import { Furniture } from './moebler.js';
 import { Doors } from './arenaporter.js';
+import { STATUES, monuments, plan } from './monumenter.js';
 
 const MIDDLE = 16.5 * CELL;
 const FLAT = 15;                 // fra midten til de rette sidene, i meter
@@ -150,9 +151,16 @@ function ruins(parts, material, glow) {
   }
 }
 
+// Midten av de fire skrå sidene. Der står kolossene, og hver har et stort ildkar foran seg på benkene.
+const SLANTS = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map((q) => ({ x: MIDDLE, z: MIDDLE, inward: q.map((c) => c / Math.SQRT2) }));
+const PANS = (STATUES ? SLANTS : []).map(({ inward: [a, b] }) => ({ x: MIDDLE - a * (SLANT + 5.35), z: MIDDLE - b * (SLANT + 5.35), y: TOP - 1.05 }));
+// Er dette stedet i veien for en koloss, et ildkar eller masken over porten? row er benken, og aside hvor langt fra midten av siden.
+const taken = ([a, b], row, aside) => Math.abs(a * b) > 0.1 && (row >= 5 && aside < 2.1 || row >= 3 && aside < 1.5 || a > 0 && b > 0 && row <= 2 && aside < 4.1);
+
 export class Arena {
   constructor(bane, light) {
     Object.assign(bane, { fence, toWall }); // fiendene holder seg på sanden, se keepOut i monster.js
+    this.light = light;
     // Et ildfat på hver søyle. De lyser opp både sanden og benkene.
     this.bowls = COLUMNS;
     this.ruined = Boolean(bane.ruins);
@@ -180,6 +188,11 @@ export class Arena {
       const far = Math.hypot(...d);
       const facing = 0.25 + 0.75 * Math.max(0, (d[0] * nx + d[1] * ny + d[2] * nz) / far);
       out[9] += (7 * facing * Math.max(0, 1 - far / 22) ** 2) / (far * far * 0.6 + 3);
+    }
+    if (y > HEIGHT + 0.6) for (const b of PANS) { // ildkarene lyser bare på benkene og muren rundt seg
+      const d = [b.x - x, b.y + 1.1 - y, b.z - z];
+      const far = Math.hypot(...d);
+      out[9] += (9 * (0.25 + 0.75 * Math.max(0, (d[0] * nx + d[1] * ny + d[2] * nz) / far)) * Math.max(0, 1 - far / 6) ** 2) / (far * far * 0.6 + 3);
     }
     return out;
   }
@@ -234,6 +247,10 @@ export class Arena {
       const d = new THREE.Vector3(b.x - x, b.y + 0.6 - y, b.z - z);
       const far = d.length();
       way.addScaledVector(d, Math.max(0, 1 - far / 22) ** 2 / (far * far * 0.6 + 3) / far);
+    }
+    for (const b of PANS) {
+      const d = new THREE.Vector3(b.x - x, b.y + 1.1 - y, b.z - z), far = d.length();
+      way.addScaledVector(d, 1.3 * Math.max(0, 1 - far / 6) ** 2 / (far * far * 0.6 + 3) / far);
     }
     way.normalize();
     way.y += 0.25; // og litt fra faklene høyere oppe
@@ -308,7 +325,6 @@ export class Arena {
     const corners = ring(BACK);
     const bays = [];
     const fires = [];
-    const marks = [];
     const guests = [];
     const cloth = [];
     for (let i = 0; i < 8; i++) {
@@ -323,13 +339,12 @@ export class Arena {
         const seed = roll(i * BAYS + k + 0.3);
         const [x, z] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * t);
         const next = [lit(k), lit(k + 1)];
-        bays.push({ x, y: TOP, z, inward, half, seed, torches: way > 0 ? next : next.reverse() });
+        bays.push({ x, y: TOP, z, inward, half, seed, torches: way > 0 ? next : next.reverse(), pan: STATUES && Math.abs(inward[0] * inward[1]) > 0.1 ? (2 - k) * 2 * half * way : 99 });
         const warm = next.some(Boolean) ? 1 : 0.55;
-        if (seed > 0.4) guests.push({ place: [x + inward[0] * 0.2, TOP + 0.4, z + inward[1] * 0.2, roll(seed * 90)], turn: Math.atan2(...inward), stand: 1, size: 1.05, kind: kindOf(roll(seed * 31)), fire: [inward[0] * 0.5, 0.75, inward[1] * 0.5, warm * 0.75] });
+        if (seed > 0.4 && !(STATUES && k === 2 && Math.abs(inward[0] * inward[1]) > 0.1)) guests.push({ place: [x + inward[0] * 0.2, TOP + 0.4, z + inward[1] * 0.2, roll(seed * 90)], turn: Math.atan2(...inward), stand: 1, size: 1.05, kind: kindOf(roll(seed * 31)), fire: [inward[0] * 0.5, 0.75, inward[1] * 0.5, warm * 0.75] });
         if (!lit(k + 1)) continue;
         const [fx, fz] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * ((k + 1) / BAYS));
         fires.push({ place: [fx + inward[0] * TORCH.out, TOP + TORCH.up + 0.22, fz + inward[1] * TORCH.out, roll(fx)], size: [0.55, 0.85] });
-        marks.push({ x: fx + inward[0] * 0.03, y: TOP + TORCH.up + 0.1, z: fz + inward[1] * 0.03, inward });
       }
       // Lange faner ned langs veggen rundt sanden.
       const [f, g] = [ring(-0.12)[i], ring(-0.12)[(i + 1) % 8]];
@@ -337,8 +352,8 @@ export class Arena {
     }
     const cloths = look.join(cloth);
     this.fires = fires; // de tegnes sammen med ilden i skålene, se kindle
-    this.glows = glows(marks);
-    meshes.push(this.glows, new THREE.Mesh(cloths, banner()));
+    for (const [i, b] of PANS.entries()) fires.push({ place: [b.x, b.y + 1.05, b.z, roll(i + 0.4)], size: [2.1, 2.7] });
+    meshes.push(new THREE.Mesh(cloths, banner()));
 
     if (this.ruined) ruins(parts, stone, (...at) => {
       const lit = this.glow(...at); // de står midt på sanden, langt fra ilden, og får mer lys så de synes mot de mørke portene
@@ -394,6 +409,7 @@ export class Arena {
           const t = (0.45 + (i + 0.5) * ((length - 0.9) / seats) + 0.16 * (roll(n + 0.4) - 0.5)) / length;
           const back = k ? 0 : roll(n + 0.8) < 0.45 ? -0.06 : 0.5;
           const [x, z] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * t - inward[c] * back);
+          if (STATUES && taken(inward, k, Math.abs(t - 0.5) * length)) continue;
           if (Math.abs(x - MIDDLE) < 2.9 && z < MIDDLE && k <= SEAT + 2) continue; // her henger skjermen
           const y = HEIGHT + k * RISE + (k ? 0 : back > 0 ? 0 : 0.55);
           const s = roll(n + 0.23);
@@ -412,6 +428,14 @@ export class Arena {
     this.illusion.fallers.push(arcade);
     meshes.push(arcade);
     this.people.material.uniforms.uBreak = this.illusion.uBreak;
+    const giants = STATUES && monuments(set.monuments, plan({
+      sides: SLANTS, top: TOP, wall: WALL, slant: SLANT, back: BACK, gated: Boolean(this.doors),
+      corners: ring(BACK + 0.45).map(([x, z]) => { const far = Math.hypot(MIDDLE - x, MIDDLE - z); return { x, z, inward: [(MIDDLE - x) / far, (MIDDLE - z) / far] }; }),
+    }), {
+      pans: PANS.map((b) => ({ ...b, y: b.y + 1.1, power: 26, reach: 17 })), bowls: this.bowls.map((b) => ({ ...b, y: b.y + 0.6, power: 12, reach: 14 })),
+      lamps: this.spotlights.lamps, stone: set[stone].uniforms.uMap.value, uBreak: this.illusion.uBreak, light: this.light,
+    });
+    if (giants) { this.illusion.fallers.push(giants); meshes.push(giants); }
     meshes.push(this.illusion.group, this.spotlights.group, ...(this.doors?.meshes ?? []));
     return meshes;
   }
@@ -452,11 +476,13 @@ export class Arena {
     if (this.wish) { this.reply(this.wish); this.wish = null; }
     this.illusion.update(delta);
     this.doors?.update(delta, this.illusion.uBreak.value === 0);
-    const burns = this.glows.visible = this.illusion.uBreak.value < 0.12; // faklene slukner først, ilden i skålene brenner videre
+    const burns = this.illusion.uBreak.value < 0.12; // faklene slukner først, ilden i skålene brenner videre
     this.flames.geometry.instanceCount = burns ? this.all : this.all - this.fires.length;
     this.loud = Math.max(0, (this.loud ?? 0) - delta);
     this.rest = Math.max(0, (this.rest ?? 0) - delta);
     this.cross = Math.max(0, (this.cross ?? 0) - delta);
+    // Gnistene over tønnene er for små til å se på avstand.
+    if (this.sparks && eye) this.sparks.visible = this.barrels.some((b) => Math.hypot(b[0] - eye.x, b[1] - eye.z) < 7);
     this.still = Math.max(0, (this.still ?? 0) - delta);
     this.people.update(delta, this.loud > 0 ? 1 : this.still > 0 ? 0 : 0.55 * Math.max(0, (this.fever ?? 0) - 0.3), this.cross > 0, eye);
   }
