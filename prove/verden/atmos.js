@@ -1,6 +1,7 @@
 // Stemningen. Under alt annet ligger et teppe av lyd som hører til stedet, og innimellom skjer det noe langt borte.
 import { GRASS, LOBBY, SAND, SHIP } from './bane.js';
 import { load, play } from './lyd.js';
+import { Jungle } from './jungellyd.js';
 import { within as between } from './smaatt.js';
 
 // level er hvor høyt teppet ligger, wait er sekunder mellom hendelsene, og far er tallene avstanden deres trekkes fra, i meter.
@@ -33,6 +34,7 @@ export class Atmosphere {
     this.beds = new Map();
     this.place = undefined; // filmene velger sted selv. null er helt stille
     this.now = null;
+    this.wild = ['jungel', 'overlev'].includes(sound.bane.key) || Boolean(sound.bane.wilds) ? new Jungle(sound) : null;
     // I rom fra rombyggeren er det stille hvis Martin har skrudd av overraskelsene.
     this.on = Boolean(sound.bane.key || sound.bane.settings.surprises);
   }
@@ -64,7 +66,8 @@ export class Atmosphere {
   update(delta, position, day = 0) {
     if (!this.on) return;
     const name = this.place === undefined ? this.where(position) : this.place;
-    const p = PLACES[name];
+    const wild = this.wild && this.place === undefined;
+    const p = wild ? null : PLACES[name];
     if (name !== this.now) {
       this.now = name;
       if (p) { this.bed(p.bed); this.wait = between(p.wait) * 0.6; }
@@ -76,6 +79,7 @@ export class Atmosphere {
       // Under og over vann skifter det med én gang. Ellers glir det over.
       b.gain.gain.setTargetAtTime(level, this.sound.context.currentTime, name === 'hav' || name === 'flate' ? 0.12 : 1.2);
     }
+    if (wild) return this.wild.update(delta, position, name === 'jungelnatt' ? 1 : 0);
     if (!p) return;
     if (this.sound.shining > 0.7) return; // ingen ting langt borte mens musikken er helt framme
     if (day > 0.4) return; // i sola skjer det ikke noe skummelt
@@ -91,6 +95,7 @@ export class Atmosphere {
 
   stop() {
     this.stopped = true;
+    this.wild?.stop();
     for (const b of this.beds.values()) { b.source?.stop(); b.gain.disconnect(); }
   }
 }

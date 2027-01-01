@@ -9,7 +9,7 @@ import { gap } from './smaatt.js';
 
 const CAT = { call: 'katt-mjau', calls: 'katt-mjau', growl: 'katt-murr', cry: 'katt-klynk', pant: 'katt-maling', bite: 'katt-fres' };
 const GRUFF = { call: 'max-knurr', calls: 'max-knurr', growl: 'max-knurr', cry: 'max-klynk', pant: 'max-pes', bite: 'katt-fres' }; // de som ikke mjauer
-const VOICES = { katt: CAT, jaguar: CAT, panda: GRUFF, tapir: GRUFF };
+const VOICES = { katt: CAT, jaguar: CAT, panda: GRUFF, tapir: GRUFF, oegle: GRUFF, frosk: GRUFF, blekk: GRUFF };
 // Fra trinn 3 har det stemmen til et rovdyr. rate gjør den dypere for hvert trinn.
 const WILD = { call: 'rovdyr-knurr', calls: 'rovdyr-brol', growl: 'rovdyr-knurr', cry: 'katt-klynk', pant: 'katt-maling', bite: 'rovdyr-bitt' };
 const PITCH = [1, 1, 0.82, 1.18, 0.95];

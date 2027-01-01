@@ -13,16 +13,19 @@ const STORE = `chimps.dyr${TESTING ? '.test' : ''}`;
 export const PETS = GOODS.filter((g) => g.pet);
 const [SMALL, GROWN, MEALS] = [0.82, 1.18, 24]; // så stort er det først, så stort blir det, og så mange måltider tar det
 // Noen dyr vokser gjennom fire trinn, fra søtt til farlig. Hver linje er [så mange ganger det har spist eller lekt, størrelsen, trinnet]. De som ikke står her, vokser bare i størrelse.
-// Figurene til trinnene er laget med monstre/verktoy/lag_rovdyr.py. Et dyr går aldri tilbake til et tidligere trinn.
+// Figurene til trinnene er laget med monstre/verktoy/lag_rovdyr.py og lag_rovdyr2.py. Et dyr går aldri tilbake til et tidligere trinn.
 const STEPS = [[0, 0.82, 1], [4, 0.95, 1], [8, 1.22, 2], [14, 1.42, 2], [20, 1.72, 3], [30, 1.95, 3], [40, 2.25, 4]];
-const FORMS = { katt: STEPS, jaguar: STEPS, panda: STEPS, tapir: STEPS };
+const FORMS = { katt: STEPS, jaguar: STEPS, panda: STEPS, tapir: STEPS, oegle: STEPS, frosk: STEPS, blekk: STEPS };
 const CALLED = { // det du får høre når det går opp til trinn 2, 3 og 4
   katt: ['a WILDCAT', 'a HUNTER', 'a SABERTOOTH'],
   jaguar: ['a STALKER', 'a JAGUAR', 'a BLACK JAGUAR'],
   panda: ['a RAIDER', 'a MAULER', 'a FIRE BEAST'],
   tapir: ['a TUSKER', 'a RAZORBACK', 'a COLOSSUS'],
+  oegle: ['a DRAKE', 'a WYVERN', 'a DRAGON'],
+  frosk: ['a SNAPPER', 'a HORNED TOAD', 'a PLAGUE TOAD'],
+  blekk: ['a GRABBER', 'a CRUSHER', 'a KRAKEN'],
 };
-export const DEEP = { jaguar: 0.86, panda: 1.12, tapir: 0.74 }; // hvor dyp stemmen er mot kattens
+export const DEEP = { jaguar: 0.86, panda: 1.12, tapir: 0.74, oegle: 0.80, frosk: 0.92, blekk: 0.68 }; // hvor dyp stemmen er mot kattens
 const MIGHT = [1, 1, 0.8, 0.9, 1]; // hvor godt hvert trinn slåss. Aldri bedre enn Max, så topplistene er like for alle
 const DAILY = 6;             // etter så mange måltider på en dag er det mett
 const FUN = 4;               // så mange ganger om dagen vokser det av at dere leker eller slåss sammen

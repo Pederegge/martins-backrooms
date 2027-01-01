@@ -67,8 +67,7 @@ export class Swingway {
     if (Math.abs(along) < ENOUGH) return;
     this.way = Math.sign(along);
     this.speed = clamp(Math.abs(along), ...PACE);
-    game.sound?.from('stot', [head.x, head.y - 0.7, head.z], { level: 0.5, rate: 1.3, reach: 3 });
-    game.sound?.from('blader', [head.x, head.y - 0.7, head.z], { level: 0.8, rate: 0.8, reach: 3 });
+    game.sound?.from('gren-land', [head.x, head.y - 0.7, head.z], { level: 0.9, reach: 3 });
     game.shudder?.(0.55, 90);
   }
 
