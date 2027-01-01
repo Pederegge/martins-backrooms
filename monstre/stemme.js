@@ -9,13 +9,14 @@ const TAKES = { slag: 4, ambolt: 3, hogg: 3, shing: 2, dunk: 3, sjokk: 3, sverds
 for (const name of ['fsus', 'ftreff', 'fching', 'fsyng', 'fkraft', 'ftrekk']) FILES[name] = `../verden/lyd/${name}.mp3`; // sverdet, som også brukes i Build to survive
 for (const [name, count] of Object.entries(TAKES)) for (let i = 2; i <= count; i++) FILES[`${name}-${i}`] = FILES[name].replace('.mp3', `-${i}.mp3`);
 // Monstrene i The Colosseum har sine egne stemmer: [lyden de har i stedet, hvor sterk den er mot den gamle, og hvor dypt og lyst den kan spilles].
-const HOME = new Set(['arena', 'gladiator', 'bossjakt']);
+const HOME = new Set(['arena', 'gladiator', 'bossjakt', 'uendelig']);
 const WILD = { knurr: ['mknurr', 0.8, 0.8, 1.25], hyl2: ['mknurr', 0.95, 0.85, 1.3], hyl3: ['mfall', 1.5, 0.75, 1.25], uhyre: ['mbrol', 1, 0.7, 1.1], tramp: ['mtramp', 0.45, 0.8, 1.2], sving: ['msus', 0.85, 0.8, 1.2], hjerte: ['hjerte', 0.55, 0.9, 1.1] };
 const OWN = { mknurr: 4, mfall: 3, mbrol: 3, mtramp: 4, msus: 3, mvondt: 4, 'mtelle-stikk': 2, 'mtelle-sveip': 2, 'mtelle-tungt': 2, mpust: 1 };
 Object.assign(TAKES, OWN);
 const NEW = Object.entries(OWN).flatMap(([name, count]) => Array.from({ length: count }, (_, i) => (i ? `${name}-${i + 1}` : name)));
 for (const name of NEW) FILES[name] = own(name);
-const [NEAR, APART] = [7, 0.17]; // så nær må den være for at skrittene høres, i meter, og sekunder mellom hvert
+const [NEAR, AFAR, APART] = [7, 16, 0.17]; // så nær må den være for at skrittene høres, i meter, og sekunder mellom hvert
+const HUNTS = new Set(['uendelig']); // her skal du høre at noen kommer, så der gjelder AFAR
 const trod = new WeakMap();
 const FAINT = 2200; // varsler som gjelder andre, mangler det lyse som betyr at det er deg
 const SORE = 0.35; // sekunder mellom hver gang det roper av et treff
@@ -160,6 +161,7 @@ export class Voice {
     this.wired = false; // se update
     this.loops = [];
     this.wild = HOME.has(bane?.key);
+    this.hunts = HUNTS.has(bane?.key);
     this.loop(this.wild ? 'mpust' : 'pust', this.breath);
     later(() => { for (const name of Object.keys(FILES)) if (this.wild || !NEW.includes(name)) load(context, name).catch(() => {}); });
   }
@@ -185,7 +187,7 @@ export class Voice {
   treads() {
     if (this.pitch < 0.62) return true;
     const now = this.context.currentTime;
-    if (this.far > NEAR || now - (trod.get(this.context) ?? -9) < APART || this.output.warned?.()) return false;
+    if (this.far > (this.hunts ? AFAR : NEAR) || now - (trod.get(this.context) ?? -9) < APART || this.output.warned?.()) return false;
     trod.set(this.context, now);
     return true;
   }
