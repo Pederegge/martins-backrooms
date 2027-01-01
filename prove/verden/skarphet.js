@@ -1,8 +1,8 @@
 // Hvor skarpt bildet i brillene er. Det begynner forsiktig og blir skarpere trinn for trinn så lenge brillene henger med.
 // Mister de bilder, går det ett trinn ned igjen, og så går det en stund før det prøver det trinnet på nytt. Et kort hakk skal ikke gi grovt bilde resten av banen.
 import { shared } from './flater.js';
-import { thinner } from '../monstre/pels.js';
-import { LIGHT, outlines } from './svake.js';
+import { thicker, thinner } from '../monstre/pels.js';
+import { FORCED, LIGHT, RICH, outlines } from './svake.js';
 
 const read = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 
@@ -12,9 +12,10 @@ const [INKED, FINE] = [1, 2];                             // det den lette utgav
 // Størrelsen på bildet, hvor grovt det er ytterst, og det over. Meta vil ha minst 0,85. Skjermene i Quest 3 har plass til omtrent 1,25
 const STEPS = LIGHT ? [[0.75, 1, 0], [0.85, 1, 0], [1, 0.8, 0], [1, 0.8, INKED], [1, 0.8, FINE]]
   : OLDER ? [[0.85, 1], [0.9, 1], [1, 0.8], [1.1, 0.6]]
-    : [[0.9, 1], [1, 0.8], [1.1, 0.5], [1.2, 0.2], [1.25, 0]];
+    : RICH ? [[0.9, 1, 0], [1, 0.8, 0], [1.1, 0.5, 0], [1.1, 0.5, 1], [1.2, 0.2, 1], [1.25, 0, 1]] // det siste er det ekstra til Quest 3, se svake.js. Det ryker før bildet blir grovere enn 1,1
+      : [[0.9, 1], [1, 0.8], [1.1, 0.5], [1.2, 0.2], [1.25, 0]];
 export const MOST = STEPS.length;
-const FIRST = LIGHT || OLDER ? 1 : 2;                    // trinnet det begynner på
+const FIRST = LIGHT || OLDER ? 1 : RICH ? 3 : 2;                    // trinnet det begynner på
 const FIXED = LIGHT ? 1 : OLDER ? 0 : 2;                 // og størrelsen når den ikke kan endres underveis
 const STIFF = 'chimps.fast-bilde';                       // husker at brillene ikke endrer størrelsen underveis, selv om de sier det
 const AGAIN = 30;                                        // så mange sekunder må det gå jevnt før et trinn som var for tungt, prøves på nytt. Dobles hver gang
@@ -39,16 +40,20 @@ export class Sharpness {
     this.rest = this.good = 0;
     this.again = AGAIN;
     this.tried = false;
+    this.rich ??= false;
     this.fine = !LIGHT; // dybden i fugene og platene er på
     shared.uFine.value = LIGHT ? 0 : 1;
     thinner(LIGHT);
     this.set(FIRST);
+    shared.uRich.value = Number(this.rich);
   }
 
   set(step) {
     this.step = step;
     Object.assign(this, { time: 0, late: 0, count: 0 });
     this.xr.setFoveation(STEPS[step][1]);
+    const rich = RICH && Boolean(STEPS[step][2]);
+    if (rich !== this.rich) { this.rich = rich; thicker(rich); this.rest = 2.5; }
     if (!LIGHT) return;
     const more = STEPS[step][2];
     outlines.on = more >= INKED;
@@ -59,7 +64,7 @@ export class Sharpness {
   check() {
     const wide = this.xr.getCamera?.().cameras?.[0]?.viewport?.z;
     if (!wide) return;
-    this.widths[this.step] = wide;
+    this.widths[STEPS[this.step][0]] = wide; // to trinn kan ha samme størrelse
     const all = Object.values(this.widths);
     if (!LIGHT && all.length > 1 && all.every((w) => w === all[0])) { this.able = false; try { localStorage.setItem(STIFF, '1'); } catch { /* da prøves det igjen */ } }
   }
@@ -69,7 +74,8 @@ export class Sharpness {
     const gap = now - (this.last ?? now);
     this.last = now;
     if (shared.uFine.value !== Number(this.fine)) shared.uFine.value = Math.min(1, Math.max(0, shared.uFine.value + (this.fine ? 1 : -1) * Math.min(gap, 50) / 1500)); // tones, så du ikke ser det
-    if (!this.xr.isPresenting) return;
+    if (shared.uRich.value !== Number(this.rich)) shared.uRich.value = Math.min(1, Math.max(0, shared.uRich.value + (this.rich ? 1 : -1) * Math.min(gap, 50) / 1500));
+    if (!this.xr.isPresenting || FORCED) return;
     const space = this.able && this.xr.getReferenceSpace();
     const pose = space && this.xr.getFrame()?.getViewerPose(space);
     for (const view of pose?.views ?? []) view.requestViewportScale?.(STEPS[this.step][0] / BIG);
