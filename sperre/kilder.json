@@ -1,5 +1,14 @@
 [
   {
+    "navn": "Lyden av romskipet, Endless halls og ruinbyen",
+    "kilde": "Opptak fra freesound.org, klippet og satt sammen: 51158 (RutgerMuller), 104087 (RutgerMuller), 104350 (RutgerMuller), 117504 (klangfabrik), 117854 (klangfabrik), 131934 (mcpable), 166014 (amenhotepIV), 182359 (mrmccormack), 197147 (Yuval), 264889 (EpicWizard), 268909 (caoimhe_s1), 324641 (kangaroovindaloo), 325186 (kangaroovindaloo), 381645 (AlanCat), 389303 (AlanCat), 394124 (envirOmaniac2), 396533 (pavelvon), 416080 (davidlay1), 457294 (brunoboselli), 483225 (craigsmith), 496836 (hinchinbrook), 574100 (TRP), 577277 (TRP), 625616 (hannahbelle144), 663928 (davidnz), 777053 (kentspublicdomain). Resten er regnet ut fra bunnen av",
+    "lisens": "CC0",
+    "bevis": "Lisensen er sett på siden til hvert opptak 1.1.2027. stedene.py, opptakene og kilder.txt i prosjektmappen musikk/lydloft/stedene",
+    "filer": {
+      "verden/lyd": "by-plate-2.mp3 by-plate-3.mp3 by-plate.mp3 by-stein-2.mp3 by-stein-3.mp3 by-stein.mp3 by-vindu-2.mp3 by-vindu-3.mp3 by-vindu.mp3 gang-dor-2.mp3 gang-dor-3.mp3 gang-dor.mp3 gang-drar-2.mp3 gang-drar-3.mp3 gang-drar.mp3 gang-ror-2.mp3 gang-ror-3.mp3 gang-ror.mp3 skip-luft-2.mp3 skip-luft-3.mp3 skip-luft.mp3 skip-luke-2.mp3 skip-luke-3.mp3 skip-luke.mp3 skip-skrog-2.mp3 skip-skrog-3.mp3 skip-skrog.mp3 sted-by.mp3 sted-gang.mp3 sted-skip.mp3"
+    }
+  },
+  {
     "navn": "Lyden av den store jungelen: insekter, fugler, frosker, vind og vann",
     "kilde": "Opptak fra freesound.org, klippet og satt sammen: 22604 (martypinso), 163115 (agarwalkunal), 188195 (SpliceSound), 192361 (jamesrodavidson), 278872 (Sandermotions), 318064 (ceich93), 330967 (deleted_user_2104797), 347557 (Kinoton), 353173 (ivolipa), 354132 (betterchinese), 398734 (Anthousai), 407583 (felix.blume), 408048 (felix.blume), 414671 (zouzmusic), 465697 (Breviceps), 501741 (DavidLamhauge), 518799 (Mateusz_Chenc), 528067 (laughatlantic), 528250 (csaszi), 535066 (derjuli), 554651 (HMTSCCSound), 563571 (Cinetony), 653742 (nonamethefish), 653743 (nonamethefish), 682102 (denkmal), 724054 (paulprit). Resten er regnet ut fra bunnen av",
     "lisens": "CC0",

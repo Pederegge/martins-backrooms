@@ -314,7 +314,7 @@ export class Mate {
       act.look.at = Math.random() < 0.45 ? eye : V(this.x + between(-3, 3), this.chimp.ground + between(0.2, 1.8), this.z + between(-3, 3));
     }
     if (act.look.at === eye && gap(eye, this) < 5) this.turn(delta, eye.x, eye.z, 2);
-    return { look: act.look.at, roll: 0.1 * Math.sin(this.time * 0.9) };
+    return { look: act.look.at, roll: 0.1 * Math.sin(this.time * 0.9), sits: !act.held && !act.high };
   }
 
   // Klør seg på hodet, i siden eller under armen.
