@@ -11,7 +11,6 @@ import { place } from './ruinby.js';
 import { Puffs, skyDome } from './ruinlys.js';
 import { firstTime } from './forklart.js';
 import { Chest } from './kiste.js';
-import { Reward, hasSlide } from './premiesklie.js';
 import { NUGGETS, isBonus, isSecret } from './skjult.js';
 import { Slings } from './slenge.js';
 import { Terrain } from './terreng.js';
@@ -135,16 +134,11 @@ export class Height extends Terrain {
 export const plate = ([ax, az], [bx, bz], low, high) => Object.assign([ax, az, bx, bz], { low, high });
 export const pin = (x, z, low, high) => plate([x - 0.03, z], [x + 0.03, z], low, high);
 
-// Runde ting å stå på: tre firkanter oppå hverandre, så ingen stanger i et hjørne som ikke er der. Svarer på samme form som PLACES i banene.
-export const disc = (x, z, r, top, thick, kind) => [0.39, 0.785, 1.18].map((a) => [x - r * Math.cos(a), x + r * Math.cos(a), z - r * Math.sin(a), z + r * Math.sin(a), top, thick, kind]);
-// En rund kant, av små stykker tett i tett.
-export const rim = (x, z, r, top, thick, kind, half = 0.22) => { const many = Math.ceil((Math.PI * 2 * r) / half / 1.9); return Array.from({ length: many }, (_, i) => (i / many) * Math.PI * 2).map((a) => [x + Math.cos(a) * (r - half), z + Math.sin(a) * (r - half)]).map(([a, b]) => [a - half, a + half, b - half, b + half, top, thick, kind]); };
-
 // Et skrått rør, som korte loddrette stykker oppå hverandre.
 export function slant([ax, ay, az], [bx, by, bz], r, parts = 5) {
   return Array.from({ length: parts }, (_, i) => {
     const [t, u] = [i / parts, (i + 1) / parts];
-    return { x: ax + (bx - ax) * (t + u) / 2, z: az + (bz - az) * (t + u) / 2, r, low: ay + Math.min((by - ay) * t, (by - ay) * u) - 0.1, top: ay + Math.max((by - ay) * t, (by - ay) * u) - 0.4 };
+    return { x: ax + (bx - ax) * (t + u) / 2, z: az + (bz - az) * (t + u) / 2, r, low: ay + (by - ay) * t - 0.1, top: ay + (by - ay) * u - 0.4 };
   });
 }
 
@@ -184,14 +178,14 @@ export class Secret {
   // slings er tauene og hvordan de ser ut, nuggets er stedene de ligger, og tick kalles hvert bilde med { game, bane, secret, delta }.
   // En nugget med shut kommer ikke fram før reveal(nummeret). hint er det Mango sier når den viser vei dit, og via er stedet du må innom først, som [x, y, z] eller en funksjon.
   // chest er hvor skattekisten står, se kiste.js.
-  constructor(quest, { hello, nuggets, chest = null, slings = null, tick = null, setup = null, far = FAR }) {
+  constructor(quest, { hello, nuggets, chest = null, slings = null, tick = null, setup = null }) {
     this.quest = quest;
     const { game, bane } = quest;
     Object.assign(this, { game, bane, tick, time: 0, spots: nuggets, falls: 0 });
     this.key = bane.key;
     this.then = hello;
     this.far = game.camera.far;
-    game.camera.far = far;
+    game.camera.far = FAR;
     game.camera.updateProjectionMatrix();
     bane.game = game;
     // Huker du deg ned på noe du står på, er det fortsatt under deg.
@@ -204,7 +198,6 @@ export class Secret {
     nuggets.forEach((n, i) => { if (!n.shut) this.reveal(i); });
     setup?.(this);
     if (chest) this.chest = new Chest(this, { ...chest, at: [chest.at[0], bane.topAt(...chest.at), chest.at[1]] });
-    if (this.chest && hasSlide(this.key)) { this.slide = new Reward(this); if (this.chest.full) this.slide.show(true); }
     this.hello = this.greeting();
     this.points = nuggets.map((n) => new THREE.Vector3(...n.at));
     const start = bane.start();
@@ -217,7 +210,7 @@ export class Secret {
     const { game, bane } = this;
     const { x, z, y } = game.head;
     const drop = Math.max(0, y - 1.6 - bane.topAt(x, z));
-    return { tension: Math.min(0.58, 0.16 + 0.3 * (foundIn(this.key) / NUGGETS[this.key]) + 0.03 * Math.min(8, drop) + (this.key === 'lava' ? 0.12 : 0)), heat: 0.8, hunted: false }; // heat løfter temaene med swells, ellers er de nesten borte
+    return { tension: Math.min(0.58, 0.16 + 0.3 * (foundIn(this.key) / NUGGETS[this.key]) + 0.03 * Math.min(8, drop) + (this.key === 'lava' ? 0.12 : 0)), hunted: false };
   }
 
   get lines() { return ['Nuggets', `${foundIn(this.key)} of ${NUGGETS[this.key]}`]; }
@@ -237,7 +230,7 @@ export class Secret {
     const { chest, key, bane } = this;
     if (!chest) return [];
     if (chest.done) return chest.stand ? [] : [this.exit ??= this.wayOut()];
-    if (chest.ready) return chest.flying.length ? [] : [this.slide?.handy ? this.slide.entry : chest.mid];
+    if (chest.ready) return chest.flying.length ? [] : [chest.mid];
     return this.spots.map((s, i) => {
       if (hasNugget(`${key}-${i}`)) return null;
       const via = typeof s.via === 'function' ? s.via(bane, this.game) : s.via;
@@ -257,17 +250,15 @@ export class Secret {
   adviceFor(goal) {
     if (!this.chest) return '';
     if (goal === this.exit) return 'The portal takes us\nback to the story.';
-    if (goal === this.slide?.entry) return 'Jump on the slide!\nIt goes to the chest.';
     if (goal === this.chest.mid) return 'Open the chest!';
     return this.spots[this.points.indexOf(goal)]?.hint ?? '';
   }
 
   // Alle hullene er fulle.
   filled() {
-    const { game, chest, slide } = this;
+    const { game, chest, bane } = this;
     const near = game.head.distanceTo(chest.mid) < 6;
-    slide?.show();
-    game.say(near ? 'The chest is full.\nOpen it!' : slide?.handy ? 'The chest is full!\nTake the slide down!' : 'The chest is full!\nGo back and open it.', 5);
+    game.say(near ? 'The chest is full.\nOpen it!' : bane.kill < 0 ? 'The chest is full!\nGo back and open it.' : 'The chest is full! Jump\ndown and we land by it.', 5);
     this.quest.help?.show();
   }
 
@@ -313,7 +304,6 @@ export class Secret {
     this.touchdown(delta, under, base);
     this.tick?.({ game, bane, secret: this, delta, under });
     this.chest?.update(delta);
-    this.slide?.update(delta);
     if (this.chest && !this.chest.done && !this.spoke && this.time > 8 && !game.note.visible && !game.trip) { this.spoke = true; if (!foundIn(this.key)) game.say(this.then, 3.5); } // så det som er spesielt her
     if (head.y < bane.kill) this.fall();
   }
@@ -343,7 +333,6 @@ export class Secret {
     const { game } = this;
     this.slings?.dispose();
     this.chest?.dispose();
-    this.slide?.stop();
     if (this.usual && game.me) { game.me.figure.light = this.usual; game.me.figure.samples = null; }
     game.camera.far = this.far;
     game.camera.updateProjectionMatrix();

@@ -58,13 +58,13 @@ export const LIT = /* glsl */`
 // lift er det minste lyset den får, til ting du må kunne se godt selv om de står i skyggen.
 // bump er til ting uten eget bilde av ruheten: da leses den ut av fargen, og tallet er hvor dyp den er i meter.
 // over er et bilde til som ligger i flekker oppå det første, slik grus ligger på asfalt.
-export function surface({ map, relief = null, bump = 0, over = null, overRelief = null, ponds = 0, bright = 1.5, deep = 1, streaks = 0, dust = 0.3, wet = 0, copies = false, lift = 0, clear = 0, side = THREE.FrontSide }) {
+export function surface({ map, relief = null, bump = 0, over = null, overRelief = null, ponds = 0, bright = 1.5, deep = 1, streaks = 0, dust = 0.3, wet = 0, copies = false, lift = 0, side = THREE.FrontSide }) {
   return new THREE.ShaderMaterial({
     uniforms: {
       ...air, uFine: shared.uFine, uRoom: room, uNoise: shared.uNoise, uMap: { value: map }, uRelief: { value: relief }, uOver: { value: over }, uOverRelief: { value: overRelief },
       uBright: { value: bright }, uDeep: { value: deep }, uStreaks: { value: streaks }, uDust: { value: dust }, uWet: { value: wet }, uLift: { value: lift },
     },
-    defines: { ...(bump && { BUMP: bump.toFixed(4) }), ...(over && { OVER: 1 }), ...(ponds && { PONDS: ponds.toFixed(2) }), ...(copies && { COPIES: 1 }), ...(clear && { CLEAR: clear.toFixed(2) }) },
+    defines: { ...(bump && { BUMP: bump.toFixed(4) }), ...(over && { OVER: 1 }), ...(ponds && { PONDS: ponds.toFixed(2) }), ...(copies && { COPIES: 1 }) },
     side,
     vertexShader: /* glsl */`
       attribute vec3 tint; varying vec3 vN, vP, vTint; varying vec2 vUv;
@@ -149,12 +149,7 @@ export function surface({ map, relief = null, bump = 0, over = null, overRelief 
           }
         #endif
         c += uWet * (uSunny * lit.g + uSoft * lit.r) * pow(max(dot(reflect(-uWay, m), normalize(cameraPosition - vP)), 0.0), 14.0) * 0.5;
-        #ifdef CLEAR // det som er svært langt unna, beholder noe av formen gjennom disen
-          c = mix(throughAir(c, vP), c, CLEAR * smoothstep(-1.0, 7.0, vP.y));
-        #else
-          c = throughAir(c, vP);
-        #endif
-        gl_FragColor = vec4(tone(c), 1.0);
+        gl_FragColor = vec4(tone(throughAir(c, vP)), 1.0);
         #include <colorspace_fragment>
       }`,
   });

@@ -634,7 +634,6 @@ def make_arm():
     s.save(ARM)
 
 
-if __name__ == '__main__':  # huden og gapet brukes også av lag_produsent.py
-    make_head()
-    if len(sys.argv) > 2:
-        make_arm()
+make_head()
+if len(sys.argv) > 2:
+    make_arm()

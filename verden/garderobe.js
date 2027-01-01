@@ -1,5 +1,5 @@
 // Garderoben: en liten krok i lobbyen der du velger hvem du er. De snille henger på veggen til venstre, de onde til høyre, og innerst er et speil.
-// En figur er låst til du har møtt den, se figurer.js. De låste har navnet sitt og et spørsmålstegn, og trykker du på en, får du vite hvor den er.
+// En figur er låst til du har møtt den, se figurer.js. De låste er bare en skygge, og trykker du på en, får du vite hvor den er.
 // Apene og klærne følger med deg ut. Vennene og monstrene prøver du her inne, og hvor de ellers kan spilles, står i figurer.js.
 // De samme veggene henger bak speilet i lobbyen. Der er det også en bryter som åpner alle og lar dem følge med overalt.
 import * as THREE from 'three';
@@ -7,7 +7,7 @@ import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { Spring } from '../monstre/fjaer.js';
 import { powerOf } from '../monstre/monsterevner.js';
 import { setStaff, staff } from './familie.js';
-import { FIGURES, changed, choose, chosen, faced, giftOf, hintOf, onChange } from './figurer.js';
+import { FIGURES, changed, choose, chosen, giftOf, hintOf, isFree, onChange } from './figurer.js';
 import * as look from './flater.js';
 import { paint as colour } from './formfarge.js';
 import { roomPaint } from './hatter.js';
@@ -115,7 +115,7 @@ export class FigureWall {
     return [EDGE + (i % columns + 0.5) * size, HEAD + (Math.floor(i / columns) + 0.5) * size];
   }
 
-  open(id) { return staff() || faced(id) || chosen() === id; }
+  open(id) { return isFree(id); }
 
   update() {
     const { game, buttons } = this;
@@ -139,7 +139,7 @@ export class FigureWall {
     }
     if (!this.open(id)) {
       game.flat?.('klikk', 0.5);
-      game.say(`${name} is locked.\n${hintOf(id)}${side === 'bad' ? '\nor Be the monster' : ''}`, 3);
+      game.say(`LOCKED\n${hintOf(id)}${side === 'bad' ? '\nor Be the monster' : ''}`, 3);
       return;
     }
     game.sound.once('knapp');
@@ -175,8 +175,8 @@ export class FigureWall {
       const mine = id === me;
       board.panel(pen, left, top, tile, tile, { tone: on, lit: mine, edge: mine ? 5 : 2, round: 14 });
       const face = tile - strip;
-      board.portrait(pen, id, x - face / 2, top + 6, face, open ? on : dim, { lit: mine, secret: !open });
-      board.write(pen, name, x, top + tile - strip * 0.4, strip * 0.6, open ? board.PALE : board.SOFT, { align: 'center', room: tile - 12 });
+      board.portrait(pen, id, x - face / 2, top + 6, face, open ? on : dim, { lit: mine });
+      board.write(pen, open ? name : '???', x, top + tile - strip * 0.4, strip * 0.6, open ? board.PALE : board.SOFT, { align: 'center', room: tile - 12 });
     });
     const here = this.list.find((f) => f.id === me);
     if (here) board.write(pen, [here.name, giftOf(me)].filter(Boolean).join('  '), w / 2, h - FOOT * DOTS * 0.48, 30, on, { align: 'center', weight: 900 });

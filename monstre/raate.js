@@ -16,7 +16,13 @@ function fresh(shader) {
     .replace('#include <alphatest_fragment>', `${FRONT}\nif (gone > 0.0) discard;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.035, 0.02), smoothstep(-0.16, -0.01, gone));`);
 }
 function rotten(shader) {
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', HEAD).replace('#include <alphatest_fragment>', `${FRONT}\nif (gone <= 0.0) discard;`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', HEAD).replace('#include <alphatest_fragment>', `${FRONT}\nif (gone <= 0.0) discard;`)
+    // Bare det helt hvite lyser: øynene langt inne.
+    .replace('+ sheen + uGlow', `+ sheen
+        #ifdef USE_COLOR
+          + uGlow * step(0.97, min(vColor.r, min(vColor.g, vColor.b)))
+        #endif
+        `);
 }
 
 // Hva materialet til en del trenger, eller null hvis delen ikke kan råtne.

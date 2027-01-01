@@ -1,11 +1,10 @@
 // Alt man ser på kjøkkenet: rommet, bordet, benkene og maten. Hvor det står og hva det gjør, er i kjokken.js, og overflatene er i kjokkenflater.js.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { sleepingCat } from './langtned.js';
 import { Shade, rich, shafts } from './dagslys.js';
 import { Bits } from './dyr.js';
 import { finish } from './hemmelig.js';
-import { BAGS, BENCH, BOWL, CAKE, DUCK, HOOD, JAR, JARS, MUG, PLACES, PLATES, SHAKERS, SHELF, SPOON, TABLE, TAP, TEA, TOAST, WATER, YOLK } from './kjokken.js';
+import { BAGS, BENCH, BOWL, CAKE, DUCK, MUG, PLACES, SHAKERS, SHELF, SPOON, TABLE, TOAST, WATER, YOLK } from './kjokken.js';
 import { glazes } from './kjokkenflater.js';
 import { outdoors, prints, spotOf } from './kjokkentrykk.js';
 import { painted } from './maling.js';
@@ -257,10 +256,10 @@ export async function build(bane, renderer) {
     }
     if (kind === 'vifte') {
       slab(steel, p, chrome, { round: 0.12 });
-      const hood = new THREE.CylinderGeometry(1.15, HOOD.wide * Math.SQRT2, 5, 4, 1).toNonIndexed().rotateY(Math.PI / 4).scale(1, 1, HOOD.deep / HOOD.wide);
+      const hood = new THREE.CylinderGeometry(1.6, 6, 5, 4, 1).toNonIndexed().rotateY(Math.PI / 4).scale(1, 1, 0.6);
       hood.computeVertexNormals();
-      steel.add(hood, at(HOOD.x, h + 2.4, HOOD.z), chrome);
-      soft(steel, [cx, h + 10, Z0 + 1.2], [1.6, 13, 1.9], chrome);
+      steel.add(hood, at(cx, h + 2.4, Z0 + 1.8), chrome);
+      soft(steel, [cx, h + 10, Z0 + 1.2], [2.3, 13, 2.2], chrome);
     }
   }
   // Vasken, kranen og vannet.
@@ -268,14 +267,14 @@ export async function build(bane, renderer) {
   for (const [x, z, w, d] of [[24.1, 9.9, 0.5, 9.4], [32.9, 9.9, 0.5, 9.4], [28.5, 5.45, 9.3, 0.5], [28.5, 14.35, 9.3, 0.5]]) soft(steel, [x, BENCH + 0.03, z], [w, 0.12, d], chrome, { round: 0.05 });
   gloss.box([28.5, 5.5, 15.2], [9, 11, 0.8], { tint: mint });
   for (const s of [-1, 1]) front(28.5 + s * 2.2, 5.6, 15.7, 4.1, 7.6, 2.6);
-  steel.tube([28.5, BENCH, TAP.z], [28.5, 17.6, TAP.z], 0.38, chrome, 24);
-  for (const y of [BENCH + 0.1, 16.9]) steel.add(new THREE.TorusGeometry(0.42, 0.12, 10, 26).rotateX(Math.PI / 2), at(28.5, y, TAP.z), chrome);
-  steel.add(new THREE.TorusGeometry(1.5, 0.36, 16, 32, Math.PI).rotateY(Math.PI / 2), at(28.5, 17.6, TAP.z + 1.5), chrome);
-  steel.tube([28.5, 17.6, TAP.z + 3], [28.5, 16.4, TAP.z + 3], 0.38, chrome, 24, 0.46);
+  steel.tube([28.5, BENCH, 4.8], [28.5, 17.6, 4.8], 0.38, chrome, 24);
+  for (const y of [BENCH + 0.1, 16.9]) steel.add(new THREE.TorusGeometry(0.42, 0.12, 10, 26).rotateX(Math.PI / 2), at(28.5, y, 4.8), chrome);
+  steel.add(new THREE.TorusGeometry(1.5, 0.36, 16, 32, Math.PI).rotateY(Math.PI / 2), at(28.5, 17.6, 6.3), chrome);
+  steel.tube([28.5, 17.6, 7.8], [28.5, 16.4, 7.8], 0.38, chrome, 24, 0.46);
   for (const s of [-1, 1]) {
-    steel.tube([28.5 + s * 2, BENCH, TAP.z], [28.5 + s * 2, 13.2, TAP.z], 0.3, chrome);
-    for (let k = 0; k < 4; k++) gloss.add(new THREE.SphereGeometry(0.24, 14, 10).scale(1.5, 0.8, 0.8), at(28.5 + s * 2, 13.35, TAP.z).multiply(turned((k * Math.PI) / 2)).multiply(at(0.42, 0, 0)), white);
-    gloss.add(new THREE.SphereGeometry(0.26, 16, 10).scale(1, 0.6, 1), at(28.5 + s * 2, 13.5, TAP.z), s > 0 ? [0.12, 0.3, 0.75] : red);
+    steel.tube([28.5 + s * 2, BENCH, 4.8], [28.5 + s * 2, 13.2, 4.8], 0.3, chrome);
+    for (let k = 0; k < 4; k++) gloss.add(new THREE.SphereGeometry(0.24, 14, 10).scale(1.5, 0.8, 0.8), at(28.5 + s * 2, 13.35, 4.8).multiply(turned((k * Math.PI) / 2)).multiply(at(0.42, 0, 0)), white);
+    gloss.add(new THREE.SphereGeometry(0.26, 16, 10).scale(1, 0.6, 1), at(28.5 + s * 2, 13.5, 4.8), s > 0 ? [0.12, 0.3, 0.75] : red);
   }
   const water = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 8.6).rotateX(-Math.PI / 2).translate(28.5, WATER, 9.9), suds());
 
@@ -335,7 +334,7 @@ export async function build(bane, renderer) {
     print.add(label, at(x, y + 0.92 * size, z).scale(new THREE.Vector3(size, size, size)));
     under(x, y, z, [size, size], { round: 1, soft: 0.4 });
   };
-  for (const [i, [x, size]] of JARS.entries()) jar(x, SHELF, JAR, size, [[0.6, 0.05, 0.07], [0.95, 0.5, 0.05], [0.25, 0.42, 0.1], [0.32, 0.08, 0.3]][i], i % 2 ? gold : white, `glass${i}`);
+  for (const [i, [x, size]] of [[15, 1.2], [18.2, 1], [20.8, 1.15], [24.4, 1.3]].entries()) jar(x, SHELF, 5.2, size, [[0.6, 0.05, 0.07], [0.95, 0.5, 0.05], [0.25, 0.42, 0.1], [0.32, 0.08, 0.3]][i], i % 2 ? gold : white, `glass${i}`);
   for (const [x, z, tint, holes] of [[...SHAKERS[0], white, 5], [...SHAKERS[1], [0.09, 0.08, 0.085], 3]]) {
     gloss.add(clay(lathe([[0, 0], [0.7, 0], [0.77, 0.04], ...bend([[0.8, 0.12], [0.8, 0.26], [0.7, 0.7], [0.6, 1.3], [0.53, 1.9], [0.5, 2.25]], 16)], 40), 3), at(x, TABLE, z), tint);
     steel.add(lathe(bend([[0.5, 2.36], [0.56, 2.5], [0.565, 2.7], [0.5, 2.94], [0.34, 3.11], [0.16, 3.18], [0, 3.2]], 22), 40), at(x, TABLE, z), chrome);
@@ -345,11 +344,11 @@ export async function build(bane, renderer) {
     under(x, TABLE, z, [0.72, 0.72], { round: 1, soft: 0.8, much: 0.8 });
   }
   // Teesken nuggeten er gjemt bak, og kokebøkene.
-  slab(matt, TEA, [0.72, 0.24, 0.13], { round: 0.06 });
+  slab(matt, [29.6, 32.4, 4.6, 7, SHELF + 3.6, 3.6], [0.72, 0.24, 0.13], { round: 0.06 });
   show('teeske', [31, SHELF + 1.8, 7.012], 2.76, 3.56);
   under(31, SHELF, 5.8, [1.4, 1.2], { soft: 0.4 });
   for (const s of [0, 1]) steel.tube([12.7 + s * 0.02, SHELF, 5.7], [12.7 + s * 0.02, SHELF + 0.05, 5.7], 0.4, chrome);
-  for (let k = 0; k < 5; k++) gloss.add(lathe([[0, 0], [1.3, 0.05], [1.9, 0.5], [2, 0.5], [1.4, -0.03], [0, -0.05]], 48), at(PLATES.x, BENCH + 0.05 + k * 0.2, PLATES.z), k % 2 ? white : [0.3, 0.55, 0.68]);
+  for (let k = 0; k < 5; k++) gloss.add(lathe([[0, 0], [1.3, 0.05], [1.9, 0.5], [2, 0.5], [1.4, -0.03], [0, -0.05]], 48), at(11, SHELF + 0.05 + k * 0.2, 5.7), k % 2 ? white : [0.3, 0.55, 0.68]);
   // Kaka på et fat, og en bolle med frukt. Kaka mangler et stykke.
   const { x: cakeX, z: cakeZ } = CAKE;
   baked.add(new THREE.CylinderGeometry(1.6, 1.66, 1.15, 48, 1, false, 0.9, 5.3), at(cakeX, BENCH + 0.75, cakeZ), [0.92, 0.62, 0.3], 1);
@@ -361,9 +360,8 @@ export async function build(bane, renderer) {
   const { x: fx, z: fz } = BOWL;
   gloss.add(lathe([[0, 0.08], [0.8, 0.08], [0.95, 0], [1.05, 0.05], [1.0, 0.25], [1.6, 0.8], [1.95, 1.5], [1.86, 1.52], [1.5, 0.9], [0.9, 0.36], [0, 0.3]], 48), at(fx, BENCH, fz), [0.95, 0.9, 0.8]);
   gloss.add(new THREE.TorusGeometry(1.9, 0.05, 8, 48).rotateX(Math.PI / 2), at(fx, BENCH + 1.5, fz), [0.12, 0.28, 0.62]);
-  for (const [x, y, z, s, tint] of [[-0.7, 0.98, -0.5, 0.72, [1, 0.38, 0.03]], [0.55, 0.96, -0.75, 0.7, [1, 0.42, 0.04]], [0.78, 1.02, 0.5, 0.66, [0.62, 0.03, 0.03]], [-0.5, 1, 0.75, 0.68, [0.4, 0.6, 0.08]]]) { gloss.add(new THREE.SphereGeometry(s, 26, 18).scale(1, 0.92, 1), at(fx + x, BENCH + y, fz + z), tint); wood.tube([fx + x, BENCH + y + s * 0.86, fz + z], [fx + x + 0.06, BENCH + y + s * 1.1, fz + z], 0.05, [0.4, 0.28, 0.16], 6); }
-  for (let k = 0; k < 4; k++) gloss.add(banana(2.7, 0.33), at(fx - 0.1, BENCH + 1.32 + 0.05 * k, fz - 0.55 + k * 0.42).multiply(M().makeRotationX(0.25 * (k - 1.5))).multiply(turned(0.1 * k)), [1, 0.72, 0.08]);
-  under(PLATES.x, BENCH, PLATES.z, [1.3, 1.3], { round: 1, soft: 0.8 });
+  for (const [x, y, z, s, tint] of [[-0.75, 1.3, -0.5, 0.72, [1, 0.38, 0.03]], [0.55, 1.25, -0.75, 0.7, [1, 0.42, 0.04]], [0.85, 1.35, 0.5, 0.66, [0.62, 0.03, 0.03]], [-0.5, 1.3, 0.75, 0.68, [0.4, 0.6, 0.08]]]) { gloss.add(new THREE.SphereGeometry(s, 26, 18).scale(1, 0.92, 1), at(fx + x, BENCH + y, fz + z), tint); wood.tube([fx + x, BENCH + y + s * 0.86, fz + z], [fx + x + 0.06, BENCH + y + s * 1.1, fz + z], 0.05, [0.4, 0.28, 0.16], 6); }
+  for (let k = 0; k < 4; k++) gloss.add(banana(2.7, 0.33), at(fx - 0.1, BENCH + 1.75 + 0.05 * k, fz - 0.55 + k * 0.42).multiply(M().makeRotationX(0.25 * (k - 1.5))).multiply(turned(0.1 * k)), [1, 0.72, 0.08]);
   under(fx, BENCH, fz, [1.1, 1.1], { round: 1, soft: 1.2 });
   // Kobbergryter og redskaper på rekke over kaka.
   steel.tube([34.6, 19.4, 4.1], [43, 19.4, 4.1], 0.12, chrome, 12);
@@ -407,7 +405,6 @@ export async function build(bane, renderer) {
   print.add(face, at(X1 - 0.24, 24, 16.5).multiply(turned(-Math.PI / 2)));
   gloss.add(new THREE.TorusGeometry(2.55, 0.26, 14, 56).rotateY(Math.PI / 2), at(X1 - 0.24, 24, 16.5), red);
 
-  const cat = await sleepingCat(group, { gloss, matt }, shadows);
   const meshes = Object.fromEntries(Object.entries({ wood, gloss, steel, baked, matt, print, wall, floor }).map(([name, pile]) => [name, pile.mesh(mats[name])]));
   const ants = new Ants(TRAIL, TABLE);
   group.add(...Object.values(meshes), water, bulb, garden, grounded(shadows), ants.group);
@@ -462,7 +459,6 @@ export async function build(bane, renderer) {
 
   const shade = renderer ? new Shade(renderer, [meshes.wood, meshes.gloss, meshes.steel, meshes.baked, meshes.matt, meshes.wall].map((m) => ({ geometry: m.geometry })), new THREE.Vector3(30, 12, 30), way, 46) : null;
   const world = await finish(bane, renderer, group, { mood: 'kjokken', fog: [0.6, 0.5, 0.38], sky: false, dispose: () => shade?.dispose(), update: (delta) => {
-    cat(delta);
     const time = bane.clock?.() ?? 0;
     for (const [p, m] of mallows) m.position.set((p.x0 + p.x1) / 2, p.h0, (p.z0 + p.z1) / 2);
     const d = bane.duck;

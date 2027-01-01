@@ -27,10 +27,10 @@ export const PLACES = {
   romskip: { file: 1, high: 0.9, deep: 9, roof: 4.1 },
   arena: { file: 2, high: 0.9, deep: 14 },
   tretopp: { file: 1, high: 0.9, deep: 12 },
-  klosser: { file: 3, high: 0.9, deep: 14 },
+  klosser: { file: 2, high: 0.9, deep: 14 },
   lava: { file: 1, high: 0.9, deep: 14 },
   kjokken: { file: 4, high: 0.9, deep: 12 },
-  takene: { file: 3, high: 0.9, deep: 16 },
+  takene: { file: 2, high: 0.9, deep: 16 },
   maane: { file: 2, high: 0.9, deep: 16 },
 };
 export const nameOf = (key) => `portal-${key}-${PLACES[key].file}`;

@@ -21,7 +21,7 @@ const LOUDNESS = { vifte: 0.4, summing: 0.06, vann: 0.5, ild: 0.9, vind: 0.7, po
 
 // Beskjeder midt i hodet skal høres, men ikke være sterkere enn slagene og stemmene i rommet.
 const NOTICE = { alarm: 0.5, metall: 0.6, bit: 0.7, nokkel: 0.75, jubel: 0.7, feltav: 0.6, gjennom: 0.65, ping: 0.65, port: 0.7, liv: 0.8, horn: 0.8, kast: 0.8, hvisking: 0.8, loft: 0.8, sirene: 0.6 };
-const TAKES = { kroppsfall: 3, nottsus: 3, nottdunk: 3, nottskudd: 4, nottreff: 3, rakettsmell: 3, 'bue-slipp': 3, 'pil-sus': 2, 'pil-treff': 3, fsus: 4, ftreff: 4, fching: 3, fsyng: 3, 'liane-grep': 4, 'liane-stram': 4, 'liane-slipp': 4, 'gren-land': 4, 'mose-land': 4, 'sopp-sprett': 4 }; // finnes i flere utgaver
+const TAKES = { kroppsfall: 3, nottsus: 3, nottdunk: 3, nottskudd: 4, nottreff: 3, rakettsmell: 3, 'bue-slipp': 3, 'pil-sus': 2, 'pil-treff': 3, fsus: 4, ftreff: 4, fching: 3, fsyng: 3, 'liane-grep': 4, 'liane-stram': 4, 'liane-slipp': 4, 'gren-land': 4, 'mose-land': 4, 'sopp-sprett': 4, 'skip-luft': 3, 'skip-skrog': 3, 'skip-luke': 3, 'gang-ror': 3, 'gang-dor': 3, 'gang-drar': 3, 'by-stein': 3, 'by-plate': 3, 'by-vindu': 3 }; // finnes i flere utgaver
 const take = (name) => { const i = TAKES[name] ? 1 + Math.floor(Math.random() * TAKES[name]) : 1; return i > 1 ? `${name}-${i}` : name; };
 
 const buffers = new Map();
@@ -39,7 +39,7 @@ export function load(context, name) {
 }
 
 const BRIEF = 2.6;      // så lenge varer en lyd som ellers går i ring, når den bare skal høres én gang
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || ['publikum-sorl', 'pub-murr', 'pub-varm', 'pub-vill', 'pub-stamp', 'jun-bakke', 'jun-krone', 'jun-topp', 'jun-natt', 'jun-lagune', 'orevind', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor', 'energi', 'regn', 'skurr', 'nottsveiv'].includes(name);
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || name.startsWith('sted-') || ['publikum-sorl', 'pub-murr', 'pub-varm', 'pub-vill', 'pub-stamp', 'jun-bakke', 'jun-krone', 'jun-topp', 'jun-natt', 'jun-lagune', 'orevind', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor', 'energi', 'regn', 'skurr', 'nottsveiv'].includes(name);
 
 export function play(context, buffer, name, output) {
   const source = context.createBufferSource();
