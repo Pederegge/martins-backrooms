@@ -7,14 +7,15 @@ import { within as between } from './smaatt.js';
 // level er hvor høyt teppet ligger, wait er sekunder mellom hendelsene, og far er tallene avstanden deres trekkes fra, i meter.
 const PLACES = {
   bygg: { bed: 'atmos-bygg', level: 0.45, wait: [11, 26], far: [9, 17], events: ['tungeskritt', 'kjetting', 'skriklangt', 'metall', 'knirk', 'banking'] },
-  skip: { bed: 'atmos-skip', level: 0.55, wait: [12, 28], far: [8, 16], events: ['kjetting', 'hvisking', 'tungeskritt', 'metall', 'skriklangt'] },
+  skip: { bed: 'sted-skip', level: 0.75, wait: [9, 21], far: [8, 16], events: ['skip-luft', 'skip-skrog', 'skip-luft', 'hvisking', 'skip-luke', 'skip-skrog', 'kjetting'] },
+  gang: { bed: 'sted-gang', level: 0.65, wait: [9, 22], far: [6, 15], events: ['gang-ror', 'gang-dor', 'gang-ror', 'tungeskritt', 'gang-drar', 'gang-ror', 'banking', 'skriklangt'] }, // Endless halls
   ute: { bed: 'atmos-ute', level: 0.65, wait: [7, 15], far: [12, 22], events: ['natt-ugle', 'skriklangt', 'natt-ugle', 'tungeskritt', 'natt-rev', 'natt-ugle', 'knirk', 'natt-ulv', 'hvisking'] },
   hav: { bed: 'atmos-hav', level: 0.95, wait: [16, 34], far: [14, 26], events: ['hval', 'hval', 'knirk'] },
   flate: { bed: 'atmos-flate', level: 0.7, wait: [20, 40], far: [18, 26], events: ['hval'] },
   arena: { bed: 'atmos-vind', level: 0.55, wait: [16, 32], far: [14, 22], events: ['kjetting', 'skriklangt', 'tungeskritt'] },
-  lobby: { bed: 'atmos-lobby', level: 0.4, wait: [18, 40], far: [9, 14], events: ['tungeskritt', 'banking', 'kjetting', 'knirk'] },
+  lobby: { bed: 'atmos-lobby', level: 0.4, wait: [30, 70], far: [9, 14], events: ['knirk'] },
   natt: { bed: 'atmos-natt', level: 0.7, wait: [6, 12], far: [10, 18], events: ['knirk', 'tungeskritt'] },
-  by: { bed: 'atmos-by', level: 0.75, wait: [9, 20], far: [14, 26], events: ['ras', 'knirk', 'metall', 'kjetting'] },
+  by: { bed: 'sted-by', level: 1.1, wait: [11, 26], far: [12, 26], events: ['by-vindu', 'by-stein', 'by-vindu', 'by-plate', 'knirk'] },
   tre: { bed: 'atmos-jungel', level: 1.6, wait: [9, 22], far: [16, 26], events: ['papegoye', 'knirk', 'vinger-2'] },
   dag: { bed: 'atmos-jungel', level: 1.4, wait: [9, 18], far: [14, 24], events: ['papegoye', 'vinger-2', 'papegoye'] }, // jungelen i filmene, før det mørkner
   jungelnatt: { bed: 'atmos-natt', level: 0.75, wait: [9, 20], far: [12, 22], events: ['vinger-2', 'knirk', 'blader', 'kokos'] },
@@ -26,7 +27,7 @@ const PLACES = {
   storm: { bed: 'atmos-storm', level: 0.9, wait: [6, 13], far: [20, 34], events: ['torden'] },
   oy: { bed: 'atmos-oy', level: 0.7, wait: [16, 34], far: [14, 22], events: ['knirk', 'hval'] },
 };
-const LOUD = { hval: 2.4, skriklangt: 1.5, tungeskritt: 2, kjetting: 1.3, metall: 1, knirk: 1.1, banking: 1.1, hvisking: 1, ras: 0.7, torden: 2.2, 'natt-ugle': 1.5, 'natt-rev': 1.1, 'natt-ulv': 1.3 };
+const LOUD = { hval: 2.4, skriklangt: 1.5, tungeskritt: 2, kjetting: 1.3, metall: 1, knirk: 1.1, banking: 1.1, hvisking: 1, ras: 0.7, torden: 2.2, 'natt-ugle': 1.5, 'natt-rev': 1.1, 'natt-ulv': 1.3, 'skip-luft': 1.1, 'skip-skrog': 1.8, 'skip-luke': 1.9, 'gang-ror': 0.8, 'gang-dor': 1.9, 'gang-drar': 2, 'by-stein': 1.9, 'by-plate': 1.3, 'by-vindu': 1.2 };
 
 export class Atmosphere {
   constructor(sound) {
@@ -41,6 +42,7 @@ export class Atmosphere {
 
   where(position) {
     const { bane } = this.sound;
+    if (bane.key === 'uendelig') return 'gang';
     if (bane.air) return bane.air; // kartene som er laget i kode, sier selv hvor du er
     const floor = bane.floorAt(Math.floor(position.x / 2), Math.floor(position.z / 2));
     if (floor === LOBBY) return 'lobby';
@@ -83,7 +85,7 @@ export class Atmosphere {
     if (!p) return;
     if (this.sound.shining > 0.7) return; // ingen ting langt borte mens musikken er helt framme
     if (day > 0.4) return; // i sola skjer det ikke noe skummelt
-    if (this.wait > 0) return;
+    if ((this.wait -= delta) > 0) return;
     this.wait = between(p.wait);
     const others = p.events.filter((e) => e !== this.last);
     const choices = others.length ? others : p.events;

@@ -861,7 +861,7 @@ export class HuntGame extends FightGame {
     const { size } = m.kind;
     const strong = m.stepped;
     m.stepped = 0;
-    if (m.voice.far > (m.voice.wild ? 7 : 14)) return;
+    if (m.voice.far > (m.voice.wild && !m.voice.hunts ? 7 : 14)) return;
     const [buffer, loud] = this.sound.underlag.one(underlagAt(this.bane, x, z));
     m.voice.play(buffer, (m.voice.wild ? 0.4 : 0.8) * loud * strong * size, undefined, 0.85 / Math.sqrt(size));
     const near = 1 - Math.hypot(x - this.head.x, z - this.head.z) / 8;
