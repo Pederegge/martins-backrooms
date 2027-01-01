@@ -190,7 +190,7 @@ export class ArcadeMachine {
     }
     this.down = false;
     this.arcade.come();
-    if (!this.told) { this.told = true; game.say(game.inVR ? 'Walk away to stop.' : 'P to stop.', 4); }
+    if (!this.told) { this.told = true; game.say(game.inVR ? 'Walk away to stop.' : 'X to stop.', 4); }
   }
 
   leave() {

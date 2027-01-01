@@ -161,7 +161,7 @@ export class Oasis {
       this.moving.time += delta;
       const { time, to } = this.moving;
       dark = Math.max(dark, smooth(time, 0, 0.35) * (1 - smooth(time, 0.6, 1)));
-      if (time > 0.45 && !this.moving.done) { this.moving.done = true; this.put(to); this.since = 0; this.face(this.moving.see); this.moving.then?.(); this.game.say(this.moving.say ?? 'Here we are!', this.moving.say ? 3.2 : 2.2); }
+      if (time > 0.45 && !this.moving.done) { this.moving.done = true; this.put(to); this.since = 0; this.face(this.moving.see); this.game.say(this.moving.say ?? 'Here we are!', this.moving.say ? 3.2 : 2.2); }
       if (time > 1) this.moving = null;
     }
     if (this.clearing > 0) { this.clearing = Math.max(0, this.clearing - delta / 0.5); dark = Math.max(dark, this.clearing); } // det blir lyst etter filmen

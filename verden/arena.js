@@ -3,19 +3,14 @@ import * as THREE from 'three';
 import { CELL, HEIGHT, SAND } from './bane.js';
 import { FIRE, STEADY } from './lys.js';
 import * as look from './flater.js';
-import { BAYS, TORCH, gallery } from './galleri.js';
-import { sandstone, sheltered } from './arenastein.js';
+import { BAYS, TORCH, gallery, glows } from './galleri.js';
 import { Crowd } from './publikum.js';
-import { Stands } from './tribunelyd.js';
 import { CRATER, Tracks } from './sand.js';
-import { CastShadows } from './kastskygge.js';
-import { RICH } from './svake.js';
 import { Spotlights } from './lyskaster.js';
 import { Illusion, clearing, crumbling } from './illusjon.js';
 import { roll } from './smaatt.js';
 import { Furniture } from './moebler.js';
 import { Doors } from './arenaporter.js';
-import { STATUES, monuments, plan } from './monumenter.js';
 
 const MIDDLE = 16.5 * CELL;
 const FLAT = 15;                 // fra midten til de rette sidene, i meter
@@ -24,15 +19,11 @@ const [ROWS, DEEP, RISE] = [7, 1.15, 0.72];
 const BACK = ROWS * DEEP;        // så langt ut går benkene
 const TOP = HEIGHT + ROWS * RISE;
 const WALL = TOP + 5;            // høyden på muren bak dem
-// Hvordan publikum svarer. Et større svar går foran et mindre. cheer og boo er sekunder, og rest er hvor lenge det er til neste. Lydene står i publikum.js.
+// Hvordan publikum svarer. Tallene er styrke, og sekunder.
 const REACTIONS = {
-  hei: { size: 0, rest: 1.4 },             // et godt treff
-  stor: { size: 1, rest: 1.4 },            // en parering eller et stort slag
-  gisp: { size: 1, rest: 1.6 },            // noen ble skadet, eller noe stort er på vei
-  falt: { size: 3, rest: 3 },              // du ble tatt, men har liv igjen
-  felt: { size: 2, cheer: 2.4, rest: 2.2 },// noe falt
-  tapt: { size: 3, boo: 4.5, rest: 5 },    // du ble tatt
-  vunnet: { size: 4, cheer: 7, rest: 5 },  // bølgen er slått
+  felt: { file: 'publikum-bra', level: 0.9, cheer: 2.4, rest: 3 },     // noe falt
+  stor: { file: 'publikum-gisp', level: 0.9, rest: 3 },                 // en parering, eller en venn ble skadet
+  tapt: { file: 'publikum-buu', level: 1, boo: 4.5, rest: 6 },          // du ble tatt
 };
 const PLACE = 0.98;              // bredden på en sitteplass
 const SEAT = 3;                  // benken skjermen henger over
@@ -154,16 +145,9 @@ function ruins(parts, material, glow) {
   }
 }
 
-// Midten av de fire skrå sidene. Der står kolossene, og hver har et stort ildkar foran seg på benkene.
-const SLANTS = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map((q) => ({ x: MIDDLE, z: MIDDLE, inward: q.map((c) => c / Math.SQRT2) }));
-const PANS = (STATUES ? SLANTS : []).map(({ inward: [a, b] }) => ({ x: MIDDLE - a * (SLANT + 5.35), z: MIDDLE - b * (SLANT + 5.35), y: TOP - 1.05 }));
-// Er dette stedet i veien for en koloss, et ildkar eller masken over porten? row er benken, og aside hvor langt fra midten av siden.
-const taken = ([a, b], row, aside) => Math.abs(a * b) > 0.1 && (row >= 5 && aside < 2.1 || row >= 3 && aside < 1.5 || a > 0 && b > 0 && row <= 2 && aside < 4.1);
-
 export class Arena {
   constructor(bane, light) {
     Object.assign(bane, { fence, toWall }); // fiendene holder seg på sanden, se keepOut i monster.js
-    this.light = light;
     // Et ildfat på hver søyle. De lyser opp både sanden og benkene.
     this.bowls = COLUMNS;
     this.ruined = Boolean(bane.ruins);
@@ -178,10 +162,8 @@ export class Arena {
     for (const { x, z } of bane.ruins ?? []) this.tracks.stamp(CRATER, x, z, x + z, 1.25); // sanden har lagt seg opp rundt søylene
     // Lyskasterne henger på muren bak benkene, på hver sin side.
     this.spotlights = new Spotlights(light, MIDDLE, [[-1, 0.42], [1, -0.42]].map(([a, b]) => [MIDDLE + a * (FLAT + BACK - 0.9), WALL - 0.7, MIDDLE + b * FLAT]));
-    if (RICH) this.cast = new CastShadows(MIDDLE, 2 * FLAT + 4, this.bowls, this.spotlights.lamps, (bane.ruins ?? []).map(({ x, z, drums }) => ({ x, z, high: drums.reduce((a, b) => a + b, PLINTH), thick: THICK })),
-      [...this.bowls.map((b) => ({ x: b.x, y: b.y + 0.55, z: b.z, w: 1 })), ...[0, 1, 2, 3].map((i) => ({ x: 0, z: 0, w: 0, ...PANS[i], ...(PANS[i] && { y: PANS[i].y + 1.3, w: 1.3 }) })), ...this.spotlights.lamps.map(({ x, y, z }) => ({ x, y, z, w: 1.1 }))]);
     // Kaldt skjær fra vannet i midten.
-    light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.62, 0.82, 1], group: STEADY, power: 3.2, down: null, corners: [[0, 0]] });
+    light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.35, 0.75, 1], group: STEADY, power: 5, down: null, corners: [[0, 0]] });
   }
 
   // Lyset på benkene. Veggen foran skygger ikke, for ildfatene henger over den.
@@ -194,27 +176,18 @@ export class Arena {
       const facing = 0.25 + 0.75 * Math.max(0, (d[0] * nx + d[1] * ny + d[2] * nz) / far);
       out[9] += (7 * facing * Math.max(0, 1 - far / 22) ** 2) / (far * far * 0.6 + 3);
     }
-    if (y > HEIGHT + 0.6) for (const b of PANS) { // ildkarene lyser bare på benkene og muren rundt seg
-      const d = [b.x - x, b.y + 1.1 - y, b.z - z];
-      const far = Math.hypot(...d);
-      out[9] += (9 * (0.25 + 0.75 * Math.max(0, (d[0] * nx + d[1] * ny + d[2] * nz) / far)) * Math.max(0, 1 - far / 6) ** 2) / (far * far * 0.6 + 3);
-    }
     return out;
   }
 
   // Det publikum gjør når noe skjer på sanden: lyden, hvor høyt, hvor lenge de jubler eller buer, og hvor lenge til neste gang.
   react(what) {
-    // Skjer det flere ting i det samme bildet, svarer de bare på det største.
-    if (!this.wish || REACTIONS[what].size > REACTIONS[this.wish].size) this.wish = what;
-  }
-
-  reply(what) {
-    const { size, cheer = 0, boo = 0, rest } = REACTIONS[what];
-    if (this.illusion.uBreak.value > 0 || (this.rest > 0 && size <= this.said)) return;
-    Object.assign(this, { rest, said: size });
+    const { file, level, cheer = 0, boo = 0, rest } = REACTIONS[what];
+    if (this.illusion.uBreak.value > 0 || this.rest > 0 && what !== 'tapt') return;
+    this.rest = rest;
     if (cheer) this.loud = Math.max(this.loud ?? 0, cheer);
     if (boo) { this.cross = boo; this.loud = 0; }
-    this.voices?.answer(what);
+    // Lyden kommer fra benkene på begge sider, ikke fra midt i hodet.
+    for (const s of [-1, 1]) this.sound?.from(file, [MIDDLE + s * (FLAT + 3), HEIGHT + 2, MIDDLE - 3 * s], { level, rate: 0.96 + 0.08 * Math.random(), reach: 12 });
   }
 
   // Alt som går på sanden, setter spor, og publikum mumler mens de venter.
@@ -224,10 +197,11 @@ export class Arena {
     this.spotlights.update(delta, game, this.shine);
     if (this.sound !== game.sound) {
       this.sound = game.sound;
-      this.sound?.prepare('sandbrudd');
-      this.voices = this.sound ? this.sound.crowd = new Stands(this.sound, [-1, 1].map((s) => [MIDDLE + s * (FLAT + 3), HEIGHT + 2, MIDDLE - 3 * s])) : null;
+      this.sound?.prepare(...Object.values(REACTIONS).map((r) => r.file), 'sandbrudd');
+      this.murmur = this.sound ? [-1, 1].map((s) => this.sound.hold('publikum-sorl', [MIDDLE + s * (FLAT + 3), HEIGHT + 2, MIDDLE], { reach: 9 })) : [];
     }
-    this.voices?.update(delta, { gone: this.illusion.uBreak.value > 0, still: this.still > 0, loud: this.loud > 0, fever: this.fever });
+    const quiet = this.illusion.uBreak.value > 0 ? 0 : this.loud > 0 ? 0.2 : 0.34;
+    if (quiet !== this.hum) { this.hum = quiet; for (const m of this.murmur) m.set({ level: quiet }); }
     const dry = (x, z) => Math.abs(game.bane.groundAt(x, z)) < 0.05;
     const { body, head } = game;
     if (Math.abs(body.position.y) < 0.35 && dry(head.x, head.z)) tracks.walk('deg', head.x, head.z, { size: 0.9 });
@@ -241,7 +215,6 @@ export class Arena {
     }
     for (const f of game.quest?.fight?.friends?.left ?? []) if (!f.aloft && dry(f.x, f.z)) tracks.walk(f, f.x, f.z, { size: 0.75 * f.size });
     tracks.render(game.renderer);
-    this.cast?.update(delta, game);
   }
 
   crater(x, z, wide) { this.tracks.stamp(CRATER, x, z, x * 7, wide); }
@@ -253,10 +226,6 @@ export class Arena {
       const d = new THREE.Vector3(b.x - x, b.y + 0.6 - y, b.z - z);
       const far = d.length();
       way.addScaledVector(d, Math.max(0, 1 - far / 22) ** 2 / (far * far * 0.6 + 3) / far);
-    }
-    for (const b of PANS) {
-      const d = new THREE.Vector3(b.x - x, b.y + 1.1 - y, b.z - z), far = d.length();
-      way.addScaledVector(d, 1.3 * Math.max(0, 1 - far / 6) ** 2 / (far * far * 0.6 + 3) / far);
     }
     way.normalize();
     way.y += 0.25; // og litt fra faklene høyere oppe
@@ -331,6 +300,7 @@ export class Arena {
     const corners = ring(BACK);
     const bays = [];
     const fires = [];
+    const marks = [];
     const guests = [];
     const cloth = [];
     for (let i = 0; i < 8; i++) {
@@ -345,12 +315,13 @@ export class Arena {
         const seed = roll(i * BAYS + k + 0.3);
         const [x, z] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * t);
         const next = [lit(k), lit(k + 1)];
-        bays.push({ x, y: TOP, z, inward, half, seed, torches: way > 0 ? next : next.reverse(), pan: STATUES && Math.abs(inward[0] * inward[1]) > 0.1 ? (2 - k) * 2 * half * way : 99 });
+        bays.push({ x, y: TOP, z, inward, half, seed, torches: way > 0 ? next : next.reverse() });
         const warm = next.some(Boolean) ? 1 : 0.55;
-        if (seed > 0.4 && !(STATUES && k === 2 && Math.abs(inward[0] * inward[1]) > 0.1)) guests.push({ place: [x + inward[0] * 0.2, TOP + 0.4, z + inward[1] * 0.2, roll(seed * 90)], turn: Math.atan2(...inward), stand: 1, size: 1.05, kind: kindOf(roll(seed * 31)), fire: [inward[0] * 0.5, 0.75, inward[1] * 0.5, warm * 0.75] });
+        if (seed > 0.4) guests.push({ place: [x + inward[0] * 0.2, TOP + 0.4, z + inward[1] * 0.2, roll(seed * 90)], turn: Math.atan2(...inward), stand: 1, size: 1.05, kind: kindOf(roll(seed * 31)), fire: [inward[0] * 0.5, 0.75, inward[1] * 0.5, warm * 0.75] });
         if (!lit(k + 1)) continue;
         const [fx, fz] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * ((k + 1) / BAYS));
         fires.push({ place: [fx + inward[0] * TORCH.out, TOP + TORCH.up + 0.22, fz + inward[1] * TORCH.out, roll(fx)], size: [0.55, 0.85] });
+        marks.push({ x: fx + inward[0] * 0.03, y: TOP + TORCH.up + 0.1, z: fz + inward[1] * 0.03, inward });
       }
       // Lange faner ned langs veggen rundt sanden.
       const [f, g] = [ring(-0.12)[i], ring(-0.12)[(i + 1) % 8]];
@@ -358,8 +329,8 @@ export class Arena {
     }
     const cloths = look.join(cloth);
     this.fires = fires; // de tegnes sammen med ilden i skålene, se kindle
-    for (const [i, b] of PANS.entries()) fires.push({ place: [b.x, b.y + 1.05, b.z, roll(i + 0.4)], size: [2.1, 2.7] });
-    meshes.push(new THREE.Mesh(cloths, banner()));
+    this.glows = glows(marks);
+    meshes.push(this.glows, new THREE.Mesh(cloths, banner()));
 
     if (this.ruined) ruins(parts, stone, (...at) => {
       const lit = this.glow(...at); // de står midt på sanden, langt fra ilden, og får mer lys så de synes mot de mørke portene
@@ -384,8 +355,7 @@ export class Arena {
       push(irons, new THREE.CylinderGeometry(0.5, 0.2, 0.35, 10), at(b.x, b.y - 0.18, b.z, inward));
       flames.push({ place: [b.x, b.y + 0.55, b.z, roll(b.x)], size: [1.35, 1.7] });
     }
-    const stones = pillars.reduce((n, g) => n + g.attributes.position.count, 0);
-    meshes.push(new THREE.Mesh(sheltered(look.join([...pillars, ...irons]), stones), sandstone()));
+    meshes.push(new THREE.Mesh(look.join(pillars), look.prop('#8d7a5c', { light: [0.42, 0.3, 0.2], shine: 0.1 })), new THREE.Mesh(look.join(irons), look.prop('#2a2522', { light: [0.8, 0.45, 0.2], shine: 0.6 })));
 
     // Steinen sverdet står i, midt i vannet.
     const rock = new THREE.DodecahedronGeometry(0.62, 1);
@@ -416,7 +386,6 @@ export class Arena {
           const t = (0.45 + (i + 0.5) * ((length - 0.9) / seats) + 0.16 * (roll(n + 0.4) - 0.5)) / length;
           const back = k ? 0 : roll(n + 0.8) < 0.45 ? -0.06 : 0.5;
           const [x, z] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * t - inward[c] * back);
-          if (STATUES && taken(inward, k, Math.abs(t - 0.5) * length)) continue;
           if (Math.abs(x - MIDDLE) < 2.9 && z < MIDDLE && k <= SEAT + 2) continue; // her henger skjermen
           const y = HEIGHT + k * RISE + (k ? 0 : back > 0 ? 0 : 0.55);
           const s = roll(n + 0.23);
@@ -435,14 +404,6 @@ export class Arena {
     this.illusion.fallers.push(arcade);
     meshes.push(arcade);
     this.people.material.uniforms.uBreak = this.illusion.uBreak;
-    const giants = STATUES && monuments(set.monuments, plan({
-      sides: SLANTS, top: TOP, wall: WALL, slant: SLANT, back: BACK, gated: Boolean(this.doors),
-      corners: ring(BACK + 0.45).map(([x, z]) => { const far = Math.hypot(MIDDLE - x, MIDDLE - z); return { x, z, inward: [(MIDDLE - x) / far, (MIDDLE - z) / far] }; }),
-    }), {
-      pans: PANS.map((b) => ({ ...b, y: b.y + 1.1, power: 26, reach: 17 })), bowls: this.bowls.map((b) => ({ ...b, y: b.y + 0.6, power: 12, reach: 14 })),
-      lamps: this.spotlights.lamps, stone: set[stone].uniforms.uMap.value, uBreak: this.illusion.uBreak, light: this.light,
-    });
-    if (giants) { this.illusion.fallers.push(giants); meshes.push(giants); }
     meshes.push(this.illusion.group, this.spotlights.group, ...(this.doors?.meshes ?? []));
     return meshes;
   }
@@ -473,25 +434,15 @@ export class Arena {
   // Tilskuerne reiser seg og jubler en stund.
   cheer(seconds = 4) { this.loud = seconds; }
 
-  // Målene lysbåndet trenger.
-  get shape() { return { middle: MIDDLE, flat: FLAT, slant: SLANT }; }
-
-  // De blir helt stille en stund, rett før noe kommer. fever er hvor mye de liker deg, fra 0 til 1, og da sitter de aldri helt i ro. Se gunst.js.
-  hush(seconds) { this.still = seconds; this.loud = 0; }
-
   update(delta, eye) {
-    if (this.wish) { this.reply(this.wish); this.wish = null; }
     this.illusion.update(delta);
     this.doors?.update(delta, this.illusion.uBreak.value === 0);
-    const burns = this.illusion.uBreak.value < 0.12; // faklene slukner først, ilden i skålene brenner videre
+    const burns = this.glows.visible = this.illusion.uBreak.value < 0.12; // faklene slukner først, ilden i skålene brenner videre
     this.flames.geometry.instanceCount = burns ? this.all : this.all - this.fires.length;
     this.loud = Math.max(0, (this.loud ?? 0) - delta);
     this.rest = Math.max(0, (this.rest ?? 0) - delta);
     this.cross = Math.max(0, (this.cross ?? 0) - delta);
-    // Gnistene over tønnene er for små til å se på avstand.
-    if (this.sparks && eye) this.sparks.visible = this.barrels.some((b) => Math.hypot(b[0] - eye.x, b[1] - eye.z) < 7);
-    this.still = Math.max(0, (this.still ?? 0) - delta);
-    this.people.update(delta, this.loud > 0 ? 1 : this.still > 0 ? 0 : 0.55 * Math.max(0, (this.fever ?? 0) - 0.3), this.cross > 0, eye);
+    this.people.update(delta, this.loud > 0, this.cross > 0, eye);
   }
 }
 

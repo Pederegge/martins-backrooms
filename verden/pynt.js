@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { figureUniforms, litMaterial } from '../monstre/figur.js';
-import { banana, slab } from './laptop.js';
 
 const paint = (g, colour) => {
   const { r, g: green, b } = new THREE.Color(colour);
@@ -64,19 +63,6 @@ const THINGS = {
     parts.push(paint(new THREE.CylinderGeometry(0.004, 0.005, 0.2, 6).translate(0, 0.1, 0).rotateZ(-0.25).translate(0.13, 0.21, 0), '#c9c4b8'), paint(new THREE.CylinderGeometry(0.003, 0.004, 0.14, 6).translate(0, 0.07, 0).rotateZ(-0.95).translate(0.18, 0.4, 0), '#c9c4b8'));
     return parts;
   },
-  // Laptopen til Pip på ryggen, lukket, med klistremerker på lokket og en rem over hver skulder. Den er med fra første stund, så du kjenner den igjen når den er stjålet.
-  laptop() {
-    const back = -0.205;
-    const parts = [paint(slab(0.42, 0.3, 0.03, 0.026).rotateY(Math.PI).translate(0, 0.1, back), '#3a3f4a'), paint(slab(0.425, 0.305, 0.03, 0.005).translate(0, 0.1, back - 0.012), '#1b1e25')];
-    parts.push(paint(banana().scale(1.5, 1.5, 1).rotateY(Math.PI).translate(0, 0.11, back - 0.0285), '#ffd84a'));
-    parts.push(paint(new THREE.CircleGeometry(0.03, 20).rotateY(Math.PI).translate(0.14, 0.02, back - 0.0285), '#ff4f7b'), paint(new THREE.CircleGeometry(0.024, 6).rotateY(Math.PI).translate(-0.145, 0.19, back - 0.0285), '#4df3ff'));
-    parts.push(paint(new THREE.PlaneGeometry(0.09, 0.028).rotateZ(0.25).rotateY(Math.PI).translate(-0.12, 0.01, back - 0.0285), '#7dffa0'));
-    for (const s of [-1, 1]) {
-      const path = [[0.12, 0.23, back + 0.01], [0.13, 0.27, -0.09], [0.135, 0.245, 0.06], [0.135, 0.12, 0.15], [0.15, -0.02, 0.07], [0.14, -0.04, back + 0.01]].map(([x, y, z]) => new THREE.Vector3(s * x, y, z));
-      parts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 26, 0.012, 6), '#7a4f2c'));
-    }
-    return parts;
-  },
   // Trekuler på en snor, med en grønn stein foran.
   beads() {
     const parts = [];
@@ -96,7 +82,6 @@ const WORN = {
   flower: ['Hode', [0.155, 0.285, 0.1], [-0.35, 0.65, -0.35]],
   acorn: ['Hode', [0, 0.3, -0.02], [-0.2, 0, 0.1]],
   glasses: ['Hode', [0, 0.131, 0.262], [0, 0, 0]],
-  laptop: ['Bryst', [0, 0, 0], [0, 0, 0]],
 };
 // Vennene har hver sin kropp, så det de alltid har på seg, er tilpasset den. Det siste er hvor mye større det er.
 const FITS = {
@@ -127,7 +112,7 @@ export function wear(chimp, kind) {
   mesh.scale.set(...big);
   mesh.frustumCulled = false;
   chimp.figure.bones[bone].add(mesh);
-  if (!['glasses', 'laptop'].includes(kind)) chimp.worn = mesh; // brillene og laptopen blir med den som blir tatt
+  if (kind !== 'glasses') chimp.worn = mesh; // brillene blir med den som blir tatt
   return mesh;
 }
 

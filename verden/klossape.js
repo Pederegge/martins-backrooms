@@ -55,22 +55,17 @@ export class BlockKing {
     const [x, y, z] = [head.x - this.at[0], head.y - this.at[1] - 9, head.z - this.at[2]];
     const far = Math.hypot(x, y, z);
     const ease = (now, goal, speed) => now + (goal - now) * Math.min(1, delta * speed);
-    // Står du oppå hodet, holder den det stille.
-    const above = y > 3.4 && Math.hypot(x, z) < 3.5;
-    const want = above ? 0 : clamp(Math.atan2(x, z), -1.15, 1.15);
+    const want = clamp(Math.atan2(x, z), -1.15, 1.15);
     this.turn = ease(this.turn, want, 1.6);
-    this.nod = ease(this.nod, above ? 0 : clamp(-Math.atan2(y, Math.hypot(x, z)), -0.35, 0.5), 1.6);
+    this.nod = ease(this.nod, clamp(-Math.atan2(y, Math.hypot(x, z)), -0.35, 0.5), 1.6);
     // Den jubler når du finner noe, og vinker når du kommer nær.
     if (bane.wake > 0) {
       if (!this.happy) { game.sound?.from('sjimp-glad', [this.at[0], this.at[1] + 9, this.at[2] + 3], { level: 1.3, rate: 0.55, reach: 22 }); this.happy = true; }
       bane.wake -= delta;
     } else this.happy = false;
     this.cheer = ease(this.cheer, bane.wake > 0 ? 1 : 0, 5);
-    // Er du helt inntil, holder den armene i ro, så du kan klatre på dem.
-    const near = Math.hypot(x, z) < 7;
-    this.wave = ease(this.wave, !near && far < 22 && time % 9 < 3.2 ? 1 : 0, 3);
-    this.munch = ease(this.munch, !near && time % 17 > 13.5 ? 1 : 0, 2);
-    bane.kingArms?.forEach((arm, n) => arm.forEach((p) => { p.gone = Math.max(this.cheer, n ? this.wave : this.munch) > 0.12; }));
+    this.wave = ease(this.wave, far < 22 && time % 9 < 3.2 ? 1 : 0, 3);
+    this.munch = ease(this.munch, time % 17 > 13.5 ? 1 : 0, 2);
     const breath = Math.sin(time * 1.5);
     const hop = Math.abs(Math.sin(time * 7)) * this.cheer;
     this.group.position.y = this.at[1] + hop * 0.55;

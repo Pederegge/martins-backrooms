@@ -24,8 +24,8 @@ const HAND = 1.75;                           // hvor tykke armene er, i meter
 const JOINTS = 10;
 const CRACKS = 7;
 const FIRES = 10;                            // høyst så mange flammer på dekket
-const SPRITES = FIRES + 16;
-const [BLAZE, AIM, MARK, ORB] = [0, 1, 2, 3];        // slagene av ting som alltid er vendt mot dere
+const SPRITES = FIRES + 8;
+const [BLAZE, AIM, MARK] = [0, 1, 2];        // slagene av ting som alltid er vendt mot dere
 
 const smooth = THREE.MathUtils.smoothstep;
 const mix = THREE.MathUtils.lerp;
@@ -127,19 +127,14 @@ function sprites() {
   const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { ...shared }, ...GLOWING,
     // Trukket litt mot dere, så de ikke forsvinner inn i det de sitter på.
-    vertexShader: 'varying vec2 vAt; varying vec3 vKind; void main() { vAt = position.xy; vKind = instanceColor; vec4 p = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0); p.xy += position.xy * length(instanceMatrix[0].xyz); p.xyz *= abs(instanceColor.b - 2.0) < 0.5 ? 0.6 : instanceColor.b > 2.5 ? 1.0 : 0.88; gl_Position = projectionMatrix * p; }',
+    vertexShader: 'varying vec2 vAt; varying vec3 vKind; void main() { vAt = position.xy; vKind = instanceColor; vec4 p = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0); p.xy += position.xy * length(instanceMatrix[0].xyz); p.xyz *= instanceColor.b > 1.5 ? 0.6 : 0.88; gl_Position = projectionMatrix * p; }',
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise; uniform float uTime; varying vec2 vAt; varying vec3 vKind; ${FIRE}
       void main() {
         vec3 c; float r = length(vAt);
         if (vKind.b < 0.5) c = blaze(vAt, vKind.r, vKind.g) * 0.9;
         else if (vKind.b < 1.5) c = (vec3(1.0, 0.12, 0.04) * pow(max(1.0 - r, 0.0), 2.0) * 1.7 + vec3(1.0, 0.8, 0.6) * exp(-r * r * 40.0)) * vKind.r;
-        else if (vKind.b > 2.5) { // en kule av grønn plasma. vKind.r er hvor mye den lyser
-          float a = atan(vAt.y, vAt.x), wild = texture2D(uNoise, vAt * 0.35 + vec2(uTime * 0.21, vKind.g)).r;
-          float ball = smoothstep(0.62, 0.3, r + 0.22 * (wild - 0.5));
-          c = vec3(0.12, 1.0, 0.36) * (ball * (0.45 + 1.1 * wild) + 0.7 * pow(max(1.0 - r, 0.0), 2.0) + 0.5 * exp(-abs(r - 0.6 - 0.05 * sin(a * 5.0 + uTime * 6.0)) * 26.0)) + vec3(0.8, 1.0, 0.75) * exp(-r * r * 26.0);
-          c *= vKind.r;
-        } else {
+        else {
           vec2 q = abs(vAt);
           float far = max(q.x, q.y), near = min(q.x, q.y);
           float line = smoothstep(0.76, 0.79, far) * smoothstep(0.88, 0.85, far) * smoothstep(0.36, 0.4, near);
@@ -158,7 +153,7 @@ function sprites() {
 export class Mothership {
   // Svarer med null når den som spør, har gitt opp i mellomtiden.
   constructor(game, flight, sun, [{ parts, maps }, [face, arm]]) {
-    Object.assign(this, { game, flight, sun, open: 0, how: 0, anger: 0, hits: 0, time: 0, orbs: [], blows: [{ side: -1, clock: 0.4, k: 0 }, { side: 1, clock: 0, k: 0 }], fires: [], list: [] });
+    Object.assign(this, { game, flight, sun, open: 0, how: 0, anger: 0, hits: 0, time: 0, blows: [{ side: -1, clock: 0.4, k: 0 }, { side: 1, clock: 0, k: 0 }], fires: [], list: [] });
     this.uniforms = { uSun: sun, uHurt: { value: 0 }, uBurn: { value: 0 }, uInside: { value: 0 } };
     const metal = (glow) => baked(maps, this.uniforms, LIGHTS, { glow });
     const root = this.root = new THREE.Group();
@@ -316,7 +311,6 @@ export class Mothership {
       put(this.spot(f.at, v).add(w.set(0, 2.5 * f.age, 0)), f.big * DRAWN * (0.55 + 0.6 * f.age), f.age, f.seed, BLAZE);
     }
     guns.forEach((g, i) => { if (g.aim > 0.01 && !g.dead) put(this.muzzle(i, v), (2.5 + 8 * g.aim) * DRAWN, g.aim, 0, AIM); });
-    for (const o of this.orbs) put(o.at, o.big * (1 + 0.08 * Math.sin(this.time * 7 + 9 * o.seed)), 1 + 1.5 * o.hurt, o.seed, ORB);
     for (const m of marks) put(m.at, m.big * (1 + 0.05 * Math.sin(this.time * 5)), 0.55 + 0.35 * m.lit, m.lit, MARK);
     sprites.count = n;
     sprites.visible = n > 0;

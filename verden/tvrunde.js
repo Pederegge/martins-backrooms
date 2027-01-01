@@ -4,14 +4,11 @@ import * as THREE from 'three';
 import { loadMap } from './bane.js';
 import { shared } from './flater.js';
 import { HuntGame } from '../monstre/jaktspill.js';
-import { PALS, chooseApe } from '../monstre/valgt.js';
 import { Drops } from './tvbananer.js';
 import { Squad } from './medspillere.js';
 import { Handful, unpack } from './ihaanden.js';
 
 const place = new URLSearchParams(location.search).get('sted');
-const looks = new URLSearchParams(location.search).get('ape'); // en av vennene, når apen spiller selv (tvalene.js)
-if (PALS.includes(looks)) chooseApe(looks);
 const say = (what) => parent.postMessage({ blikk: what }, location.origin);
 const EVERY = [0.07, 0.3]; // sekunder mellom to meldinger, minst og mest. De kommer omtrent ti ganger i sekundet, og blikket glir jevnt fra den ene til den neste
 const FAR = 4;      // meter. Lenger enn det er et hopp, og da er det bare å være der

@@ -36,7 +36,6 @@ export class PowerHelp {
     const { game: { skills, bracelet, inVR }, done } = this;
     if (inVR && bracelet.waiting.length) return 'kort';
     const { chosen } = skills;
-    if (!inVR) return chosen && skills.ready(chosen) && !done.has('bruk') ? 'bruk' : null; // på skjerm er det den siste du fant som gjelder
     if (this.second && !hunted) return 'bytt';
     if (chosen && skills.ready(chosen) && !done.has('bruk')) return 'bruk';
     const many = [...skills.owned.keys()].filter((id) => !SKILLS[id].passive).length;

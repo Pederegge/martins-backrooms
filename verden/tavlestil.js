@@ -163,8 +163,8 @@ export function chip(pen, words, x, y, size, tone = ICE, { align = 'center', roo
 const MATES = ['gibbon', 'orang', 'brole', 'tamarin', 'mandrill', 'saki'];
 const mates = new Image();
 
-// Bildet av en figur i en ramme med fargen til den som spiller den. secret er et spørsmålstegn i stedet, for en du ikke har møtt. Svarer nei når bildet ikke er kommet ennå, så du kan male på nytt.
-export function portrait(pen, id, x, y, size, tone = ICE, { lit = false, secret = false } = {}) {
+// Bildet av en figur i en ramme med fargen til den som spiller den. Svarer nei når bildet ikke er kommet ennå, så du kan male på nytt.
+export function portrait(pen, id, x, y, size, tone = ICE, { lit = false } = {}) {
   const mate = MATES.indexOf(id);
   if (mate >= 0 && !mates.src) mates.src = new URL('../monstre/figurer/motaper.webp', import.meta.url).href;
   box(pen, x, y, size, size, size * 0.18);
@@ -176,8 +176,7 @@ export function portrait(pen, id, x, y, size, tone = ICE, { lit = false, secret 
   pen.save();
   pen.clip();
   let here = true;
-  if (secret) write(pen, '?', x + size / 2, y + size * 0.53, size * 0.78, PALE, { align: 'center', weight: 900 });
-  else if (mate < 0) here = !figureOf(id) || paint(pen, id, x, y, size, { open: true });
+  if (mate < 0) here = !figureOf(id) || paint(pen, id, x, y, size, { open: true });
   else if (mates.complete && mates.naturalWidth) pen.drawImage(mates, mate * 256, 0, 256, 256, x, y, size, size);
   else here = false;
   pen.restore();
