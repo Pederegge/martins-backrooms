@@ -40,6 +40,7 @@ export class Sharpness {
     this.rest = this.good = 0;
     this.again = AGAIN;
     this.tried = false;
+    this.rich ??= false;
     this.fine = !LIGHT; // dybden i fugene og platene er på
     shared.uFine.value = LIGHT ? 0 : 1;
     thinner(LIGHT);

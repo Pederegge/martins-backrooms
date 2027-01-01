@@ -581,7 +581,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             spots_ += uSpots[i].w * (0.16 * smoothstep(1.05, 0.78, in_) + 0.03 * exp(-in_ * in_ * 0.6)) * vec3(0.72, 0.9, 1.0) * (1.0 - (i == 0 ? cast_.g : cast_.b));
           }
           spots_ *= c * (1.0 - 0.6 * cast_.a);
-          c *= (1.0 - 0.82 * cast_.r) * (1.0 - 0.8 * cast_.a);
+          c *= (1.0 - 0.82 * cast_.r) * (1.0 - 0.88 * cast_.a);
         #endif
         #ifdef SEA // månelyset som slipper ned gjennom flaten, i et nett som beveger seg
           c *= vLight + vec3(0.05, 0.135, 0.165) * uDeep * (0.22 + max(normalize(cross(dFdx(vWorld), dFdy(vWorld))).y, 0.0)) * (0.7 + 2.6 * pow(max(1.0 - abs(net) * 5.0, 0.0), 2.0)) * max(smoothstep(-24.0, 0.0, vWorld.y), 0.3);
@@ -663,6 +663,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #endif
         #if PAINT == 1
           f *= 1.0 - 0.45 * uDay; // fargen på husene er et spor, og skal synes på avstand om dagen
+        #endif
+        #ifdef DUNES
+          haze *= (1.0 - 0.8 * cast_.a) * (1.0 - 0.45 * cast_.r); // i mørket er det disen som lyser opp sanden, og den er borte i skyggen like ved
         #endif
         c = mix(c, haze, f);
         #ifdef CROWN

@@ -148,8 +148,9 @@ export class CastShadows {
     if (one) this.cast(one, thick, Math.min(0.92, 3.1 * w1 / all), 0.045, FLAME);
     if (two) this.cast(two, thick, Math.min(0.75, 2.6 * w2 / all), 0.045, FLAME);
     this.lamps.forEach((l, i) => { if (Math.hypot(l.at.x - x, l.at.z - z) < l.wide * 1.9) this.cast(l, thick, 0.94, 0.018, FIRST + i); });
-    const near = (e) => 0.95 * Math.max(0, 1 - Math.max(0, e.y - thick * 0.5) / 0.75) ** 1.6, wide = (e) => 0.13 + 0.3 * Math.max(0, e.y);
-    this.put(a.x, a.z, b.x, b.z, thick * 0.95, thick * 0.95, wide(a), wide(b), near(a), near(b), CONTACT);
+    // Contact shadow: mørkest der noe tar i sanden, og en videre, mykere skygge under kroppen.
+    const near = (e) => Math.max(0, 1 - Math.max(0, e.y - thick * 0.6) / 1.15) ** 1.5, wide = (e) => 0.12 + 0.28 * Math.max(0, e.y), r = thick * 1.2 + 0.11;
+    this.put(a.x, a.z, b.x, b.z, r, r, wide(a), wide(b), near(a), near(b), CONTACT);
   }
 
   update(delta, game) {
