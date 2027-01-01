@@ -4,9 +4,12 @@ import { CELL, HEIGHT, SAND } from './bane.js';
 import { FIRE, STEADY } from './lys.js';
 import * as look from './flater.js';
 import { BAYS, TORCH, gallery } from './galleri.js';
+import { sandstone, sheltered } from './arenastein.js';
 import { Crowd } from './publikum.js';
 import { Stands } from './tribunelyd.js';
 import { CRATER, Tracks } from './sand.js';
+import { CastShadows } from './kastskygge.js';
+import { RICH } from './svake.js';
 import { Spotlights } from './lyskaster.js';
 import { Illusion, clearing, crumbling } from './illusjon.js';
 import { roll } from './smaatt.js';
@@ -175,6 +178,8 @@ export class Arena {
     for (const { x, z } of bane.ruins ?? []) this.tracks.stamp(CRATER, x, z, x + z, 1.25); // sanden har lagt seg opp rundt søylene
     // Lyskasterne henger på muren bak benkene, på hver sin side.
     this.spotlights = new Spotlights(light, MIDDLE, [[-1, 0.42], [1, -0.42]].map(([a, b]) => [MIDDLE + a * (FLAT + BACK - 0.9), WALL - 0.7, MIDDLE + b * FLAT]));
+    if (RICH) this.cast = new CastShadows(MIDDLE, 2 * FLAT + 4, this.bowls, this.spotlights.lamps, (bane.ruins ?? []).map(({ x, z, drums }) => ({ x, z, high: drums.reduce((a, b) => a + b, PLINTH), thick: THICK })),
+      [...this.bowls.map((b) => ({ x: b.x, y: b.y + 0.55, z: b.z, w: 1 })), ...[0, 1, 2, 3].map((i) => ({ x: 0, z: 0, w: 0, ...PANS[i], ...(PANS[i] && { y: PANS[i].y + 1.3, w: 1.3 }) })), ...this.spotlights.lamps.map(({ x, y, z }) => ({ x, y, z, w: 1.1 }))]);
     // Kaldt skjær fra vannet i midten.
     light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.62, 0.82, 1], group: STEADY, power: 3.2, down: null, corners: [[0, 0]] });
   }
@@ -236,6 +241,7 @@ export class Arena {
     }
     for (const f of game.quest?.fight?.friends?.left ?? []) if (!f.aloft && dry(f.x, f.z)) tracks.walk(f, f.x, f.z, { size: 0.75 * f.size });
     tracks.render(game.renderer);
+    this.cast?.update(delta, game);
   }
 
   crater(x, z, wide) { this.tracks.stamp(CRATER, x, z, x * 7, wide); }
@@ -378,7 +384,8 @@ export class Arena {
       push(irons, new THREE.CylinderGeometry(0.5, 0.2, 0.35, 10), at(b.x, b.y - 0.18, b.z, inward));
       flames.push({ place: [b.x, b.y + 0.55, b.z, roll(b.x)], size: [1.35, 1.7] });
     }
-    meshes.push(new THREE.Mesh(look.join(pillars), look.prop('#8d7a5c', { light: [0.42, 0.3, 0.2], shine: 0.1 })), new THREE.Mesh(look.join(irons), look.prop('#2a2522', { light: [0.8, 0.45, 0.2], shine: 0.6 })));
+    const stones = pillars.reduce((n, g) => n + g.attributes.position.count, 0);
+    meshes.push(new THREE.Mesh(sheltered(look.join([...pillars, ...irons]), stones), sandstone()));
 
     // Steinen sverdet står i, midt i vannet.
     const rock = new THREE.DodecahedronGeometry(0.62, 1);

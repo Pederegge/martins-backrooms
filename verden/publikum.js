@@ -8,6 +8,8 @@ import { LIGHT } from './svake.js';
 const KINDS = ['senator', 'soldat', 'hette', 'patrisier'];
 const NEAR = LIGHT ? 6 : 10;   // så nær må de være for å tegnes med alle detaljene, i meter
 const MOST = LIGHT ? 10 : 26;   // men aldri flere enn så mange, ellers blir det for tungt når du står inntil benkene
+const [CLOSE, MANY] = [17, 60]; // og når det ekstra til Quest 3 er på, se svake.js
+const FEW = 5;
 const STRIDE = 0.8; // og så langt går du før det regnes ut på nytt
 const [ASIDE, TURNED] = [Math.cos(75 * Math.PI / 180), Math.cos(8 * Math.PI / 180)]; // i brillene tegnes de som er innenfor 75 grader fra der du ser, og det regnes ut på nytt når du har snudd deg åtte
 const ALWAYS = 2.5;  // og de som er nærmere enn dette, uansett
@@ -205,7 +207,7 @@ export class Crowd {
     const e = camera.matrixWorld.elements;
     eye.set(e[12], e[13], e[14]);
     ahead.set(-e[8], -e[9], -e[10]).normalize();
-    if (this.way && this.way.dot(ahead) > TURNED && this.at.distanceToSquared(eye) < STRIDE * STRIDE) return;
+    if (this.rich === look.shared.uRich.value > 0.5 && this.way && this.way.dot(ahead) > TURNED && this.at.distanceToSquared(eye) < STRIDE * STRIDE) return;
     (this.way ??= new THREE.Vector3()).copy(ahead);
     this.at.copy(eye);
     this.sort(eye);
@@ -220,9 +222,13 @@ export class Crowd {
 
   // De nærmeste får alle detaljene, resten den enkle utgaven.
   sort(eye) {
+    this.rich = look.shared.uRich.value > 0.5;
+    const [reach, most] = this.rich ? [CLOSE, Math.round(this.most * MANY / MOST)] : [NEAR, this.most];
     const far2 = (p) => (p.place[0] - eye.x) ** 2 + (p.place[1] - eye.y) ** 2 + (p.place[2] - eye.z) ** 2;
-    const closest = new Set(this.flocks.flatMap(({ members }) => members.map((p) => [far2(p), p]).filter(([d]) => d < NEAR * NEAR)).sort((a, b) => a[0] - b[0]).slice(0, this.most).map(([, p]) => p));
+    const closest = new Set(this.flocks.flatMap(({ members }) => members.map((p) => [far2(p), p]).filter(([d]) => d < reach * reach)).sort((a, b) => a[0] - b[0]).slice(0, most).map(([, p]) => p));
     for (const { members, near, far } of this.flocks) {
+      // En fin utgave av hver slags er to tegnekall. Er det bare et par av dem langt unna, holder den enkle.
+      if (this.rich && this.way) { const few = members.filter((p) => closest.has(p) && !this.behind(p)); if (few.length < FEW && few.every((p) => far2(p) > NEAR * NEAR)) for (const p of few) closest.delete(p); }
       const counts = [0, 0];
       for (const p of members) {
         if (this.way && this.behind(p)) continue;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { deckCell, inWardrobe } from './plantegning.js';
 import { SIZE, CELL, HEIGHT, LOFT, HOLE, SEA, LID, GRASS, HOUSE, SAND, SHIP, LOBBY, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
+import { RICH } from './svake.js';
 import { Light, lampGroup, FIRE, STEADY } from './lys.js';
 import { Motes } from './stov.js';
 import * as look from './flater.js';
@@ -74,7 +75,7 @@ export function loadMaterials(renderer) {
     const load = (path) => (cache[path] ??= loader.loadAsync(here(path)).then((texture) => {
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      texture.anisotropy = Math.min(RICH ? 8 : 4, renderer.capabilities.getMaxAnisotropy());
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
@@ -656,7 +657,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   if (made) group.add(...made.flatMap((r) => r.meshes), look.billboards(bane.glows.map((g) => ({ place: [g.x, g.y, g.z, 0], size: g.under ? [1.5, 1.1] : [2.2, 1.8], tint: [...g.rgb, STEADY] })), set.halo));
   group.add(...surfaces, ...buildLamps(bane, set));
   const flying = flames.length ? look.billboards(sparks, set.embers) : null;
-  if (arena) { arena.sparks = flying; arena.barrels = bane.things.filter((t) => t.type === 'ild').map((t) => [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]); }
+  if (arena) { arena.sparks = flying; arena.barrels = bane.things.filter((t) => t.type === 'ild').map((t) => [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]); for (const at of arena.barrels) arena.cast?.light(...at); }
   if (flying) group.add(arena ? arena.kindle(flames, set.flame) : look.billboards(flames, set.flame), flying);
   if (portals.length) group.add(look.billboards(portals, doors, 6));
   if (feet.length) group.add(look.contacts(feet));
@@ -827,6 +828,7 @@ export async function buildWorld(bane, renderer, behind = false) {
     },
     dispose() {
       arena?.tracks.dispose();
+      arena?.cast?.dispose();
       arena?.spotlights.dispose();
       bane.ground?.dispose();
       group.traverse((o) => o.geometry?.dispose());
