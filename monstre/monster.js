@@ -1,5 +1,6 @@
 // Ett monster i rommet: figuren, hjernen og stemmen hører sammen her.
 import * as THREE from 'three';
+import { beast } from './dotter.js';
 import { Figure } from './figur.js';
 import { CHOICES, Hunter } from './jeger.js';
 import { Shield } from './skjold.js';
@@ -120,6 +121,7 @@ export class Monster {
   learn(name, file, own = false) {
     if (this.figures[name]) return;
     const figure = new Figure(file, this.light, { own: true, wet: 1, form: formOf(name) });
+    beast(figure, name);
     figure.uniforms.uRim.value = 1.6; // så det synes mot mørket
     figure.uniforms.uWet.value = KINDS[name]?.wet ?? 1;
     figure.uniforms.uDried.value *= KINDS[name]?.dried ?? 1;
