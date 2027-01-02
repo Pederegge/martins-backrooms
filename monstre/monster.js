@@ -71,6 +71,9 @@ const LURES = 4.5;   // så lenge later den muterte apen som om den er en venn, 
 const SNAPS = 3;     // og så nær kan du komme før den slutter med det, i meter
 const HALF = 0.5;   // en boss blir rasende når den har så mye igjen
 const smooth = (t) => t * t * (3 - 2 * t);
+const BACK = 0.24;   // sekunder for hvert steg bakover når det tar imot et slag
+const STEPS = { lett: 0.22, tungt: 0.6, perfekt: 0.75 }; // hvor langt det går bakover, etter hvor hardt slaget var, i meter
+const MOST_BACK = 0.95; // og så langt går det på det meste, i meter
 const STALL = 0.06;  // sekunder det står bom stille når du treffer
 const BLINKS = 0.35;  // så lenge er det mellom lysglimtene når det blir truffet. Ingenting skal blinke mer enn tre ganger i sekundet
 const WIDEST = 1.4;   // så langt fra muren står de største, i meter. Lenger unna ville de ikke nådd deg når du står inntil den
@@ -105,6 +108,8 @@ export class Monster {
     this.room = new Elbowroom(bane); // så ikke armene går inn i veggen
     this.slip = new THREE.Vector3(); // hvor langt figuren henger etter når den blir slått bakover
     this.stall = 0;
+    this.steps = null; // stegene det tar for å ta imot et slag, se brace
+    this.footing = false; // tar det imot med føttene, eller glir det?
     this.jolt = { ahead: new Spring(150, 9), aside: new Spring(150, 9) }; // kroppen som rykker dit den ble truffet
     this.blow = null; // det siste slaget i kroppen, se reel
     this.tip = null; // sekunder siden det begynte å velte
@@ -233,15 +238,17 @@ export class Monster {
     c.chase = Math.min(c.chase * haste, top * Math.min(fierce, fierce ** 2));
   }
 
-  // Dytter det bakover. Det står stille et lite øyeblikk først, og så glir det dit det skal.
+  // Dytter det bakover. Det står stille et lite øyeblikk først, og så går det dit det skal.
   shove(x, z, far) {
     const { hunter, slip } = this;
     const [was, wasZ] = [hunter.x, hunter.z];
+    if (this.footing) far = Math.max(0, Math.min(far / Math.max(1, this.kind.size ** 2), MOST_BACK - Math.hypot(slip.x, slip.z))); // de tunge flytter seg nesten ikke
     hunter.knock(x, z, far);
     if (this.kind.dry) this.stayDry(was, wasZ);
     slip.x += was - hunter.x;
     slip.z += wasZ - hunter.z;
     this.stall = STALL;
+    if (this.footing) this.brace();
     if (!(this.time - this.flashed < BLINKS)) { this.hurt = 1; this.flashed = this.time; }
     // Slaget kommer fra spilleren og går videre den veien det traff, sett fra kroppen.
     const [dx, dz] = [hunter.x - x, hunter.z - z];
@@ -252,21 +259,40 @@ export class Monster {
   }
 
   // Et slag med tyngde i. way er veien bladet gikk. Kroppen vris dit med en gang og står bom stille så lenge hold varer, og så slipper den og svinger tilbake.
-  // push er hvor langt det skyves til siden, i meter.
-  reel(way, much, hold, push = 0) {
-    const { hunter, slip, jolt } = this;
+  reel(way, much, hold) {
+    const { hunter, jolt } = this;
     const [s, c] = [Math.sin(hunter.turn), Math.cos(hunter.turn)];
     this.blow = { ahead: way.x * s + way.z * c, aside: way.x * c - way.z * s, down: Math.max(0, -way.y), x: way.x, z: way.z, much, hold, age: 0 };
     this.stall = Math.max(this.stall, hold);
     jolt.ahead.speed *= 0.4; // det vanlige rykket er bakover, og skal ikke ta bort retningen
     jolt.aside.speed *= 0.2;
-    if (!push || this.tip !== null) return;
-    const [was, wasZ, side] = [hunter.x, hunter.z, Math.hypot(way.x, way.z)];
-    if (side < 0.3) return;
-    hunter.knock(was - way.x, wasZ - way.z, push * side);
-    if (this.kind.dry) this.stayDry(was, wasZ);
-    slip.x += was - hunter.x;
-    slip.z += wasZ - hunter.z;
+  }
+
+  // Tar imot slaget med ett eller to steg bakover. Det første er langt og raskt, og det neste bremser.
+  brace() {
+    const far = Math.hypot(this.slip.x, this.slip.z);
+    const many = far > 0.36 ? 2 : 1;
+    this.steps = far < 0.03 ? null : { x: this.slip.x, z: this.slip.z, far, many, time: 0, speed: 0, done: 0 };
+  }
+
+  // Et steg starter med en gang og stopper når foten er nede, så kroppen står stille et lite øyeblikk mellom dem.
+  stepBack(delta) {
+    const { steps, slip } = this;
+    steps.time += delta;
+    const long = BACK * Math.max(1, this.kind.size) ** 0.5;
+    const n = Math.min(steps.many, Math.floor(steps.time / long)), k = THREE.MathUtils.clamp(steps.time / long - n, 0, 1);
+    const part = steps.many === 1 ? [1] : [0.66, 0.34];
+    const gone = Math.min(1, part.slice(0, n).reduce((sum, p) => sum + p, 0) + (part[n] ?? 0) * (1 - (1 - Math.min(1, k / 0.85)) ** 2));
+    const left = steps.far * (1 - gone);
+    steps.speed = delta > 0 ? (Math.hypot(slip.x, slip.z) - left) / delta : 0;
+    slip.set(steps.x * (1 - gone), 0, steps.z * (1 - gone));
+    if (n > steps.done) {
+      steps.done = n;
+      this.weight.step(0.8);
+      this.voice.once('tramp', steps.far > 0.36 ? 0.8 : 0.45);
+      this.onStep?.(this, n === steps.many ? 0.6 : 1);
+    }
+    if (n >= steps.many) { this.steps = null; slip.set(0, 0, 0); }
   }
 
   // Kroppen slik slaget har bøyd den. Hodet kommer litt etter, som i en piskesnert.
@@ -300,6 +326,7 @@ export class Monster {
 
   // Det velter den veien du slo.
   topple(way) {
+    this.steps = null;
     this.tip = 0;
     this.tipWay.set(way?.x ?? 0, 0, way?.z ?? 0);
     if (this.blow?.age < 0.1) this.tipWay.add(axis.set(this.blow.x, 0, this.blow.z).multiplyScalar(0.9)); // og videre dit bladet gikk
@@ -391,7 +418,8 @@ export class Monster {
       this.health = Math.max(this.health, Math.min(had, 0.8 * LAST * this.full));
       this.wild = this.due = true;
     }
-    this.shove(x, z, (0.75 + 0.12 * power) * dizzy); // ikke lenger enn at du kan slå en gang til
+    // Ikke lenger enn at du kan slå en gang til. Den som tar imot med føttene, går et halvt steg for et lett slag og to for et tungt.
+    this.shove(x, z, (this.footing ? STEPS[this.graded ?? (force > 1.35 ? 'tungt' : 'lett')] : 0.75 + 0.12 * power) * dizzy);
     this.hunter.stun = Math.max(this.hunter.stun, (0.42 + 0.06 * power) * dizzy);
     this.shaking = true;
     return this.health <= 0;
@@ -475,6 +503,7 @@ export class Monster {
   settle() {
     this.gather();
     this.slip.set(0, 0, 0);
+    this.steps = null;
     this.stall = this.hurt = this.opened = this.lean = 0;
     this.tip = this.entry = null;
     this.weight.reset();
@@ -622,6 +651,7 @@ export class Monster {
     this.opened = hunter.stun > 0 && !this.away ? Math.max(0, this.opened - delta) : 0;
     this.roar = Math.max(0, this.roar - delta);
     if (this.stall > 0) this.stall -= delta;
+    else if (this.steps) this.stepBack(delta);
     else this.slip.multiplyScalar(Math.exp(-13 * delta));
     this.room.update(delta, hunter, this.kind.size, Math.hypot(player.x - hunter.x, player.z - hunter.z), Boolean(this.attack) || hunter.held || hunter.stun > 0 || hunter.swimming);
     this.show();
@@ -637,7 +667,11 @@ export class Monster {
       this.bear(0);
       return false;
     }
-    if (hunter.stun > 0) figure.play('Stå', { speed: 0.3 });
+    if (this.steps && !hunter.swimming && !this.attack) {
+      // Gangen går baklengs akkurat så fort som kroppen flytter seg, så føttene ikke glir. Den som har egne bein, tar stegene selv.
+      if (figure.legs) figure.play('Stå', { speed: 0.3 });
+      else figure.play('Gå', { speed: -this.steps.speed / (this.kind.stride ?? STRIDE).Gå / this.kind.size, fade: 0.08 });
+    } else if (hunter.stun > 0) figure.play('Stå', { speed: 0.3 });
     else if (this.attack) figure.play(this.attack.clip, { once: !['Løp', 'Stå'].includes(this.attack.clip), fade: 0.12, speed: this.attack.done ? 1 : this.attack.pace });
     else if (hunter.swimming) {
       // En .blend-fil uten Svøm virker fortsatt. Da går det gjennom vannet.

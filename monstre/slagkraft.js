@@ -3,12 +3,12 @@
 import * as THREE from 'three';
 import { wayOf } from './treff.js';
 
-// hold er hvor lenge monsteret står bom stille, much hvor langt kroppen kastes, og push hvor mange meter det skyves den veien bladet gikk.
-// jolt er støtene i hånden, se JOLTS i skrekkspill.js. shake er ristingen på skjermen, i meter.
+// hold er hvor lenge monsteret står bom stille, much hvor langt kroppen kastes.
+// jolt er støtene i hånden, se JOLTS i skrekkspill.js.
 export const GRADES = {
-  lett: { hold: 0.06, much: 0.8, push: 0, debris: 0.5, mark: 'lett', jolt: 'lett', shake: 0 },
-  tungt: { hold: 0.12, much: 1.7, push: 0.25, debris: 1, mark: 'tungt', jolt: 'tungt', shake: 0.011, ring: 1 },
-  perfekt: { hold: 0.16, much: 2, push: 0.35, debris: 1.35, mark: 'perfekt', jolt: 'perfekt', shake: 0.015, ring: 1.3 },
+  lett: { hold: 0.06, much: 0.8, debris: 0.5, mark: 'lett', jolt: 'lett' },
+  tungt: { hold: 0.12, much: 1.7, debris: 1, mark: 'tungt', jolt: 'tungt', ring: 1 },
+  perfekt: { hold: 0.16, much: 2, debris: 1.35, mark: 'perfekt', jolt: 'perfekt', ring: 1.3 },
 };
 // Lydene for hvert stoff: [navn, styrke, tonehøyde]. ring er hvor mye stålet i slaget klinger med.
 const SOUNDS = {
@@ -19,7 +19,6 @@ const SOUNDS = {
   slim: { with: ['klask', 0.8, 0.8], ring: 0.35 },
   dod: { with: ['kroppsfall', 0.9, 1.4], ring: 0.5 },
 };
-const SHAKES = 0.17; // sekunder det rister på skjermen
 
 // Hva bladet traff. Et skjold og et panser er hardere enn det som er bak.
 export function matterOf(m, blocked) {
@@ -34,8 +33,7 @@ export const gradeOf = (force, perfect, dull) => (perfect && !dull ? 'perfekt' :
 export class Blows {
   constructor(game) {
     this.game = game;
-    Object.assign(this, { react: true, burst: true, sand: true, sound: true, shake: true });
-    this.rattle = { left: 0, much: 0, time: 0 };
+    Object.assign(this, { react: true, burst: true, sand: true, sound: true });
   }
 
   // Veien slaget går gjennom kroppen. På skjermen er det bevegelsen som bestemmer, for bladet flytter seg for fort til å måles.
@@ -65,7 +63,7 @@ export class Blows {
     const at = this.skinOf(m, met);
     const calm = game.inVR ? 0.75 : 1; // alt er nærmere og større i brillene, så der skal det være mindre av det
     const stands = m.root.position.y < 0.3 + (game.bane.groundAt?.(m.root.position.x, m.root.position.z) ?? 0);
-    if (this.react) m.reel(way, how.much * (dull ? 0.45 : 1) / Math.max(1, size ** 0.7), dull ? 0.05 : how.hold, dull ? 0 : how.push / Math.max(1, size ** 2));
+    if (this.react) m.reel(way, how.much * (dull ? 0.45 : 1) / Math.max(1, size ** 0.7), dull ? 0.05 : how.hold);
     if (this.burst) {
       game.marks.mark(dull ? 'matt' : how.mark, at, { way: game.sword.thrust ? undefined : way, big: calm * Math.sqrt(size) });
       game.traces.spray(game.world, game.bane, at, way, matter, calm * how.debris);
@@ -78,7 +76,6 @@ export class Blows {
       game.marks.mark('sandring', new THREE.Vector3(x, y + 0.07, z), { way: new THREE.Vector3(1, 0, 0), big: wide });
     }
     if (this.sound) this.ringOut(at, matter, grade, dull, force, size);
-    if (this.shake && how.shake && !game.inVR) Object.assign(this.rattle, { left: SHAKES, much: how.shake * (dull ? 0.5 : 1), time: 0 });
   }
 
   // Alt i samme øyeblikk: smellet, stoffet som svarer, og støtet i hånden.
@@ -97,20 +94,4 @@ export class Blows {
     if (grade === 'perfekt') { game.chinged = undefined; game.ching(at, 1); } else if (!dull) game.ching(at, light ? 0.5 : 0.9);
     game.jolt(GRADES[grade].jolt, 'R');
   }
-
-  // Tegner bildet litt forskjøvet etter et tungt treff. Bare på skjermen: i brillene ville det gjort deg kvalm.
-  drawn(draw) {
-    const { rattle, game: { inVR, camera } } = this;
-    if (inVR || !(rattle.left > 0)) { draw(); return; }
-    const k = rattle.much * (rattle.left / SHAKES) ** 2, t = rattle.time;
-    const [x, y, roll] = [k * Math.sin(t * 95), k * Math.sin(t * 78 + 1.3), 0.7 * k * Math.sin(t * 66 + 0.6)];
-    const was = camera.position.clone(), turned = camera.quaternion.clone();
-    camera.translateX(x);
-    camera.translateY(y);
-    camera.rotateZ(roll);
-    camera.updateMatrixWorld(true);
-    try { draw(); } finally { camera.position.copy(was); camera.quaternion.copy(turned); camera.updateMatrixWorld(true); }
-  }
-
-  update(delta) { this.rattle.left = Math.max(0, this.rattle.left - delta); this.rattle.time += delta; }
 }

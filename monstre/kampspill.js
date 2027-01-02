@@ -804,7 +804,6 @@ export class FightGame extends ScareGame {
     this.embers.fly(delta);
     this.charges.update(delta);
     this.marks.update(delta);
-    this.blows.update(delta);
     this.loose.update(delta);
     this.handleLoose(delta, hands);
     this.splinters.fly(delta);
@@ -1236,10 +1235,11 @@ export class FightGame extends ScareGame {
     this.dazed = Math.max(0, dazed - delta);
     sword.dead = this.dazed > 0;
     const was = this.tipWas = sword.end?.clone(); // der tuppen var i forrige bilde
-    sword.onDraw ??= () => { this.flat('ftrekk', 0.9); sword.flash = 1; if (this.arena) this.advise('hogg', 'Click: quick cut\nHold: heavy cut', 3); };
+    sword.onDraw ??= () => { this.flat('ftrekk', 0.9); sword.flash = 1; if (this.arena) this.advise('hogg', this.inVR ? 'Quick cut: light\nLift, then cut: heavy' : 'Click: quick cut\nHold: heavy cut', this.inVR ? 5 : 3); };
     sword.onStrike ??= () => { this.struckTwice = this.finesse.chain >= 2; };
-    sword.onReady ??= () => { sword.flash = 1; this.flat('sverdkling', 0.22, 1.5); }; // bladet er løftet, og slaget blir tungt
+    sword.onReady ??= () => { sword.flash = 1; this.flat('sverdkling', 0.22, 1.5); this.shudder(0.35, 35, 'R'); }; // bladet er løftet, og slaget blir tungt
     if (dazed > 0 && !this.dazed && (sword.owned || this.blaster.owned)) { sword.flash = 1; this.flat('etenn', 0.45, 1.15); this.shudder(0.4, 60); } // klar igjen
+    sword.weighs = Boolean(this.arena); // i arenaen er det løftet som gjør slaget tungt, se sverd.js
     this.shoot(delta, hands);
     if (sword.pull(delta, this.inVR ? hands : null, this.head) === 'opp') this.wonSword();
     const { lobby } = this.quest ?? {};
@@ -1321,7 +1321,9 @@ export class FightGame extends ScareGame {
       const counter = !blocked && attack?.locked && !attack.done && !attack.spent && !(attack.how.heavy && this.crowd.pace.steady > 0);
       const loose = !blocked && hitsWeapon(m, sword);
       if (!dull) this.praise(m, seen, neat);
+      m.graded = blow.grade;
       const dead = this.wound(m, sword.power, sword.force * neat.much * (lit ? 1 : neat.part ? 1 : HARM[part] ?? (high ? 1.4 : 1)), undefined, (p, r) => sword.distance(p) < r + (sword.swing > 0 ? (this.inVR ? 0.35 : 0.5) : 0));
+      m.graded = null;
       if (neat.covered && !dead && !dull) {
         // Den tok av for slaget og står støtt, og nå er det dens tur.
         if (!this.inVR && !(sword.strokes.clock - this.toldLight < 4)) { this.toldLight = sword.strokes.clock; this.say?.('Blocked!\nAim at the light.', 2); }

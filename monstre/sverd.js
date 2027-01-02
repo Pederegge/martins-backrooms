@@ -20,6 +20,12 @@ const POINTED = 0.68;     // så rett langs bladet må hånden gå for at det er
 const LEVEL = 0.65;       // og verken bladet eller hånden kan peke brattere enn dette. Da er det et hogg
 const SHORT = 0.6;        // et stikk er kortere enn et slag, så hånden trenger bare å gå så stor del av veien
 const AGAIN = 0.4;        // sekunder før den samme fienden kan treffes på nytt
+// Et tungt slag i brillene, der sverdet veier noe (weighs): løft eller trekk det tilbake, kjenn støtet, og hogg i en lang bue. Det er løftet som teller, ikke hvor hardt du slår.
+const LIFTED = 0.26;     // hånden er løftet når den er høyere enn så mye under øynene, i meter
+const DRAWN = 0.55;      // eller trukket tilbake når den er over dette, og bladet ikke peker framover
+const STEADY = 1.6;      // så rolig må hånden være imens, i meter i sekundet
+const LOADS = 0.16;      // så lenge må den være der, i sekunder
+const KEEPS = 0.6;       // og så lenge etterpå kan hogget begynne
 const TILT = 0.95;        // bladet peker opp fra hånden, så du kan gå med det
 const GRIP = 0.055;      // så langt under hjaltet er midten av grepet
 const up = new THREE.Vector3(0, 1, 0);
@@ -68,6 +74,7 @@ export class Sword {
     this.palm = null;
     this.pace = 0;
     this.way = new THREE.Vector3();
+    this.load = this.loaded = 0; // hvor lenge det har vært løftet, og hvor lenge et tungt slag fortsatt er klart
     this.jab = false;    // går hånden rett fram langs bladet nå?
     this.hits = new Map();
     this.strokes = new Strokes();
@@ -174,7 +181,7 @@ export class Sword {
     root.scale.setScalar(big);
     this.flash = Math.max(0, this.flash - delta * 2.2);
     // Er det slukket, blafrer det bare så vidt. Vifter du, blir det matt, og rene treff på rad får det til å gløde.
-    const beat = this.lit * (0.45 + 0.12 * Math.sin(performance.now() * 0.012));
+    const beat = Math.max(this.lit, this.loaded > 0 ? 0.8 : 0) * (0.45 + 0.12 * Math.sin(performance.now() * 0.012));
     this.model.update(delta, this.dead ? 0 : this.messy ? 0.3 * this.power : this.power, this.dead ? 0 : Math.max(this.flash, beat));
     root.updateMatrixWorld(true);
     this.from = root.position.clone();
@@ -184,7 +191,7 @@ export class Sword {
     const now = this.tip && delta > 0 ? own.distanceTo(this.tip) / delta : 0;
     this.speed = now > 40 ? 0 : THREE.MathUtils.lerp(this.speed, now, 0.6);
     this.tip = own;
-    if (hand && delta > 0) this.follow(delta, a.copy(hand.position).sub(b), hand.thumb);
+    if (hand && delta > 0) { this.follow(delta, a.copy(hand.position).sub(b), hand.thumb); this.lift(delta, this.palm, hand.thumb, camera.getWorldDirection(b)); }
     this.end = tip;
     this.strokes.update(delta, this.swinging, this.began);
     this.began = false;
@@ -207,6 +214,22 @@ export class Sword {
     this.jab = this.pace > ARM && this.sweep > SWEEP * SHORT && Math.abs(along.y) < LEVEL && Math.abs(this.way.y) < LEVEL * long && this.way.dot(along) > POINTED * long;
   }
 
+  // Er sverdet løftet og klart til et tungt slag? at er hånden sett fra øynene.
+  lift(delta, at, along, ahead) {
+    if (!this.weighs) { this.load = this.loaded = 0; return; }
+    const flat = Math.hypot(ahead.x, ahead.z) || 1;
+    const out = (along.x * ahead.x + along.z * ahead.z) / flat;
+    const back = at.y > -LIFTED ? out < 0.75 : at.y > -DRAWN && out < 0.15;
+    const was = this.load;
+    if (back && this.pace < STEADY) this.load = Math.min(LOADS, this.load + delta);
+    else if (this.pace < ARM || this.swinging) this.load = Math.max(0, this.load - 3 * delta);
+    if (this.load >= LOADS) { this.loaded = KEEPS; if (was < LOADS) this.onReady?.(); }
+    else if (!this.heavy || !this.swinging) this.loaded = Math.max(0, this.loaded - delta);
+    // Det avgjøres idet hogget begynner, og gjelder til hånden snur eller stopper.
+    if (this.pace < 0.7 || this.sweep === 0) this.heavy = false;
+    if (this.sweep > 0.12 && this.loaded > 0 && !back) this.heavy = true;
+  }
+
   // Er det spissen som går først?
   get thrust() { return this.swing > 0 ? Boolean(this.screen.move?.stab) : this.jab; }
 
@@ -223,7 +246,10 @@ export class Sword {
   get bite() { return this.clean ? 1 : needs().dull; }
 
   // Hvor hardt slaget er. Et stort og fort slag gjør nesten dobbelt så mye.
-  get force() { return this.swing > 0 ? this.screen.move?.force ?? 1 : THREE.MathUtils.clamp(0.6 + this.sweep * 0.5 + this.speed * 0.05, 1, 1.9); }
+  get force() {
+    if (this.weighs && !(this.swing > 0)) return this.heavy && !this.jab ? THREE.MathUtils.clamp(1.25 + 0.5 * this.sweep, 1.5, 1.9) : THREE.MathUtils.clamp(0.6 + this.sweep * 0.5 + this.speed * 0.02, 1, 1.3);
+    return this.swing > 0 ? this.screen.move?.force ?? 1 : THREE.MathUtils.clamp(0.6 + this.sweep * 0.5 + this.speed * 0.05, 1, 1.9);
+  }
 
   // Treffer bladet noe loddrett, som et monster? radius er hvor tykt det er. Hver fiende treffes én gang per slag.
   strikes(who, x, z, low, high, radius) {

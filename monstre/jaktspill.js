@@ -288,6 +288,8 @@ export class HuntGame extends FightGame {
     if (!this.monsters.length && !sea) this.monsters = [make({ unmarked: this.unmarked })];
     while (this.arena && this.monsters.length < PACKED + crew) this.monsters.push(make({ danger }));
     for (const m of this.monsters) { m.onArmour = (...how) => this.crack(...how); m.onFall = (o) => this.thud(o); m.onShield = (...how) => this.clang(...how); }
+    // I arenaen tar de imot slagene med føttene, og sanden flytter seg der de setter dem.
+    if (this.arena) for (const m of this.monsters) { m.footing = this.blows.react; m.onStep = (o, much) => this.world.arena?.crater(o.root.position.x, o.root.position.z, 0.45 * much * o.kind.size); }
     spare.forEach((_, i) => { const m = this.monsters.at(i - spare.length); m.spare = i + 1; m.banish(); m.sunk = 1; m.root.visible = false; });
     if (this.arena || bane.friendly) for (const m of this.monsters) { m.restart(0, 0); m.banish(); m.sunk = 1; }
     this.me = new PlayerBody(player, light);

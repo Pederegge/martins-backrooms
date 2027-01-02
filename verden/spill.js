@@ -941,7 +941,7 @@ export class Game {
     this.waits.update(delta);
     this.meter?.draw();
     const draw = () => this.renderer.render(this.scene, this.camera);
-    if (early || board) this.drawLittle(); else if (this.blows) this.blows.drawn(draw); else draw();
+    if (early || board) this.drawLittle(); else draw();
     this.meter?.end();
   }
 
