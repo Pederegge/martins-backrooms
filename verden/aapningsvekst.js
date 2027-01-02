@@ -30,6 +30,35 @@ function tuft() {
 // Der det er grønt: i drag på begge sider av stien, tettest like utenfor kanten.
 export const green = (x, z) => Math.sin(x * 0.55 + 1.3 * Math.sin(z * 0.37)) * Math.sin(z * 0.48 + 1.1 * Math.sin(x * 0.41 + 2));
 
+// Bare det foran deg tegnes. list er alt som finnes, med stedet først, og put(n, det) legger ett av dem på plass nummer n.
+// Det nye er lastet opp først når neste bilde tegnes, så antallet byttes da.
+function follows(mesh, list, reach, put) {
+  const { geometry: g } = mesh;
+  const { place, extra } = g.attributes;
+  const most = place.count;
+  const [ahead, head] = [new Ahead(), new THREE.Vector3()];
+  let [next, at] = [null, -1];
+  mesh.onBeforeRender = (renderer, scene, eye) => {
+    const { frame } = renderer.info.render;
+    if (frame === at) return;
+    if (next !== null) { g.instanceCount = next; next = null; }
+    head.setFromMatrixPosition(eye.matrixWorld);
+    if (!ahead.turned(head, eye)) return;
+    [next, at] = [0, frame];
+    for (const p of list) if (next < most && Math.hypot(p[0] - head.x, p[2] - head.z) < reach && ahead.sees({ x: p[0], z: p[2] })) put(next++, p);
+    place.needsUpdate = true;
+    if (extra) extra.needsUpdate = true;
+  };
+}
+
+// Det samme for plantene som alt står der. mesh kommer fra instanced() i jungel.js.
+export function trimmed(mesh) {
+  const { place, extra } = mesh.geometry.attributes;
+  const [p, e] = [place.array.slice(), extra.array.slice()];
+  follows(mesh, Array.from({ length: place.count }, (_, i) => [p[i * 4], 0, p[i * 4 + 2], i * 4]), 80, (n, [, , , i]) => { place.array.set(p.subarray(i, i + 4), n * 4); extra.array.set(e.subarray(i, i + 4), n * 4); });
+  return mesh;
+}
+
 // jungle er Jungle i jungel.js, og middle er x der stien går.
 export function growth(jungle, middle) {
   const { bane } = jungle;
@@ -72,28 +101,8 @@ export function growth(jungle, middle) {
     }`, { side: THREE.DoubleSide, light: `vec3 s = shadeAt(vP);
       vLight = lit(vec3(0.12), vP, vN, extra.y < 0.0 ? 0.0 : 0.7 * up, 0.05, vec2(s.x, mix(s.y, 1.0, 0.25)), mix(s.z, 1.0, 0.5) * mix(0.55, 1.0, up)) / 0.12;` }));
   mesh.name = 'vekst';
-  const ahead = new Ahead();
-  const { geometry: g } = mesh;
-  const [place, extra] = [g.attributes.place, g.attributes.extra];
-  const head = new THREE.Vector3();
-  let [next, at] = [null, -1]; // antallet som gjelder når det nye er lastet opp, og bildet det ble regnet ut i
-  const lay = (eye) => {
-    let n = 0;
-    for (const [x, y, z, luck, turn, kind] of list) {
-      if (n >= MOST || Math.abs(x - head.x) > REACH || Math.abs(z - head.z) > REACH || Math.hypot(x - head.x, z - head.z) > REACH || (eye && !ahead.sees({ x, z }))) continue;
-      place.setXYZW(n, x, y, z, luck);
-      extra.setXYZW(n++, turn, kind, 0, 0);
-    }
-    place.needsUpdate = extra.needsUpdate = true;
-    return n;
-  };
-  mesh.onBeforeRender = (renderer, scene, eye) => {
-    const { frame } = renderer.info.render;
-    if (frame === at) return;
-    if (next !== null) { g.instanceCount = next; next = null; }
-    head.setFromMatrixPosition(eye.matrixWorld);
-    if (ahead.turned(head, eye)) { next = lay(eye); at = frame; }
-  };
+  const { place, extra } = mesh.geometry.attributes;
+  follows(mesh, list, REACH, (n, [x, y, z, luck, turn, kind]) => { place.setXYZW(n, x, y, z, luck); extra.setXYZW(n, turn, kind, 0, 0); });
   return mesh;
 }
 
@@ -115,13 +124,13 @@ export function litter(bane, middle) {
         return new THREE.Vector3(x, bane.earthAt(x, z) + fat * (-0.1 + 0.6 * Math.sin(j * 2.1 + i)) - (j === 7 ? 0.1 : 0), z);
       });
       const curve = new THREE.CatmullRomCurve3(pts);
-      const g = new THREE.TubeGeometry(curve, 22, fat, 7);
+      const g = new THREE.TubeGeometry(curve, 16, fat, 5);
       const { position: p, uv } = g.attributes;
       const [v, mid] = [new THREE.Vector3(), new THREE.Vector3()];
       for (let n = 0; n < p.count; n++) {
-        const u = Math.floor(n / 8) / 22;
+        const u = Math.floor(n / 6) / 16;
         curve.getPointAt(u, mid);
-        v.fromBufferAttribute(p, n).sub(mid).multiplyScalar((1.7 - 1.5 * u ** 0.6) * (1 + 0.22 * Math.sin(u * 17 + i + k) + 0.16 * Math.sin(u * 31 + (n % 8) * 1.57))).add(mid);
+        v.fromBufferAttribute(p, n).sub(mid).multiplyScalar((1.7 - 1.5 * u ** 0.6) * (1 + 0.22 * Math.sin(u * 17 + i + k) + 0.16 * Math.sin(u * 31 + (n % 6) * 1.57))).add(mid);
         p.setXYZ(n, v.x, v.y, v.z);
         uv.setXY(n, uv.getY(n), uv.getX(n) * long / 1.7);
       }
@@ -135,7 +144,7 @@ export function litter(bane, middle) {
     const big = 0.1 + 0.34 * roll(i + 0.77) ** 3;
     const x = middle + WIND(z) + side * (1.25 + big + 1.5 * roll(i + 0.52) ** 2);
     if (bane.trunks.some((t) => Math.hypot(x - t.x, z - t.z) < t.r + big + 0.3)) continue;
-    const g = new THREE.SphereGeometry(big, 12, 8);
+    const g = new THREE.SphereGeometry(big, 10, 7);
     const p = g.attributes.position;
     for (let n = 0; n < p.count; n++) {
       const [a, b, c] = [p.getX(n) / big, p.getY(n) / big, p.getZ(n) / big];

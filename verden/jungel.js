@@ -7,7 +7,7 @@ import { GLOWING } from './kosmos.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { roll } from './smaatt.js';
 import { RICH } from './svake.js';
-import { growth, litter } from './aapningsvekst.js';
+import { growth, litter, trimmed } from './aapningsvekst.js';
 
 export const START = { x: 15, y: 25, turn: 0 };
 const MIDDLE = 31;         // stien går nordover langs x = 31
@@ -393,6 +393,7 @@ export class Jungle {
 
   leaves() {
     const { bane } = this;
+    const ahead = RICH ? trimmed : (m) => m; // bare det foran deg
     // Løvet: tre greiner på kryss i hver klase.
     const cards = [0, 1.05, 2.1].map((a, i) => new THREE.PlaneGeometry(1, 1).rotateZ(0.5 * (i - 1)).rotateX(i === 1 ? 0.9 : -0.35).rotateY(a));
     const bunch = mergeGeometries(cards);
@@ -410,7 +411,7 @@ export class Jungle {
     // I starten går dere rett gjennom løvet her.
     if (bane.trunks.includes(TREE)) for (let i = 0; i < 150; i++) hang(MIDDLE + (roll(i + 0.2) - 0.5) * 15, 0.1 + 5.4 * roll(i + 0.4), CURTAIN - 0.9 - 1.3 * roll(i + 0.8), 1.5 + 1.1 * roll(i + 0.7), i + 900);
     const at = (tile, v = 'uv') => `vUv = ${vec(TILE[tile].slice(0, 2))} + ${v} * ${vec(TILE[tile].slice(2))};`;
-    this.add(instanced(bunch, places, this.make(`attribute vec4 place, extra;
+    this.add(ahead(instanced(bunch, places, this.make(`attribute vec4 place, extra;
       void main() {
         ${at('branch')} vSeed = place.w;
         float s = sin(extra.y), c = cos(extra.y);
@@ -425,7 +426,7 @@ export class Jungle {
         vec4 t = texture2D(uLeaves, vUv); ${EDGE}
         vec3 c = t.rgb * mix(vec3(0.8, 0.95, 0.7), vec3(1.25, 1.1, 0.75), vSeed);
         c *= vLight; ${LEAFY} }`, { ...CUT, light: `float sun = smoothstep(0.35, 0.6, texture2D(uNoise, vP.xz * 0.05 + vP.y * 0.03).r + 0.12);
-        vLight = lit(vec3(1.0), vP, vN, 0.9, 0.0, vec2(sun, 1.0), 0.75 + 0.25 * sun);` }), extra));
+        vLight = lit(vec3(1.0), vP, vN, 0.9, 0.0, vec2(sun, 1.0), 0.75 + 0.25 * sun);` }), extra)));
 
     // Et blad: en bue ut fra midten av planten. position.z er hvilket blad det er, og uv er stedet på det.
     const plant = (many, rows = 5) => {
@@ -482,8 +483,8 @@ export class Jungle {
       vec3 c = t.rgb * ${tint};
       c *= vLight; ${LEAFY} }`;
     const bends = bane.range ? 3 : 5; // på skytebanen står plantene så langt unna at bladene klarer seg med færre knekk
-    this.add(instanced(plant(8, bends), ...swap(grow(190, 10.5, 1.3, 0.75), this.make(BLADE('fern', 0.34, 1.45, 1.4), leaf('mix(vec3(0.65, 0.75, 0.5), vec3(1.1, 0.98, 0.62), vSeed)'), LEAF('0.05')))));
-    this.add(instanced(plant(6, bends), ...swap(grow(105, 31.5, 1.9, 0.9), this.make(BLADE('broad', 0.36, 1.85, 1.2), leaf('mix(vec3(0.55, 0.72, 0.6), vec3(0.95, 0.9, 0.6), vSeed)'), LEAF('0.22')))));
+    this.add(ahead(instanced(plant(8, bends), ...swap(grow(190, 10.5, 1.3, 0.75), this.make(BLADE('fern', 0.34, 1.45, 1.4), leaf('mix(vec3(0.65, 0.75, 0.5), vec3(1.1, 0.98, 0.62), vSeed)'), LEAF('0.05'))))));
+    this.add(ahead(instanced(plant(6, bends), ...swap(grow(105, 31.5, 1.9, 0.9), this.make(BLADE('broad', 0.36, 1.85, 1.2), leaf('mix(vec3(0.55, 0.72, 0.6), vec3(0.95, 0.9, 0.6), vSeed)'), LEAF('0.22'))))));
     // Små planter som dekker bunnen, og blomster langs stien.
     const low = grow(420, 57.5, 0.95, 0.24, 0.2);
     if (bane.range?.log) for (let i = 0; i < 26; i++) { // små bregner som vokser inntil stokken
@@ -492,7 +493,7 @@ export class Jungle {
       low[0].push([x, bane.earthAt(x, z) - 0.02, z, roll(i + 8.8)]);
       low[1].push([0.2 + 0.2 * roll(i * 1.9), 0, 0, 0]);
     }
-    this.add(instanced(plant(5, 2), ...swap(low, this.make(BLADE('fern', 0.36, 1.2, 1.1), leaf('vec3(0.8, 0.82, 0.5)'), LEAF('0.0')))));
+    this.add(ahead(instanced(plant(5, 2), ...swap(low, this.make(BLADE('fern', 0.36, 1.2, 1.1), leaf('vec3(0.8, 0.82, 0.5)'), LEAF('0.0'))))));
     const cross = mergeGeometries([0, 1.57].map((a) => new THREE.PlaneGeometry(0.5, 1).translate(0, 0.48, 0).rotateY(a)));
     this.add(instanced(cross, ...swap(grow(46, 83.5, 1.5, 0.5, 0.95), this.make(`attribute vec4 place, extra;
       void main() {
