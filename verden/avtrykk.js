@@ -161,14 +161,14 @@ export class Traces {
   }
 
   // Sanden som presses ut i en ring rundt føttene, og korn som hopper opp.
-  wave(world, x, y, z, wide, way) {
+  wave(world, x, y, z, wide, way, thick = 0.62) {
     const kind = { ...KINDS.sand, size: 0.012, last: 0.75 }, lit = this.litAt(world, x, y, z), go = new THREE.Vector3(), from = new THREE.Vector3();
     for (let i = 0; i < 40; i++) {
       const soft = i < 18, a = (i / (soft ? 18 : 22)) * 2 * Math.PI + 0.3 * Math.random(), [s, c] = [Math.sin(a), Math.cos(a)];
       const fast = wide * (soft ? 2.6 : 1.1 + 1.3 * Math.random());
       from.set(x + 0.3 * wide * s, y + 0.05, z + 0.3 * wide * c);
       go.set(s * fast + 0.5 * way.x, soft ? 0.7 : 1.6 + 1.8 * Math.random(), c * fast + 0.5 * way.z);
-      this.toss(from, go, kind, lit, soft, soft ? 0.62 : 1).floor = y + 0.01;
+      this.toss(from, go, kind, lit, soft, soft ? thick : 1).floor = y + 0.01;
     }
   }
 

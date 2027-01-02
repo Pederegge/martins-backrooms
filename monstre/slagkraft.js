@@ -74,7 +74,7 @@ export class Blows {
     if (this.sand && how.ring && !dull && stands) {
       const { x, z } = m.root.position, y = game.bane.groundAt?.(x, z) ?? 0, wide = how.ring * Math.sqrt(size);
       game.world.arena?.crater(x, z, 0.95 * wide);
-      game.traces.wave(game.world, x, y, z, wide, way);
+      game.traces.wave(game.world, x, y, z, wide, way, game.inVR ? 0.3 : 0.62); // i brillene skal du se gjennom støvet
       game.marks.mark('sandring', new THREE.Vector3(x, y + 0.07, z), { way: new THREE.Vector3(1, 0, 0), big: wide });
     }
     if (this.sound) this.ringOut(at, matter, grade, dull, force, size);
