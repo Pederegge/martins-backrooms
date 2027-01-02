@@ -52,7 +52,7 @@ import { FightGame, MOST, PACKED } from './kampspill.js';
 import { LITTLE } from './yngel.js';
 
 const RED = 0.6;          // hvor rødt et monster i arenaen lyser rett før det slår
-const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', vakt: './figurer/vakt-2.glb', skjelett: './figurer/skjelett.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
+const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', vakt: './figurer/vakt-2.glb', skjelett: './figurer/skjelett.glb', ildmaker: './figurer/ildmaker.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
 // Hvilken dør i arenaen kommer den ut av? Skjelettene og krypet kommer opp av sanden, og det gjør også bossene som ikke får plass i den store døra.
 const BURIED = new Set(['vanlig', 'liten', 'kryper', 'hornet', 'bueskytter', 'lavakaster']);
 const THROUGH = (kind) => {

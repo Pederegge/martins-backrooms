@@ -56,6 +56,8 @@ export const KINDS = {
   pistolvakt: { health: 2, figure: 'vakt', size: 1.06, pitch: 1.0, upright: true, throws: 'plasma', wet: 0.12, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.3, chase: 1.6, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
   rakettbamse: { health: 3, figure: 'bamse', own: true, size: 1.75, loom: 0.95, pitch: 0.8, throws: 'rakett', tint: { Kropp: [1.25, 0.62, 0.22], Råtten: [1.35, 1.15, 0.95] }, rots: { wait: 0.6, long: 2.5 }, stride: { Gå: 0.5, Løp: 0.6 }, choices: { walk: 0.9, chase: 1.1, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
   lavakaster: { health: 3, figure: 'golem', own: true, size: 1.0, loom: 0.72, pitch: 0.75, throws: 'stein', glow: { Glød: [1, 0.42, 0.07] }, molten: [2.6, 0.95, 0.16], stride: { Gå: 0.7, Løp: 1.8 }, choices: { walk: 1.0, chase: 1.3, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
+  // The Fire Maker, tegnet av Martin. Den venstre armen er en flammekaster, og tanken under den er det svake punktet.
+  ildmaker: { health: 3, figure: 'ildmaker', size: 1.1, pitch: 0.7, upright: true, throws: 'flamme', wet: 0, glow: { Glød: [2.4, 0.85, 0.14] }, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.25, chase: 1.7, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
   kjempe: { health: 4, moves: ['kjempe', 'kjempesveip'], size: 1.75, head: 0.8, skull: [1.1, 0.8, 1], jaw: [1.2, 1.08, 1.2], pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
 };
 const PLAIN = [1, 1, 1];

@@ -70,7 +70,7 @@ const shoutIn = (r, big1, small = '', ms = 2200) => { r.classList.toggle('lenge'
 const shout = (big1, small, ms) => shoutIn($('#rop'), big1, small, ms);
 
 // Skytterne holder stedet de settes på, så lenge de ser apen derfra. near og far er hvor nær og hvor langt de når, som WEAPONS i monstre/skyttere.js.
-const SHOOTS = { a_bueskytter: [3, 16], a_pistolvakt: [2, 12], a_rakettbamse: [3.4, 17], a_lavakaster: [2.4, 14] };
+const SHOOTS = { a_bueskytter: [3, 16], a_pistolvakt: [2, 12], a_rakettbamse: [3.4, 17], a_lavakaster: [2.4, 14], a_ildmaker: [0.9, 5.6] };
 const AIM = svg('<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>');
 const tile = (k, i, cls = '') => `<button type="button" class="brikk ${kindOf(k)} ${cls}" data-k="${k}" data-i="${i}" aria-label="${nameOfCard(k)}, ${costOf(k, own())} coins. ${saysOf(k)}"><img src="${pic(k)}" alt=""><b>${nameOfCard(k)}</b><em>${costOf(k, own())}</em>${SHOOTS[k] ? `<i class="sikter">${AIM}</i>` : ''}</button>`;
 const aid = (k, i, name, cls = '') => `<button type="button" class="hjelp ${cls}" data-k="${k}" data-i="${i}" aria-label="${nameOfCard(k)}, ${costOf(k, own())} coins. ${saysOf(k)}"><img src="${pic(k)}" alt=""><span>${name}<small>${costOf(k, own()) || 'Free'}</small></span></button>`;
