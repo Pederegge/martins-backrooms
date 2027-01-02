@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { shared } from '../verden/flater.js';
 import { RICH } from '../verden/svake.js';
 
-const MANY = 1200;
-const CLOSE = [2.4, 5]; // innenfor det første tegnes alle, og så færre og færre til det er ingen igjen, i meter
+const MANY = 1000;
+const CLOSE = [2.2, 4.5]; // innenfor det første tegnes alle, og så færre og færre til det er ingen igjen, i meter
 const FAIR = 0.20;  // lysere enn dette i den mørkeste av de tre fargene er bar hud. Magen og skuldrene kan være hvite og likevel ha pels
 const BODY = /^(Bryst|Rygg|Hofte|Nakke)$/;
 const ARM = /^(Overarm|Underarm)/; // dem ser du selv hele tiden, så der står dottene tettere
@@ -65,7 +65,7 @@ function tufted(mesh, maps, { many, size, long: LONG, fair: pale = FAIR, face, l
     const own = main(i), which = part ? part.getX(i) : 0;
     if (LONG[own] && own !== 'Hode' && (BODY.test(own) || looks[which](uv.getX(i), uv.getY(i)) <= pale)) inkAt(i, uv.getX(i), uv.getY(i), which);
   }
-  const tris = new Uint32Array(index.count + 9 * many);
+  const tris = new Uint32Array(index.count + 6 * many);
   tris.set(index.array);
   let end = index.count;
   let count = position.count;
@@ -120,7 +120,8 @@ function tufted(mesh, maps, { many, size, long: LONG, fair: pale = FAIR, face, l
       inkAt(to, at0, at1, part ? part.getX(lead) : 0);
       tone[to] = TONE[k] * (bone === 'Hode' ? 0.35 : 1); // hodet er rundt og glatt, og der ser lyse tupper ut som skjell
     });
-    for (const k of size < 1 || !eyes ? [0, 2, 3, 2, 1, 3] : [0, 2, 3, 2, 1, 3, 1, 0, 3]) tris[end++] = count + k;
+    // Undersiden mangler, den ligger mot kroppen og synes ikke.
+    for (const k of [0, 2, 3, 2, 1, 3]) tris[end++] = count + k;
     count += 4;
   }
   const out = new THREE.BufferGeometry();
@@ -152,6 +153,7 @@ const [at, eye] = [V(), V()];
 export function fuzz(figure, { many = MANY, size = 1, long = APE, reach = 1, ...more } = {}) {
   for (const mesh of figure.meshes) {
     if (!mesh.isSkinnedMesh || !(mesh.geometry.attributes._strek || more.parts?.test(mesh.name)) || / strek$/.test(mesh.name)) continue;
+    if (size < 1 && !mesh.name.startsWith('Kropp')) continue; // stubbene av dine egne bein ser du så vidt
     const line = figure.meshes.find((m) => m.name === `${mesh.name} strek`);
     const maps = mesh.userData.sewn?.maps ?? [mesh.userData.original?.map];
     if (!maps.every((m) => m?.image)) continue;
@@ -164,9 +166,9 @@ export function fuzz(figure, { many = MANY, size = 1, long = APE, reach = 1, ...
       if (base === undefined) return; // noen har gitt den en enklere form
       const far = at.setFromMatrixPosition(mesh.skeleton.bones[0].matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld));
       const share = shared.uRich.value * Math.min(1, Math.max(0, (CLOSE[1] - far / reach) / (CLOSE[1] - CLOSE[0])));
-      geometry.setDrawRange(0, base + 3 * Math.floor((geometry.index.count - base) * share / 3));
+      geometry.setDrawRange(0, base + 6 * Math.floor((geometry.index.count - base) * share / 6));
     };
-    if (!done.has(plain)) done.set(plain, tufted(mesh, maps, { many: size < 1 && !mesh.name.startsWith('Kropp') ? many / 4 : many, size, long, ...more }));
+    if (!done.has(plain)) done.set(plain, tufted(mesh, maps, { many, size, long, ...more }));
     mesh.geometry = done.get(plain);
     if (line && size >= 1) { line.geometry = mesh.geometry; line.onBeforeRender = mesh.onBeforeRender; } // dottene får også strek rundt seg, men ikke de små på dine egne armer
   }
