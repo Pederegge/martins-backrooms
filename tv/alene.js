@@ -16,14 +16,16 @@ export const PLACES = [
 ];
 
 // Det stedet trenger, hentes fra man har valgt det, så det ligger klart når rammene spør. Lista lages av verden/verktoy/tvfiler.cjs. Mangler noe der, hentes det som før.
-const AT_ONCE = 10;
+const AT_ONCE = 16;
+// Først det den skjulte kampen må ha for å begynne, og så det bildet trenger.
 async function warms(place, tells, goes) {
   const lists = await (await fetch(new URL('./filer.json', import.meta.url))).json();
-  const files = [...lists.felles, ...lists[place]];
-  const all = files.reduce((n, [, size]) => n + size, 0);
+  const mine = lists[place];
+  const all = mine.kamp.reduce((n, [, size]) => n + size, 0);
   let got = 0;
-  const next = async () => { for (let f = files.shift(); f && goes(); f = files.shift()) { try { await (await fetch(new URL(`../${f[0]}`, import.meta.url))).arrayBuffer(); } catch { /* da henter rammen den selv */ } got += f[1]; tells(got / all); } };
-  await Promise.all(Array.from({ length: AT_ONCE }, next));
+  const gets = async (files, tell) => { const left = [...files]; const next = async () => { for (let f = left.shift(); f && goes(); f = left.shift()) { try { await (await fetch(new URL(`../${f[0]}`, import.meta.url))).arrayBuffer(); } catch { /* da henter rammen den selv */ } if (tell) tells((got += f[1]) / all); } }; await Promise.all(Array.from({ length: AT_ONCE }, next)); };
+  await gets(mine.kamp, true);
+  await gets(mine.bilde, false);
 }
 
 // Rammen begynner med en gang stedet er valgt. Hvem som spiller, får den vite i cast().
