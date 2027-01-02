@@ -156,7 +156,7 @@ function whole(sewn, eyes, acts) {
 ${acts ? `vec2 edge_ = lids_(e, e.x * sign(vSpot.x), vSpot.x, uBlink);
         float lid = max(step(edge_.x, e.y), step(e.y, edge_.y));` : `float upper = mix(1.3 - 0.86 * abs(uMood.z) - 0.78 * uMood.z * e.x * sign(vSpot.x), mix(-0.40, 0.12, uMood.x), uBlink);
         float lid = max(step(upper, e.y), step(e.y, mix(-1.3 + 0.86 * uMood.x, mix(-0.46, 0.06, uMood.x), uBlink)));`}
-        diffuseColor.rgb = mix(diffuseColor.rgb, uLid, lid);
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${acts ? 'mix(uLid, vec3(0.05, 0.02, 0.02), smoothstep(0.20, 0.08, abs(e.y - edge_.x - 0.03)))' : 'uLid'}, lid);
         ${acts ? 'float brow = brow_(vSpot); diffuseColor.rgb = mix(diffuseColor.rgb, uFaceFur, brow); lid = max(lid, brow);' : ''}
         glint_ = (1.0 - lid) * smoothstep(1.2, 0.8, length((e - vec2(-0.17, 0.25)) / vec2(0.2, 0.22)));
       } else if (uDress.x + uDress.y`)

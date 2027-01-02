@@ -179,6 +179,8 @@ export class Mimic {
       for (const k in only) delete only[k];
       only[RAW[mood] ? mood : 'calm'] = this.much;
       blend(this.figure.looks, only, goal);
+      // Øyne som er igjen, er helt igjen. På gløtt ser den søvnig ut.
+      for (const n of ['lid_l', 'lid_r']) { const shut = this.figure.looks[mood]?.[AT[n]] ?? 0; if (shut > 0.9) goal[AT[n]] = shut; }
       if (this.much > 1) this.much = 1;
     }
     const t = this.time;
