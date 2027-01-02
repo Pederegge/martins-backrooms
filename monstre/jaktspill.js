@@ -46,6 +46,7 @@ import { Lurkers } from './husgjest.js';
 import { Bears } from './bamser.js';
 import { Finesse } from './finesse.js';
 import { Guard, Lesson, Loose } from './duell.js';
+import { Blows } from './slagkraft.js';
 import { Marks } from './treff.js';
 import { DARKEN, GLIMPSE } from './skrekkspill.js';
 import { FightGame, MOST, PACKED } from './kampspill.js';
@@ -211,6 +212,7 @@ export class HuntGame extends FightGame {
     this.loose = new Loose(this.scene);
     this.lesson = new Lesson(this.scene);
     this.marks = new Marks(this.scene);
+    this.blows = new Blows(this);
     this.embers = new Drops(this.scene, 70, [1, 0.3, 0.06], { lit: { value: 1.4 }, size: 0.032 }); // gnistene som stiger av en rasende boss
     this.lag = { left: 0, much: 1 }; // et kort øyeblikk der monstrene går saktere
     this.cores = [];

@@ -7,7 +7,7 @@ const KEPT = 20;       // så mange steder bladet har vært, huskes
 const FINE = 3;        // og så mange biter mellom hvert av dem, så buen er rund
 const MARKS = 14;      // så mange merker kan lyse samtidig
 
-// form: 0 er et kutt, 1 er en ring med stråler, 2 er en stjerne og 3 er et matt støt som ikke bet på.
+// form: 0 er et kutt, 1 er en ring med stråler, 2 er en stjerne, 3 er et matt støt som ikke bet på, 4 er en lang, skarp strek med stjerne og en tynn ring, og 5 er en ring på bakken.
 const LOOKS = {
   treff: { form: 0, size: 0.62, last: 0.2, tint: [0.45, 0.8, 1] },
   hardt: { form: 0, size: 0.95, last: 0.26, tint: [0.6, 0.88, 1] },
@@ -15,6 +15,10 @@ const LOOKS = {
   parert: { form: 1, size: 1.25, last: 0.4, tint: [0.75, 0.9, 1] },
   blokkert: { form: 3, size: 0.6, last: 0.22, tint: [0.6, 0.75, 1] },
   matt: { form: 3, size: 0.5, last: 0.2, tint: [1, 0.72, 0.4] },
+  lett: { form: 0, size: 0.55, last: 0.16, tint: [0.45, 0.8, 1] },
+  tungt: { form: 4, size: 1.3, last: 0.24, tint: [0.3, 0.52, 0.7] },
+  perfekt: { form: 4, size: 1.6, last: 0.32, tint: [0.8, 0.52, 0.18] },
+  sandring: { form: 5, size: 3.6, last: 0.5, tint: [0.5, 0.36, 0.2] },   // ligger flatt på bakken
   slått: { form: 2, size: 1, last: 0.34, tint: [1, 0.86, 0.6] },   // våpenet som ryker ut av hånden
   brøl: { form: 1, size: 5, last: 0.8, tint: [1, 0.2, 0.06] },
   falt: { form: 1, size: 6.5, last: 1.1, tint: [1, 0.7, 0.28] },
@@ -124,6 +128,7 @@ export class Marks {
           along = length(along) > 0.05 ? normalize(along) : vec2(1.0, 0.0);
           at.xy += (along * position.x + vec2(-along.y, along.x) * position.y) * wide;
           at.xyz *= 1.0 - min(0.35, 0.3 / max(0.4, length(at.xyz))); // litt foran huden
+          if (way.w > 4.5) at = viewMatrix * vec4(place.xyz + vec3(position.x, 0.0, position.y) * place.w, 1.0);
           gl_Position = projectionMatrix * at;
         }`,
       fragmentShader: /* glsl */`
@@ -146,6 +151,17 @@ export class Marks {
             float ray = max(rays(w, 3.0), 0.7 * rays(w + 0.7, 2.0));
             light = ray * smoothstep(0.25 + 0.7 * quick, 0.05, r) + exp(-r * 7.0) + smoothstep(0.09 * left, 0.0, abs(r - 0.9 * quick)) * 0.5;
             white = exp(-r * 14.0) + ray * smoothstep(0.3, 0.0, r) * 0.45;
+          } else if (vForm > 4.5) {
+            float at = 0.15 + 0.8 * quick, rough = 0.035 * sin(w * 9.0 + vSeed * 6.0) * sin(w * 5.0 + 1.0);
+            light = smoothstep(0.05 + 0.13 * left, 0.0, abs(r - at + rough)) * (0.75 + 0.25 * sin(w * 23.0 + vSeed * 9.0));
+          } else if (vForm > 3.5) {
+            // Streken er nålespiss i endene og går tvers gjennom kroppen.
+            float span = 0.45 + 0.55 * quick, thin = 0.055 * left * max(0.0, 1.0 - abs(vAt.x) / span);
+            white = smoothstep(thin + 0.006, 0.0, abs(vAt.y)) * step(abs(vAt.x), span);
+            light = smoothstep(thin * 3.5 + 0.01, 0.0, abs(vAt.y)) * step(abs(vAt.x), span) * 0.8;
+            light += rays(w, 2.0) * smoothstep(0.34, 0.0, r) * 0.7 + exp(-r * 11.0) * 0.5;
+            white = white * 0.8 + exp(-r * 24.0) * 0.7;
+            light += smoothstep(0.035, 0.0, abs(r - 0.15 - 0.55 * quick)) * 0.25 * left;
           } else {
             light = exp(-r * 6.0) * 0.7 + rays(w, 4.0) * smoothstep(0.5 * quick + 0.1, 0.0, r) * 0.6;
             white = exp(-r * 14.0);

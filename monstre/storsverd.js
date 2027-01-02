@@ -1,7 +1,7 @@
-// Sverdet: et stort, mørkt krigersverd med vårt eget omriss. Bladet er smalt ved roten, har to spisse skuldre, en midje og en lang, buet spiss.
+// Sverdet: et stort, mørkt krigersverd med vårt eget omriss. Bladet er smalt ved roten, blir jevnt bredere og har en lang, buet spiss.
 // Stålet er foldet i bølger, og en spiss bue i midten åpner seg inn til kraften. Hjaltet er én tykk, kantet bjelke av svart jern.
 // Det er det samme sverdet i arenaen og i Build to survive. For hver del får det noe nytt man ser:
-//   1 en slipt egg av sølv med to kantede skuldre, så bladet blir bredere og lengre
+//   1 en slipt egg av sølv, så bladet blir bredere og lengre
 //   2 hjertet: to krystaller i en krone ved roten, som tenner lyset i bladet
 //   3 to spiraler av messing opp langs roten, og kraften freser
 //   4 en lysende egg og full strøm. Da blir hjaltet av massivt gull, større, og med en smal stripe lys
@@ -17,8 +17,8 @@ const PLASMA = [0.16, 0.7, 1.1];
 const V = (...n) => new THREE.Vector3(...n);
 const { smoothstep } = THREE.MathUtils;
 
-// Halve bredden på bladet fra roten (0) til spissen (1). Mellom punktene er linja rett ved roten og myk lenger ute.
-const SHAPE = [[0, 0.021], [0.1, 0.0215], [0.125, 0.043], [0.15, 0.036], [0.22, 0.0325], [0.34, 0.0305], [0.48, 0.032], [0.6, 0.0355], [0.7, 0.0375], [0.78, 0.0355], [0.85, 0.0295], [0.91, 0.021], [0.96, 0.0105], [1, 0]];
+// Halve bredden på bladet fra roten (0) til spissen (1). Den går rent og jevnt fra roten og ut, uten tagger (Peder 2.1.2027).
+const SHAPE = [[0, 0.0215], [0.08, 0.0225], [0.13, 0.0255], [0.18, 0.0288], [0.24, 0.0302], [0.34, 0.0305], [0.48, 0.032], [0.6, 0.0355], [0.7, 0.0375], [0.78, 0.0355], [0.85, 0.0295], [0.91, 0.021], [0.96, 0.0105], [1, 0]];
 export function outline(y) {
   let i = 1;
   while (i < SHAPE.length - 1 && SHAPE[i][0] < y) i++;
@@ -203,12 +203,7 @@ export function swordMesh({ loose = false } = {}) {
   const parts = [];
   const part = (build, from) => { const mesh = make(build); mesh.userData.from = from; root.add(mesh); parts.push(mesh); return mesh; };
   const edges = part((k) => {
-    for (const m of [-1, 1]) {
-      k.put(BRIGHT, rim(m, 0.16, 0.985, -0.003, 0.0085, 0.0042), SILVER);
-      // Skulderen: en kort, kantet plate som peker samme vei som hjaltet.
-      const plate = [[0.026, 0.116], [0.05, 0.121], [0.068, 0.146], [0.0655, 0.164], [0.05, 0.151], [0.032, 0.158]].map(([a, b]) => [a * m, b + ROOT]);
-      k.put(BRIGHT, slab(m > 0 ? plate : plate.reverse(), 0.018, 0.004, (a, b, c) => c), SILVER);
-    }
+    for (const m of [-1, 1]) k.put(BRIGHT, rim(m, 0.16, 0.985, -0.003, 0.0085, 0.0042), SILVER);
   }, [0, 0.35, 0]);
   part((k) => { // hjertet: en krone av messing rundt roten, med en krystall på hver side
     k.put(BRIGHT, block(0.056, 0.016, 0.03, 0.004), IRON, { at: [0, 0.083, 0] });

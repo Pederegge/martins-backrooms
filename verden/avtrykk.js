@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { shared } from './flater.js';
 import { underlagAt } from './underlag.js';
 
-const MANY = 150;    // korn i lufta på en gang
+const MANY = 190;    // korn i lufta på en gang
 const PRINTS = 48;   // avtrykk som ligger igjen før det eldste blir borte
 // grains er korn som spruter, og puffs er myke skyer. fall er hvor tungt det er, size er i meter.
 const KINDS = {
@@ -16,6 +16,15 @@ const KINDS = {
   tre: { puffs: 2, grains: 7, tint: [0.42, 0.28, 0.16], fall: 5, size: 0.011 },
   metall: { puffs: 0, grains: 6, tint: [2.6, 1.3, 0.4], fall: 7, size: 0.005, bright: true, hard: 0.65 },
 };
+// Det som fyker av et monster når bladet treffer. fast er farten i meter i sekundet, drag hvor mye lufta bremser kornene, og last hvor lenge de varer.
+const SPLASH = {
+  stein: { puffs: 6, grains: 20, tint: [0.56, 0.54, 0.52], fall: 9, size: 0.02, form: 1, fast: 3.4, last: 0.8 },
+  metall: { puffs: 0, grains: 30, tint: [3.0, 1.7, 0.6], fall: 6, size: 0.009, fast: 5.5, last: 0.42, bright: true },
+  skall: { puffs: 2, grains: 18, tint: [0.72, 0.64, 0.5], fall: 8, size: 0.015, form: 1, fast: 3.6, last: 0.8 },
+  pels: { puffs: 1, grains: 30, tint: [0.62, 0.48, 0.34], fall: 1.3, size: 0.022, form: 2, fast: 3.2, last: 1.4, drag: 3.2 },
+  slim: { puffs: 0, grains: 18, tint: [0.42, 0.5, 0.44], fall: 9, size: 0.013, fast: 3, last: 0.7 },
+  dod: { puffs: 5, grains: 16, tint: [0.5, 0.4, 0.28], fall: 6, size: 0.009, form: 1, fast: 3, last: 0.7 },
+};
 
 export class Traces {
   constructor(scene) {
@@ -25,21 +34,36 @@ export class Traces {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MANY * 3), 3));
     g.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(MANY * 4), 4));
     g.setAttribute('size', new THREE.BufferAttribute(new Float32Array(MANY), 1));
+    g.setAttribute('form', new THREE.BufferAttribute(new Float32Array(MANY * 2), 2)); // 0 rund, 1 flis og 2 hår, og hvordan den er dreid
     this.points = new THREE.Points(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       vertexShader: /* glsl */`
-        attribute vec4 tint; attribute float size; varying vec4 vTint;
+        attribute vec4 tint; attribute float size; attribute vec2 form; varying vec4 vTint; varying vec2 vForm;
         void main() {
+          vForm = form;
           vec4 at = modelViewMatrix * vec4(position, 1.0);
           vTint = tint * vec4(1.0, 1.0, 1.0, smoothstep(0.12, 0.5, -at.z)); // borte helt inntil øynene
           gl_Position = tint.a > 0.0 ? projectionMatrix * at : vec4(0.0, 0.0, 9.0, 1.0);
+          // Skyene er flate kort. De legges litt nærmere øyet, ellers skjærer bakken en rett strek gjennom dem.
+          vec4 near = projectionMatrix * vec4(at.xyz * (1.0 - min(0.3, max(0.0, size - 0.03) * 2.2 / length(at.xyz))), 1.0);
+          if (tint.a > 0.0) gl_Position.z = near.z / near.w * gl_Position.w;
           gl_PointSize = min(150.0, size * 1500.0 / max(0.2, -at.z));
         }`,
       fragmentShader: /* glsl */`
-        varying vec4 vTint;
+        varying vec4 vTint; varying vec2 vForm;
         void main() {
-          float r = length(gl_PointCoord - 0.5) * 2.0;
-          gl_FragColor = vec4(vTint.rgb, vTint.a * (1.0 - smoothstep(0.1, 1.0, r)));
+          vec2 p = gl_PointCoord * 2.0 - 1.0;
+          float r = length(p), much = 1.0 - smoothstep(0.1, 1.0, r), light = 1.0;
+          if (vForm.x > 0.5) {
+            p = mat2(cos(vForm.y), sin(vForm.y), -sin(vForm.y), cos(vForm.y)) * p;
+            if (vForm.x < 1.5) { // en kantet flis med én lys og én mørk side
+              much = step(max(max(abs(p.x * 0.8 + p.y * 0.5) * 1.5, abs(p.y - p.x * 0.3) * 1.25), (p.x + p.y) * 1.3), 0.8);
+              light = mix(0.5, 1.25, step(0.1, p.y * 0.8 - p.x * 0.6));
+            } else { // et hårstrå
+              much = smoothstep(0.17, 0.06, abs(p.y + 0.5 * p.x * p.x - 0.2)) * smoothstep(0.95, 0.6, abs(p.x));
+            }
+          }
+          gl_FragColor = vec4(vTint.rgb * light, vTint.a * much);
           #include <colorspace_fragment>
         }`,
     }));
@@ -101,11 +125,51 @@ export class Traces {
       else g.speed.set(Math.cos(a) * fast, (soft ? 0.12 : 0.9 + r) * (0.5 + force), Math.sin(a) * fast);
       Object.assign(g, { life: soft ? 0.9 + 0.5 * r : 0.7, size: soft ? 0.05 + 0.04 * r : kind.size * (0.6 + 0.8 * r), grow: soft ? 0.16 + 0.12 * force : 0, fall: soft ? 0.05 : kind.fall, soft, floor, much: soft ? 0.12 + 0.14 * force : 0.95 });
       g.left = g.life;
+      g.drag = g.form = g.turn = g.spin = 0;
       g.tint = kind.tint.map((c, i) => c * lit[i] * (0.75 + 0.5 * r));
     };
     for (let i = 0; i < kind.puffs * (0.4 + force); i++) cast(true);
     for (let i = 0; i < kind.grains * force; i++) cast(false);
     if (name === 'sand' && !wall && mark) this.press(bane, side, at, way);
+  }
+
+  // Lyset på støvet der det er.
+  litAt(world, x, y, z) {
+    const { uAmbient, uGain, uLevels } = shared, l = world.light?.at(x, y + 0.15, z, 0, 0, 0), v = uLevels.value;
+    return uAmbient.value.toArray().map((a, c) => (l ? 0.02 + a + (l[c] * v.x + l[3 + c] * v.y + l[6 + c] * v.z + l[9] * [1, 0.42, 0.1][c] * v.w) * uGain.value : 0.3)).map((c) => Math.min(1, 0.32 + 1.8 * c)); // litt lysere enn det var, ellers forsvinner det mot mørk sand
+  }
+
+  toss(at, speed, kind, lit, soft, much) {
+    const g = this.grains[this.next++ % MANY], r = Math.random();
+    g.at.copy(at);
+    g.speed.copy(speed);
+    Object.assign(g, { life: (soft ? 0.7 : kind.last) * (0.7 + 0.6 * r), size: soft ? 0.09 + 0.07 * r : kind.size * (0.5 + 0.9 * r), grow: soft ? 0.34 : 0, fall: soft ? 0.05 : kind.fall, soft, drag: kind.drag ?? 0, form: soft ? 0 : kind.form ?? 0, turn: 6.28 * Math.random(), spin: 24 * (Math.random() - 0.5), much, tint: kind.tint.map((c, i) => c * (kind.bright ? 1 : lit[i]) * (0.55 + 0.5 * r)) });
+    g.left = g.life;
+    return g;
+  }
+
+  // Et slag i et monster. Det meste fyker videre den veien bladet gikk. much er hvor hardt det var.
+  spray(world, bane, at, way, name, much = 1) {
+    const kind = SPLASH[name] ?? SPLASH.dod, lit = this.litAt(world, at.x, at.y, at.z), floor = bane.groundAt?.(at.x, at.z) ?? 0;
+    const go = new THREE.Vector3(), from = new THREE.Vector3();
+    const some = () => Math.random() - 0.5;
+    for (let i = 0; i < (kind.puffs + kind.grains) * much; i++) {
+      const soft = i < kind.puffs * much, fast = kind.fast * (soft ? 0.3 : 0.35 + 0.9 * Math.random()) * (0.7 + 0.3 * much);
+      go.set(way.x + 0.9 * some(), 0.5 * way.y + 0.35 + 0.8 * some(), way.z + 0.9 * some()).multiplyScalar(fast);
+      this.toss(from.set(at.x + 0.12 * some(), at.y + 0.12 * some(), at.z + 0.12 * some()), go, kind, lit, soft, soft ? 0.26 : 1).floor = floor + 0.01;
+    }
+  }
+
+  // Sanden som presses ut i en ring rundt føttene, og korn som hopper opp.
+  wave(world, x, y, z, wide, way) {
+    const kind = { ...KINDS.sand, size: 0.012, last: 0.75 }, lit = this.litAt(world, x, y, z), go = new THREE.Vector3(), from = new THREE.Vector3();
+    for (let i = 0; i < 40; i++) {
+      const soft = i < 18, a = (i / (soft ? 18 : 22)) * 2 * Math.PI + 0.3 * Math.random(), [s, c] = [Math.sin(a), Math.cos(a)];
+      const fast = wide * (soft ? 2.6 : 1.1 + 1.3 * Math.random());
+      from.set(x + 0.3 * wide * s, y + 0.05, z + 0.3 * wide * c);
+      go.set(s * fast + 0.5 * way.x, soft ? 0.25 : 1.4 + 1.6 * Math.random(), c * fast + 0.5 * way.z);
+      this.toss(from, go, kind, lit, soft, soft ? 0.34 : 1).floor = y + 0.01;
+    }
   }
 
   press(bane, side, at, way) {
@@ -126,22 +190,24 @@ export class Traces {
 
   update(delta) {
     this.prints.visible = this.prints.count > 0;
-    const { position, tint, size } = this.points.geometry.attributes;
+    const { position, tint, size, form } = this.points.geometry.attributes;
     let any = false;
     this.grains.forEach((g, i) => {
       if (g.left <= 0) { tint.setW(i, 0); return; }
       any = true;
       g.left -= delta;
       g.speed.y -= g.fall * delta;
+      if (g.drag && !g.soft) g.speed.multiplyScalar(Math.exp(-g.drag * delta));
       if (g.soft) g.speed.multiplyScalar(Math.exp(-2.6 * delta)); // skyen bremses av lufta
       g.at.addScaledVector(g.speed, delta);
       if (g.at.y < g.floor && !g.soft) { g.at.y = g.floor; g.speed.set(0, 0, 0); }
       const t = Math.max(0, g.left / g.life);
       position.setXYZ(i, g.at.x, g.at.y, g.at.z);
       size.setX(i, g.size + g.grow * (1 - t));
+      form.setXY(i, g.form, g.turn + g.spin * g.left);
       tint.setXYZW(i, ...g.tint, g.much * Math.min(1, t * (g.soft ? 1.2 : 4)));
     });
-    if (any || this.points.visible) position.needsUpdate = tint.needsUpdate = size.needsUpdate = true;
+    if (any || this.points.visible) position.needsUpdate = tint.needsUpdate = size.needsUpdate = form.needsUpdate = true;
     this.points.visible = any;
   }
 }

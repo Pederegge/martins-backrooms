@@ -37,7 +37,7 @@ export function hammerCraft(k) {
 // Sverdet står med spissen opp og neven i origo. Det har samme omriss som ditt eget i storsverd.js, men er lett nok til at mange kan ha det.
 export function swordCraft(k) {
   const position = [];
-  const rows = [0, 0.1, 0.125, 0.15, 0.34, 0.6, 0.74, 0.85, 0.94, 1].map((y) => [outline(y), 0.02 + 0.77 * y]);
+  const rows = [0, 0.08, 0.18, 0.34, 0.6, 0.74, 0.85, 0.94, 1].map((y) => [outline(y), 0.02 + 0.77 * y]);
   const cut = [[1, 0], [0.58, 0.0072], [0, 0.0084]];
   for (const z of [-1, 1]) for (const x of [-1, 1]) for (let i = 1; i < rows.length; i++) for (let c = 1; c < cut.length; c++) {
     const at = ([w, y], [u, t]) => [x * u * w, y, z * t * Math.min(1, w / 0.02)];

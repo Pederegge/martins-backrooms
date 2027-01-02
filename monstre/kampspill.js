@@ -21,6 +21,7 @@ import { needs } from './finesse.js';
 import { HARM, holdsIn, lose, partHit, worn } from './lemmer.js';
 import { Core, LATE, OPEN, WEAK, WIDE, hitsWeapon, weaponOf } from './duell.js';
 import { wayOf } from './treff.js';
+import { gradeOf, matterOf } from './slagkraft.js';
 import { ScareGame } from './skrekkspill.js';
 
 export const MOST = 3; // så mange monstre kan være i rommet samtidig, ellers hakker det i brillene
@@ -803,6 +804,7 @@ export class FightGame extends ScareGame {
     this.embers.fly(delta);
     this.charges.update(delta);
     this.marks.update(delta);
+    this.blows.update(delta);
     this.loose.update(delta);
     this.handleLoose(delta, hands);
     this.splinters.fly(delta);
@@ -1299,11 +1301,15 @@ export class FightGame extends ScareGame {
       const hard = sword.force > 1.35 || neat.along || neat.finish;
       const dull = blocked || m.armour > 0 || m.roar > 0;
       const matt = dull || neat.covered;
-      if (!matt) this.ching(at, hard ? 0.9 : 0.5);
-      if (matt) this.spark(at, 22);
+      const { blows } = this, heavy = this.arena ? blows : {}; // i arenaen kommer tyngden fra slagkraft.js
+      const blow = { grade: gradeOf(sword.force, neat.along || neat.finish, matt), matter: matterOf(m, blocked), dull: matt, force: sword.force };
+      const path = this.blows.pathOf(sword, was);
+      if (!matt && !heavy.sound) this.ching(at, hard ? 0.9 : 0.5);
+      const seen = this.arena && blows.burst ? blows.skinOf(m, at) : at; // der det synes
+      if (heavy.burst) { if (!matt) this.glint(seen, hard ? 12 : 8); } else if (matt) this.spark(at, 22);
       else this.glint(at, hard ? 26 : 14);
-      if (dull || !(m.opened > 0)) this.marks.mark(matt ? 'matt' : hard ? 'hardt' : 'treff', at, { way: sword.thrust ? undefined : wayOf(sword, was), big: Math.sqrt(m.kind.size) });
-      if (this.arena) this.heft(m, at, sword.force, hard, matt); else this.shudder(Math.min(1, 0.55 + 0.25 * sword.force), 90, 'R');
+      if (!heavy.burst && (dull || !(m.opened > 0))) this.marks.mark(matt ? 'matt' : hard ? 'hardt' : 'treff', at, { way: sword.thrust ? undefined : wayOf(sword, was), big: Math.sqrt(m.kind.size) });
+      if (this.arena) { this.heft(m, at, sword.force, hard, matt); if (hard && !heavy.sand) this.sink(m, sword.force); } else this.shudder(Math.min(1, 0.55 + 0.25 * sword.force), 90, 'R');
       // Treffer du i hodehøyde, gjør det mer vondt. Er det nok til å felle det, ryker hodet.
       const neck = m.figure.bones.Hode?.getWorldPosition(v).clone();
       const lit = m.opened > 0;
@@ -1314,7 +1320,7 @@ export class FightGame extends ScareGame {
       const { attack } = m;
       const counter = !blocked && attack?.locked && !attack.done && !attack.spent && !(attack.how.heavy && this.crowd.pace.steady > 0);
       const loose = !blocked && hitsWeapon(m, sword);
-      if (!dull) this.praise(m, at, neat);
+      if (!dull) this.praise(m, seen, neat);
       const dead = this.wound(m, sword.power, sword.force * neat.much * (lit ? 1 : neat.part ? 1 : HARM[part] ?? (high ? 1.4 : 1)), undefined, (p, r) => sword.distance(p) < r + (sword.swing > 0 ? (this.inVR ? 0.35 : 0.5) : 0));
       if (neat.covered && !dead && !dull) {
         // Den tok av for slaget og står støtt, og nå er det dens tur.
@@ -1323,6 +1329,7 @@ export class FightGame extends ScareGame {
         m.hunter.stun = Math.min(m.hunter.stun, 0.12);
         this.crowd.provoke(m, true);
       }
+      if (this.arena) blows.land(m, at, path, blow);
       if (!dead && !dull && (hard || this.arena)) m.stall = Math.max(m.stall, hard ? 0.09 : 0.045); // et hardt slag biter seg fast et øyeblikk
       if (!neat.covered) this.quest?.chapter?.styled?.(neat.finish ? 'finish' : sword.thrust ? 'stab' : part ?? this.sweptFrom(sword, was), (counter ? 1.5 : 0) + (dead ? 1 : 0));
       if ((counter || (neat.finish && !dull && m.kind.health < 10)) && !dead) this.throwOff(m);
@@ -1346,12 +1353,18 @@ export class FightGame extends ScareGame {
   heft(m, at, force, hard, matt) {
     const big = THREE.MathUtils.clamp((force - 1) / 1.3, 0, 1);
     const pitch = (1.05 - 0.13 * big) * (m.kind.size > 1.3 ? 0.92 : 1);
+    if (this.blows.sound) return;
     const voice = this.hitVoice(at);
     if (hard) voice?.once('ambolt', matt ? 0.6 : 0.7 + 0.25 * big, undefined, matt ? 1.22 : pitch);
     else voice?.once(matt ? 'dunk' : 'hogg', 0.6 + 0.25 * big, undefined, pitch);
     if (hard && !matt) this.ring(at, 0.5);
     this.jolt(hard ? 'hammer' : 'hogg', 'R');
-    if (hard && m.root.position.y < 0.3) this.world?.arena?.crater(m.root.position.x, m.root.position.z, (0.5 + 0.35 * big) * m.kind.size); // sanden spruter rundt føttene
+  }
+
+  // Sanden gir seg under føttene når det er hardt.
+  sink(m, force) {
+    const big = THREE.MathUtils.clamp((force - 1) / 1.3, 0, 1);
+    if (m.root.position.y < 0.3) this.world?.arena?.crater(m.root.position.x, m.root.position.z, (0.5 + 0.35 * big) * m.kind.size); // sanden spruter rundt føttene
   }
 
   ring(at, much) {
@@ -1466,8 +1479,9 @@ export class FightGame extends ScareGame {
   // Et slag langs streken, eller det store slaget etter tre rene på rad.
   praise(m, at, { along, finish }) {
     if (finish) {
-      this.marks.mark('svakt', at, { big: 1.3 * Math.sqrt(m.kind.size) });
-      this.shine(at, 40);
+      const own = this.arena && this.blows.burst; // da har treffet sitt eget merke, og to oppå hverandre blender
+      if (!own) this.marks.mark('svakt', at, { big: 1.3 * Math.sqrt(m.kind.size) });
+      this.shine(at, own ? 14 : 40);
       this.slow(0.14, 0.3);
       this.hitVoice(at)?.once('lystreff', 0.9, undefined, 0.85);
       this.jolt('lystreff', 'R');

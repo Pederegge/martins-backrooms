@@ -70,6 +70,7 @@ export const TORCH = 0.45; // så mye lyser du på det når det er nær
 const LURES = 4.5;   // så lenge later den muterte apen som om den er en venn, i sekunder
 const SNAPS = 3;     // og så nær kan du komme før den slutter med det, i meter
 const HALF = 0.5;   // en boss blir rasende når den har så mye igjen
+const smooth = (t) => t * t * (3 - 2 * t);
 const STALL = 0.06;  // sekunder det står bom stille når du treffer
 const BLINKS = 0.35;  // så lenge er det mellom lysglimtene når det blir truffet. Ingenting skal blinke mer enn tre ganger i sekundet
 const WIDEST = 1.4;   // så langt fra muren står de største, i meter. Lenger unna ville de ikke nådd deg når du står inntil den
@@ -105,6 +106,7 @@ export class Monster {
     this.slip = new THREE.Vector3(); // hvor langt figuren henger etter når den blir slått bakover
     this.stall = 0;
     this.jolt = { ahead: new Spring(150, 9), aside: new Spring(150, 9) }; // kroppen som rykker dit den ble truffet
+    this.blow = null; // det siste slaget i kroppen, se reel
     this.tip = null; // sekunder siden det begynte å velte
     this.tipWay = new THREE.Vector3(0, 0, 1);
     this.weak = new THREE.Vector3(); // stedet i brystet som lyser når det er åpent
@@ -249,10 +251,58 @@ export class Monster {
     this.jolt.aside.speed += hard * (dx * c - dz * s) / long + (Math.random() - 0.5) * hard * 0.7;
   }
 
+  // Et slag med tyngde i. way er veien bladet gikk. Kroppen vris dit med en gang og står bom stille så lenge hold varer, og så slipper den og svinger tilbake.
+  // push er hvor langt det skyves til siden, i meter.
+  reel(way, much, hold, push = 0) {
+    const { hunter, slip, jolt } = this;
+    const [s, c] = [Math.sin(hunter.turn), Math.cos(hunter.turn)];
+    this.blow = { ahead: way.x * s + way.z * c, aside: way.x * c - way.z * s, down: Math.max(0, -way.y), x: way.x, z: way.z, much, hold, age: 0 };
+    this.stall = Math.max(this.stall, hold);
+    jolt.ahead.speed *= 0.4; // det vanlige rykket er bakover, og skal ikke ta bort retningen
+    jolt.aside.speed *= 0.2;
+    if (!push || this.tip !== null) return;
+    const [was, wasZ, side] = [hunter.x, hunter.z, Math.hypot(way.x, way.z)];
+    if (side < 0.3) return;
+    hunter.knock(was - way.x, wasZ - way.z, push * side);
+    if (this.kind.dry) this.stayDry(was, wasZ);
+    slip.x += was - hunter.x;
+    slip.z += wasZ - hunter.z;
+  }
+
+  // Kroppen slik slaget har bøyd den. Hodet kommer litt etter, som i en piskesnert.
+  wrench(delta) {
+    const { blow } = this;
+    if (!blow) return;
+    blow.age += delta;
+    const swung = (late) => {
+      const t = blow.age - late, since = t - blow.hold;
+      return since > 0 ? Math.exp(-5 * since) * Math.cos(8.5 * since) : smooth(THREE.MathUtils.clamp(t / 0.03, 0, 1));
+    };
+    if (blow.age > blow.hold + 0.9) { this.blow = null; return; }
+    const { Rygg, Bryst, Hode } = this.figure.bones;
+    const [twist, tilt, bow] = [0.5 * blow.aside, 0.32 * blow.aside, 0.3 * blow.ahead - 0.14 + 0.5 * blow.down].map((k) => k * blow.much);
+    for (const [bone, part, late] of [[Rygg, 0.5, 0], [Bryst, 0.6, 0], [Hode, 0.9, 0.045]]) {
+      if (!bone) continue;
+      const k = part * swung(late);
+      this.keep(bone);
+      bone.quaternion.multiply(turn.setFromAxisAngle(axis.set(0, 1, 0), twist * k)).multiply(turn.setFromAxisAngle(axis.set(0, 0, 1), -tilt * k)).multiply(turn.setFromAxisAngle(axis.set(1, 0, 0), bow * k));
+    }
+  }
+
+  // Dirrer mens det står stille, langs veien bladet gikk.
+  shiver() {
+    const { blow, root } = this;
+    if (!blow || this.stall <= 0) return;
+    const much = 0.022 * blow.much * Math.sin(blow.age * 150);
+    root.position.x += blow.x * much;
+    root.position.z += blow.z * much;
+  }
+
   // Det velter den veien du slo.
   topple(way) {
     this.tip = 0;
     this.tipWay.set(way?.x ?? 0, 0, way?.z ?? 0);
+    if (this.blow?.age < 0.1) this.tipWay.add(axis.set(this.blow.x, 0, this.blow.z).multiplyScalar(0.9)); // og videre dit bladet gikk
     if (this.tipWay.lengthSq() < 0.01) this.tipWay.set(-Math.sin(this.hunter.turn), 0, -Math.cos(this.hunter.turn));
     this.fallClear();
     this.tipWay.normalize();
@@ -577,7 +627,16 @@ export class Monster {
     this.show();
     this.draw(eye, look);
     if (hunter.stun > 0 && this.frozen) { this.figure.update(0, eye); this.bear(0); return false; } // tiden står stille
-    if (this.stall > 0) { this.figure.update(0, eye); this.bear(0); return false; } // akkurat idet du treffer
+    // Akkurat idet du treffer.
+    if (this.stall > 0) {
+      if (this.blow) for (const [bone, was] of this.bent) bone.quaternion.copy(was);
+      if (this.blow) this.bent.length = 0;
+      this.figure.update(0, eye);
+      this.wrench(delta);
+      this.shiver();
+      this.bear(0);
+      return false;
+    }
     if (hunter.stun > 0) figure.play('Stå', { speed: 0.3 });
     else if (this.attack) figure.play(this.attack.clip, { once: !['Løp', 'Stå'].includes(this.attack.clip), fade: 0.12, speed: this.attack.done ? 1 : this.attack.pace });
     else if (hunter.swimming) {
@@ -672,6 +731,7 @@ export class Monster {
   move(delta, eye) {
     const { Hode } = this.figure.bones;
     if (this.limp) {
+      if (this.blow && this.stall > 0) { this.stall -= delta; this.figure.update(0, eye); this.shiver(); return; } // det siste slaget: stille, og så faller det
       this.figure.update(delta, eye);
       this.limp.deep = DEEP * this.sunk;
       this.limp.update(delta);
@@ -685,6 +745,7 @@ export class Monster {
     if (this.stretched) { for (const side of 'LR') this.figure.bones[`Overarm${side}`]?.scale.setScalar(1); this.stretched = false; for (const o of this.figure.meshes) if (o.userData.home) o.position.copy(o.userData.home); }
     this.slump(delta);
     this.recoil(delta);
+    this.wrench(delta);
     this.weight.update(delta, this.prey?.eye ?? eye, (bone) => this.keep(bone));
     if (this.attack && this.sunk === 0) { this.root.updateWorldMatrix(true, true); this.attack.swing(this.prey?.eye ?? eye); }
     this.weight.tuck(delta, this.prey?.eye ?? eye);

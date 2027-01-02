@@ -940,7 +940,8 @@ export class Game {
     this.ahead.update(delta);
     this.waits.update(delta);
     this.meter?.draw();
-    if (early || board) this.drawLittle(); else this.renderer.render(this.scene, this.camera);
+    const draw = () => this.renderer.render(this.scene, this.camera);
+    if (early || board) this.drawLittle(); else if (this.blows) this.blows.drawn(draw); else draw();
     this.meter?.end();
   }
 

@@ -24,6 +24,9 @@ const JOLTS = {
   parade: [[1, 40, 25], [1, 70]],
   hammer: [[1, 60, 14], [0.6, 45, 18], [0.35, 45, 24], [0.2, 60]], // et tungt slag: smellet, og så dirrer det i skaftet
   hogg: [[0.85, 45, 12], [0.35, 55]],
+  lett: [[0.6, 32]],
+  tungt: [[1, 80, 30], [0.5, 50, 20], [0.22, 60]],
+  perfekt: [[1, 70, 80], [1, 70, 20], [0.45, 60, 20], [0.2, 70]], // smellet, stillheten mens monsteret står fast, og så slipper det
   lystreff: [[1, 130, 20], [0.35, 70, 20], [0.35, 70]],
   avvæpnet: [[1, 90, 60], [0.6, 60, 70], [0.35, 40]],
   nådestøt: [[0.35, 140], [1, 320]],
