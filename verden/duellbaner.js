@@ -431,7 +431,7 @@ export async function build(which, { onward = false } = {}) {
     bane.filled = true; // gresset fortsetter helt bort til åsene
     bane.extra = () => buildVillage(bane);
   }
-  if (RICH && ['betong', 'bunker'].includes(key)) { const { vault } = await import('./duelltak.js'); bane.above = vault; }
+  if (RICH && ['betong', 'bunker'].includes(key)) { const { vault } = await import('./duelltak.js'); bane.above = vault; bane.tallRoom = (x) => x > 14; }
   const covers = g.dressed ? coverBoxes((x, z) => stage(x, z)) : [];
   if (g.from === 'arena') (await import('./arena.js')).furnishArena(bane);
   const clear = ([x, y]) => ![[0, 0], [-1, 0], [0, -1], [-1, -1]].some(([a, b]) => up.ramped.has(cellIndex(Math.floor(x + 0.01) + a, Math.floor(y + 0.01) + b))) && !up.posts.some((p) => Math.hypot(p.x - x * CELL, p.z - y * CELL) < 0.85);

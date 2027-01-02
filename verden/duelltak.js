@@ -124,7 +124,7 @@ function shell() {
         #include <colorspace_fragment>
       }`,
   }));
-  mesh.name = 'hvelv';
+  mesh.name = 'hvelv'; mesh.userData.tall = true;
   return mesh;
 }
 

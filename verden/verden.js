@@ -287,7 +287,7 @@ function slantedWall(parts, bane, x, y, cut) {
   parts.sheet(parts.get(`wall${style}`, x, y), ACROSS, rows, false, (u, v) => at(u, v),
     (u, v) => [(u * Math.SQRT2 + (x + y) * CELL * Math.SQRT1_2) / wallSize[0], v / wallSize[1]],
     (u, v) => at(clamp(u, 0.14, CELL - 0.14), v, 0.08), [nx, 0, nz],
-    (u, v) => downwards(v, rows) * upwards(v, rows) * (0.68 + 0.32 * smooth(0, 0.5, v - rows[0])));
+    (u, v) => downwards(v, rows) * upwards(v, rows, highAbove(bane, x, y)) * (0.68 + 0.32 * smooth(0, 0.5, v - rows[0])));
 }
 
 // Høydene der en vegg deles opp. Den går helt ned til bunnen av vann og hull.
@@ -295,7 +295,9 @@ const STEPS = [-SEA, -12, -HOLE, -6, -4, -2.6, -1.9, -1.3, -0.8, -0.38];
 // Over havet er det ingen vegger, bare mørke.
 const wallRows = (bane, x, y) => (bane.depthAt(x, y) === SEA ? [...STEPS, -0.07] : [...STEPS.filter((s) => s >= -bane.depthAt(x, y) && s < 0), ...(bane.airAt(x, y) ? UP : [LID]), ...(!bane.airAt(x, y) || bane.floorAt(x, y) === LOBBY ? [3.2, LOFT] : [GRASS, HOUSE, SAND].includes(bane.floorAt(x, y)) ? [] : CROWN)]);
 // Mørkere øverst: litt under et tak, og helt svart der det ikke er noe tak.
-const upwards = (v, rows) => (rows.at(-1) === CROWN[1] ? 1 - smooth(1.7, CROWN[1], v) : 0.68 + 0.32 * smooth(0, 0.5, rows.at(-1) - v));
+// keep er hvor mye lys som er igjen øverst der det er bygd noe høyt over, se bane.above.
+const upwards = (v, rows, keep = 0) => (rows.at(-1) === CROWN[1] ? 1 - (1 - keep) * smooth(1.7, CROWN[1], v) : 0.68 + 0.32 * smooth(0, 0.5, rows.at(-1) - v));
+const highAbove = (bane, x, y) => (RICH && bane.tallRoom?.(x, y) ? 0.5 : 0);
 // Nede i et hull blir det helt svart.
 const downwards = (v, rows) => (rows[0] === -SEA ? 1 : smooth(-1.7, 0.1, v));
 
@@ -312,9 +314,10 @@ function wallFace(parts, bane, { vertical, x, y, into, style, cell, offset, rows
   const [cx, cy] = cell;
   const before = vertical ? bane.edge(false, cx, cy) : bane.edge(true, cx, cy);
   const after = vertical ? bane.edge(false, cx, cy + 1) : bane.edge(true, cx + 1, cy);
+  const keep = highAbove(bane, cx, cy);
   const shade = (u, v) => {
     const side = Math.min(before ? u : Infinity, after ? CELL - u : Infinity);
-    return downwards(v, rows) * upwards(v, rows) * (0.6 + 0.4 * smooth(0, 0.5, side)) * (0.56 + 0.44 * smooth(0, 0.5, v - rows[0]));
+    return downwards(v, rows) * upwards(v, rows, keep) * (0.6 + 0.4 * smooth(0, 0.5, side)) * (0.56 + 0.44 * smooth(0, 0.5, v - rows[0]));
   };
   const lift = line + into * 0.06;
   parts.sheet(parts.get(rows[0] === -SEA ? 'havvegg' : `wall${style}`, cx, cy), us, rows, vertical === into > 0, place,
