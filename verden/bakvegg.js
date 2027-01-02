@@ -13,6 +13,7 @@ const WIDEST = 40;   // det som dekker flere ruter enn dette, tegnes alltid
 
 const GLOWS = 14;    // et skjær er bredere enn ruta det står i, så nærmere enn dette, i meter, tegnes det alltid
 
+const DOOR = { x: 15, z: 16 }; // døra mellom lobbyen og de gule rommene
 const INSIDE = 7 * SIZE + 7; // ruta i lobbyen rett innenfor døra
 
 const box = new THREE.Box3();
@@ -60,6 +61,8 @@ export class BehindWalls {
     this.wait = 0;
     this.fixed = [];
     this.door = new Doorway();
+    // Det som henger over labyrinten, synes ikke fra lobbyen før du er nesten ved døra.
+    this.above = world.children.filter((o) => o.userData.above);
     this.loose = []; // det du kan ta med deg, som banhammeren og lekene. De er merket med userData.loose
     for (const root of [...world.children.filter((g) => g !== quest), ...(lobby ? [lobby] : [])]) {
       root.updateMatrixWorld(true);
@@ -125,6 +128,8 @@ export class BehindWalls {
   update(delta, head) {
     this.door.release();
     const here = cellOf(head.x, head.z);
+    const near = !this.sight.lobby(here) || Math.hypot(head.x - DOOR.x, head.z - DOOR.z) < 6;
+    for (const o of this.above) o.visible = near;
     this.wait -= delta;
     if (here === this.at && this.wait > 0) return;
     this.wait = OFTEN;

@@ -13,7 +13,7 @@ const ACROSS = { hall: [13 - HALL.x[1] + 0.1, 13 - HALL.x[0] - 0.1], lounge: [13
 const ARCHES = [['hall', 9], ['hall', 12], ['hall', 18], ['hall', 26.3], ['lounge', 12], ['lounge', 18], ['lounge', 24], ['lounge', 28.6]];
 const TONE = { hall: [1, 0.44, 0.09], lounge: [0.3, 0.85, 1] }; // lyslista under buen: varm i hallen og kald i stua
 // Takvinduene: midten, og halve størrelsen. De ligger mellom lampene.
-const WELLS = [[10.5, 5.2, 1.05, 1.5], [15, 5, 2.1, 1.25], [21, 5.2, 2.1, 1.25], [15.2, 11.4, 1.5, 1.6], [22.2, 12, 1.4, 1.6]];
+const WELLS = [[10.5, 5.2, 1.12, 1.85], [15, 5, 2.5, 1.6], [21, 5.2, 2.5, 1.6], [15.1, 11.6, 2, 1.9], [21.8, 12, 1.75, 1.9]];
 const DEEP = 0.75; // så høy er sjakta over vinduet
 
 const roll = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
