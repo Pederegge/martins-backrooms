@@ -263,7 +263,7 @@ export class Lobby {
     this.loose = new THREE.Group();
     this.loose.add(...fit(parts, light, places), this.fan);
     const side = (turn) => Math.abs(Math.sin(turn + turned)) > 0.5;
-    this.loose.add(look.contacts(FITTINGS.map(([, x, z, turn, wide, deep]) => { const p = at(x + Math.sin(turn) * deep / 2, z); return { at: [p.x, 0.012, p.z], wide: side(turn) ? [deep * 0.8, wide * 0.65] : [wide * 0.65, deep * 0.8] }; })));
+    this.loose.add(look.contacts([...this.shadows, ...FITTINGS.map(([, x, z, turn, wide, deep]) => { const p = at(x + Math.sin(turn) * deep / 2, z); return { at: [p.x, 0.012, p.z], wide: side(turn) ? [deep * 0.8, wide * 0.65] : [wide * 0.65, deep * 0.8] }; })]));
     game.world.group.add(this.loose);
     const { furniture } = bane;
     if (furniture && !furniture.lobby) {
@@ -331,14 +331,10 @@ export class Lobby {
   // Bordet står på langs, med en krakk på hver side.
   makeTable() {
     const { z } = this.group.worldToLocal(this.position.clone());
-    this.group.add(piece('lobby', 'bord', { light: ROOM }).translateZ(z));
+    this.group.add(piece('lobby', 'bord', { light: ROOM, others: [['krakk', -0.78, 0], ['krakk', 0.78, 0]] }).translateZ(z));
     const turned = Math.abs(Math.sin(this.group.rotation.y)) > 0.5;
-    this.group.add(look.contacts([[0, z, 0.75, 1.5], [-0.78, z, 0.32, 1.1], [0.78, z, 0.32, 1.1], [CABINET.x, DEEP - 0.3, 1.1, 0.45]].map(([x, along, a, b]) => ({ at: this.group.localToWorld(new THREE.Vector3(x, 0.012, along)).toArray(), wide: turned ? [b, a] : [a, b] }))));
-    for (const s of [-1, 1]) {
-      const stool = piece('lobby', 'krakk', { light: ROOM });
-      stool.position.set(s * 0.78, 0, z);
-      this.group.add(stool);
-    }
+    // Skyggene under det som står fast i stua. Alle tegnes i ett, se fittings.
+    this.shadows = [[0, z, 0.75, 1.5], [-0.78, z, 0.32, 1.1], [0.78, z, 0.32, 1.1], [CABINET.x, DEEP - 0.3, 1.1, 0.45]].map(([x, along, a, b]) => ({ at: this.group.localToWorld(new THREE.Vector3(x, 0.012, along)).toArray(), wide: turned ? [b, a] : [a, b] }));
   }
 
   makePipes(kit) {

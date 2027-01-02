@@ -1,6 +1,7 @@
 // Teknologien i spillet: konsollen på tribunen, nøkkelstasjonen, strømkjernen, klokka og kontrollrommet.
 // Formene kommer fra verktoy/teknikk.py. De settes ut med en gang og fylles når filene er lastet ned.
 import * as THREE from 'three';
+import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import * as look from './flater.js';
 import { baked, loadBaked } from './metall.js';
 
@@ -42,7 +43,7 @@ const SHINE = `c += paint * data.r * uLit;
   c = mix(c, uFogColour * uLight * 0.6, fogAmount(length(vV)) * uFade);`;
 
 // En ting fra fila, med trykket på. light er lyset der den står, og fade er hvor mye tåka tar.
-export function piece(file, name, { light = [0.4, 0.42, 0.4], colour = '#ffffff', glow = 0, lit = 1.2, tint = 0, fade = 1, renderer = null } = {}) {
+export function piece(file, name, { light = [0.4, 0.42, 0.4], colour = '#ffffff', glow = 0, lit = 1.2, tint = 0, fade = 1, renderer = null, others = null } = {}) {
   const { maps, signs, ready } = store(file, renderer);
   const uLight = { value: new THREE.Vector3(...light) };
   const material = baked(maps, { uLight, uLit: { value: lit }, uFade: { value: fade } }, `uniform float uLit, uFade;\n${ROOM}`, { glow: SHINE });
@@ -55,7 +56,8 @@ export function piece(file, name, { light = [0.4, 0.42, 0.4], colour = '#ffffff'
   const words = new THREE.Mesh(empty, print(signs, uLight));
   mesh.add(words);
   ready.then((parts) => {
-    mesh.geometry = parts[name].geometry;
+    // Ting som alltid står sammen, tegnes i ett. others er [navn, x, z] for hver av de andre, sett fra denne.
+    mesh.geometry = others ? mergeGeometries([parts[name].geometry, ...others.map(([other, x, z]) => parts[other].geometry.clone().translate(x, 0, z))]) : parts[name].geometry;
     if (parts[`${name}-skilt`]) words.geometry = parts[`${name}-skilt`].geometry;
     else mesh.remove(words);
   }).catch(() => {}); // feilen er alt skrevet ut

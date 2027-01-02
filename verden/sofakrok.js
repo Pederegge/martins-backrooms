@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { chosenApe } from '../monstre/valgt.js';
 import { CELL } from './bane.js';
-import * as look from './flater.js';
 import { paint } from './formfarge.js';
 import { roomPaint } from './hatter.js';
 import { hintOf, isOpen } from './laaser.js';
@@ -182,8 +181,7 @@ export class SofaCorner {
     for (const p of this.pads) this.lay(p);
 
     const turned = Math.abs(Math.sin(this.group.rotation.y)) > 0.5;
-    this.shade = look.contacts(BLOCKS.filter((b) => !b.over).map(({ x, z, wide, deep }) => { const [a, b] = [wide * 0.62, deep * 0.78]; return { at: this.group.localToWorld(V(x, 0.011, z)).toArray(), wide: turned ? [b, a] : [a, b] }; }));
-    this.group.parent?.add(this.shade);
+    this.lobby.shadows.push(...BLOCKS.filter((b) => !b.over).map(({ x, z, wide, deep }) => { const [a, b] = [wide * 0.62, deep * 0.78]; return { at: this.group.localToWorld(V(x, 0.011, z)).toArray(), wide: turned ? [b, a] : [a, b] }; }));
   }
 
   lay(pad) {
@@ -414,7 +412,6 @@ export class SofaCorner {
   update(delta) {
     this.time += delta;
     const { game, console: machine, pipes } = this;
-    if (this.shade && !this.shade.parent) this.group.parent?.add(this.shade);
     this.mood = this.mood.map((m) => m - Math.sign(m) * Math.min(Math.abs(m), delta * 0.6));
     if (this.seated) {
       if (this.sword) this.sword.visible = false;
@@ -451,8 +448,6 @@ export class SofaCorner {
     this.picture.map.dispose();
     this.picture.colours.dispose();
     for (const p of this.pads) p.mesh.geometry.dispose();
-    this.shade.geometry.dispose();
-    this.shade.removeFromParent();
   }
 }
 
