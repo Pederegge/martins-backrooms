@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="minispill.css">
 <link rel="stylesheet" href="spill.css" id="stil-spill" media="not all">
 </head>
-<body data-page="kode">
+<body data-page="kode" data-steg="hjem">
 <header>
   <img src="../verden/bilder/side-logo.webp" alt="APEduction">
   <b class="tv"><i></i>TV</b>
@@ -25,25 +25,42 @@
   <div class="cast"><img src="../verden/bilder/side-bo.webp" alt=""><img src="../verden/bilder/side-kiki.webp" alt=""><img src="../verden/bilder/side-pip.webp" alt=""><img src="../verden/bilder/side-ace.webp" alt=""></div>
 </div>
 
-<main id="kode">
+<main id="kode" tabindex="-1">
   <div class="board">
-  <form id="form">
+  <section data-i="hjem">
     <h1>Run the show</h1>
-    <p>Your friend is in the headset. You are the producer. Get as many people watching as you can.</p>
-    <img class="wall" src="../verden/bilder/side-stol.webp" alt="">
-    <label class="lab" for="code">Room code</label>
-    <div class="code"><input id="code" inputmode="numeric" autocomplete="off" pattern="[0-9]*" maxlength="6" aria-describedby="problem"><div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-    <p id="problem" role="alert"></p>
-    <button id="go" class="key" disabled>GO ON AIR</button>
-  </form>
-  <ol>
-    <li>In the game, make a room with a code in the lobby.</li>
-    <li>Type the six numbers here.</li>
-    <li>The player gets a question in the game, and presses YES.</li>
-  </ol>
-  <section id="alene"><h2>No headset around?</h2><p>Pick an ape. It fights on its own, and learns from what you send in.</p><div></div></section>
-  <button type="button" id="mine" class="quiet">My monsters</button>
-  <small>No account. Your monsters and stars are kept on this phone only.</small>
+    <p>An ape fights. You are the producer.</p>
+    <button type="button" class="key valg" data-til="sted"><b>Play now</b><span>Alone, no headset</span></button>
+    <button type="button" class="key valg blaa" data-til="kode"><b>Join a friend</b><span>In VR, with a room code</span></button>
+    <button type="button" id="mine" class="quiet">My monsters</button>
+    <small>No account. Your monsters and stars are kept on this phone only.</small>
+  </section>
+  <section data-i="kode">
+    <button type="button" class="quiet back" data-til="hjem">Back</button>
+    <form id="form">
+      <h1>Join a friend</h1>
+      <label class="lab" for="code">Room code</label>
+      <div class="code"><input id="code" inputmode="numeric" autocomplete="off" pattern="[0-9]*" maxlength="6" aria-describedby="problem"><div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <p id="problem" role="alert"></p>
+      <button id="go" class="key" disabled>GO ON AIR</button>
+    </form>
+    <ol>
+      <li>In the game, make a room with a code in the lobby.</li>
+      <li>Type the six numbers here.</li>
+      <li>The player gets a question in the game, and presses YES.</li>
+    </ol>
+  </section>
+  <section data-i="sted">
+    <button type="button" class="quiet back" data-til="hjem">Back</button>
+    <h1>Pick a show</h1>
+    <div id="steder"></div>
+  </section>
+  <section data-i="ape" id="alene">
+    <button type="button" class="quiet back" data-til="sted">Back</button>
+    <h1>Pick your star</h1>
+    <p>The ape fights on its own. You help it, or make it harder.</p>
+    <div id="apene"></div>
+  </section>
   </div>
 </main>
 
@@ -54,6 +71,7 @@
   <div class="dial"><i></i><i></i><i></i></div>
   <h1 id="wait">Calling the studio</h1>
   <p id="about"></p>
+  <div id="fram" hidden><i></i></div>
   <button id="leave" class="quiet">Leave</button>
   </div>
 </main>

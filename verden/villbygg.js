@@ -14,7 +14,7 @@ import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
 import { Reflection, cascade, field, jungly, leafier, spray, survey } from './villglans.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
-import { felled, BRIDGES, CAMP, CLIFFS, DECKS, FALLEN, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, HUTS, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PEBBLES, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath, crafts } from './villmark.js';
+import { BRIDGES, CAMP, CLIFFS, DECKS, FALLEN, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, HUTS, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PEBBLES, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath, crafts } from './villmark.js';
 import { LEAF, leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildToys } from './lekebygg.js';
@@ -424,9 +424,8 @@ function canopyTown(chunks) {
   }
 }
 
-function forest(chunks, palmBark, fronds, gone) {
+function forest(chunks, palmBark, fronds) {
   for (const t of TREES) {
-    if (gone(t)) continue;
     const y = ground.at(t.x, t.z);
     const [bark, green] = [chunks.of('bark', t.x, t.z), chunks.of('leaf', t.x, t.z)];
     trunk(bark, t.x, t.z, t.r, y - 0.4, y + t.tall - 0.9, t.seed, { sides: t.ring ? 6 : 9 });
@@ -448,7 +447,6 @@ function forest(chunks, palmBark, fronds, gone) {
   }
   // Planter som har slått rot oppe på stammene, og lianer som henger ned fra kronene.
   for (const [n, t] of [...TREES.filter((q) => !q.ring), ...GIANTS.map(([x, z, h, r], i) => ({ x, z, r: r * 1.05, tall: 31, seed: i * 17 + 900, over: h }))].entries()) {
-    if (gone(t)) continue;
     const y = ground.at(t.x, t.z);
     const green = chunks.of('leaf', t.x, t.z);
     if (roll(t.seed * 1.9) < 0.6) for (let c = 0; c < (t.over ? 3 : 1); c++) {
@@ -789,8 +787,7 @@ export async function build(bane, renderer) {
   await breathe();
   canopyTown(chunks);
   await breathe();
-  const gone = felled(bane.key);
-  forest(chunks, palmBark, fronds, gone);
+  forest(chunks, palmBark, fronds);
   await breathe();
   camp(chunks, group, bane.race);
   await breathe();
@@ -815,7 +812,7 @@ export async function build(bane, renderer) {
   const ferd = bane.race ? buildFerd(chunks) : null; // soppene langs veiene i trærne
   const town = buildTown(chunks, bane.race);
   await breathe();
-  if (RICH) { garlands(chunks, gone); footing(chunks); }
+  if (RICH) { garlands(chunks); footing(chunks); }
   const meshes = chunks.meshes(mats);
   await breathe();
   const palms = [palmBark.mesh(mats.bark), fronds.mesh(cards(palm, { sway: 1, pale: 0.05, bright: 2.1 }))];

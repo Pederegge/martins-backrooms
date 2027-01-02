@@ -371,7 +371,8 @@ export class Help {
   skirt() {
     const { game: { head }, bane, lead } = this;
     if (this.open || !bane.furniture || bane.furniture.clear(head.x, head.z, lead.x, lead.z, 0.3)) return;
-    const way = bane.furniture.way(bane, head, lead, 0.5, 0.36);
+    const near = Math.min(1, 3.4 / Math.hypot(lead.x - head.x, lead.z - head.z)); // veien rundt letes bare fram så langt, og Mango kan være lenger foran
+    const way = bane.furniture.way(bane, head, { x: head.x + (lead.x - head.x) * near, z: head.z + (lead.z - head.z) * near }, 0.5, 0.36);
     if (!way) return;
     const [dx, dz] = [way.x - head.x, way.z - head.z];
     const far = Math.max(1.3, Math.hypot(dx, dz)) / (Math.hypot(dx, dz) || 1);

@@ -3,7 +3,7 @@
 import { play } from './lyd.js';
 import { app } from './app.js';
 import { spill } from './spill.js';
-import { APES, Alone, PLACES } from './alene.js';
+import { APES, Alone } from './alene.js';
 import { nameOfCard } from './kortet.js';
 import { canFilm, Reel } from './filmen.js';
 
@@ -56,7 +56,7 @@ const net = { line: null, seat: null, host: null, code: '', tries: 0, beat: 0, r
 function join() {
   clearTimeout(net.retry);
   let line;
-  try { line = net.ape ? alone() : new WebSocket(`${ROOMS}/rom/${net.code}?v=1`); } catch { stop('No contact. Try again.'); return; }
+  try { line = net.ape ? new Alone(net.ape, bubble) : new WebSocket(`${ROOMS}/rom/${net.code}?v=1`); } catch { stop('No contact. Try again.'); return; }
   net.line = line;
   clearInterval(net.beat);
   net.beat = setInterval(() => { if (line.readyState === 1) line.send('ping'); }, 20000);
@@ -73,24 +73,7 @@ function drop() {
   line?.close();
 }
 
-// Runden uten noen i brillene. Den som begynte å hente da stedet ble valgt, brukes først. Faller den ut, lages en ny.
-const early = { line: null, place: 'gladiator' };
-function prepare(place) {
-  if (early.line?.place === place && early.line.readyState !== 3) return;
-  early.line?.close();
-  Object.assign(early, { place, line: new Alone(place, progress) });
-}
-function alone() {
-  if (!early.line || early.line.readyState === 3) prepare(early.place);
-  const { line } = early;
-  early.line = null;
-  line.cast(net.ape, bubble);
-  return line;
-}
-function progress(part) { $('fram').firstElementChild.style.transform = `scaleX(${part})`; $('about').dataset.fram = part >= 0.8 ? 'bygger' : 'henter'; if (document.body.dataset.page === 'vent' && net.ape && !net.host) $('about').textContent = part >= 0.8 ? 'Setting the stage' : 'Loading the show'; }
-
-// Tilbake til forsiden, med en forklaring.
-
+// Tilbake til koden, med en forklaring.
 function stop(problem = '') {
   drop();
   net.tries = 0;
@@ -99,7 +82,6 @@ function stop(problem = '') {
   $('problem').textContent = problem;
   spill.shut();
   page('kode');
-  step(net.ape ? 'sted' : problem ? 'kode' : 'hjem');
   ready();
   app.end();
 }
@@ -113,7 +95,7 @@ function lost(code) {
   net.retry = setTimeout(join, AGAIN[net.tries++] * 1000);
 }
 
-function waits(title, about) { $('fram').hidden = !net.ape; $('wait').textContent = title; $('about').textContent = about; page('vent'); }
+function waits(title, about) { $('wait').textContent = title; $('about').textContent = about; page('vent'); }
 
 const tell = (d, to) => { if (net.line?.readyState === 1) net.line.send(JSON.stringify({ t: 'm', k: 'tv', d, to })); };
 
@@ -408,7 +390,7 @@ const eyes = {
 
   heard({ blikk }) {
     if (blikk === 'feil') this.fail();
-    if (blikk === 'kart' && this.ready && this.corner) { spill.live(true); net.line?.shown?.(); }
+    if (blikk === 'kart' && this.ready && this.corner) spill.live(true);
     if (blikk !== 'klar') return;
     this.ready = true;
     clearTimeout(this.late);
@@ -724,34 +706,10 @@ function bubble({ name, words, kind, long }) {
   clearTimeout(hush);
   hush = setTimeout(() => { box.hidden = true; }, long ? 6000 : 3500);
 }
-// --- Menyen ---
-// Ett valg om gangen: hjem, så kode eller sted, så ape. Tilbakeknappen på telefonen går ett steg tilbake, akkurat som Back.
-const STEPS = { hjem: null, kode: 'hjem', sted: 'hjem', ape: 'sted' };
-function step(to, walks = false) {
-  if (!Object.hasOwn(STEPS, to)) return;
-  const was = document.body.dataset.steg;
-  document.body.dataset.steg = to;
-  if (to !== 'kode') $('problem').textContent = '';
-  if (to === 'hjem') { early.line?.close(); early.line = null; net.ape = null; }
-  if (walks && was !== to) { history.pushState({ steg: to, from: was }, ''); scrollTo(0, 0); $(to === 'kode' ? 'code' : 'kode').focus?.({ preventScroll: true }); } else history.replaceState({ steg: to }, '');
-}
-addEventListener('popstate', ({ state }) => { if (document.body.dataset.page === 'kode') { net.ape = null; step(state?.steg ?? 'hjem'); } });
-$('steder').innerHTML = PLACES.map(({ k, name, says, picture }) => `<button type="button" data-alene="${k}"><img src="../verden/bilder/${picture}.webp" alt=""><b>${name}</b><span>${says}</span></button>`).join('');
-$('apene').innerHTML = APES.map(({ k, name, says }) => `<button type="button" data-ape="${k}"><img src="../verden/bilder/side-${k}.webp" alt=""><b>${name}</b><span>${says}</span></button>`).join('');
-$('kode').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-til], [data-alene], [data-ape]');
-  if (!b) return;
-  if (b.dataset.til) { if (b.classList.contains('back')) { if (history.state?.from === b.dataset.til) history.back(); else step(b.dataset.til); } else step(b.dataset.til, true); return; }
-  if (b.dataset.alene) { prepare(b.dataset.alene); step('ape', true); return; }
-  Object.assign(net, { ape: b.dataset.ape, tries: 0 });
-  const part = early.line?.built ? 0.95 : 0.8 * (early.line?.done ?? 0);
-  waits(`${b.querySelector('b').textContent} is getting ready`, '');
-  progress(part);
-  join();
-});
+$('alene').querySelector('div').innerHTML = APES.map(({ k, name, says }) => `<button type="button" data-ape="${k}"><img src="../verden/bilder/side-${k}.webp" alt=""><b>${name}</b><span>${says}</span></button>`).join('');
+$('alene').onclick = (e) => { const b = e.target.closest('[data-ape]'); if (!b) return; Object.assign(net, { ape: b.dataset.ape, tries: 0 }); waits(`${b.querySelector('b').textContent} is getting ready`, 'The arena is opening. It takes a moment the first time.'); join(); };
 $('leave').onclick = () => stop();
 $('quit').onclick = () => stop();
 $('mine').onclick = () => { page('spill'); spill.cards(); };
-step(asked.has('kode') ? 'kode' : location.hash === '#alene' ? 'sted' : 'hjem');
 if (asked.has('kode')) $('code').value = digits(asked.get('kode')); // lenken i en melding eller en QR-kode kan ha koden med
 ready();

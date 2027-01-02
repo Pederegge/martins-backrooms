@@ -3,13 +3,12 @@
 import { Height, Secret, disc, fling, plate, rim as edge, slant } from './hemmelig.js';
 import { build } from './kjokkenbygg.js';
 import { MOODS } from './ruinlys.js';
-import { RICH } from './svake.js';
 
 const [WIDE, LONG] = [60, 62];
 const START = { x: 15, y: 24, turn: 0 };
 
 // Morgensol inn gjennom det store vinduet i vest.
-MOODS.kjokken = { low: [0.5, 0.42, 0.32], glow: [1, 0.86, 0.62], high: [0.4, 0.34, 0.27], sun: RICH ? [3.1, 2.4, 1.5] : [2.1, 1.65, 1.05], soft: RICH ? [0.44, 0.41, 0.39] : [0.5, 0.45, 0.4], way: RICH ? [-0.83, 0.53, 0.17] : [-0.74, 0.55, 0.38] /* gjennom det store vinduet og rett inn på bordet */, thick: 0.0018 };
+MOODS.kjokken = { low: [0.5, 0.42, 0.32], glow: [1, 0.86, 0.62], high: [0.4, 0.34, 0.27], sun: [2.1, 1.65, 1.05], soft: [0.5, 0.45, 0.4], way: [-0.74, 0.55, 0.38], thick: 0.0018 };
 
 export const [TABLE, BENCH, SHELF, WATER] = [10, 12.5, 21.5, 10.3]; // høyden på bordet, benken, hylla og vannet i vasken
 // Alt du kan stå på: x0, x1, z0, z1, toppen, hvor tykt det er, og hva det er.

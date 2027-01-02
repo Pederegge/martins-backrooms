@@ -130,7 +130,9 @@ export const DAILY = [
   { key: 'uendelig', name: 'Endless halls', score: (r) => r.score, unit: 'points', top: 20000 },
 ];
 // Det som ikke er sluppet, blir ikke dagens utfordring for noen.
-const OUT = DAILY.filter((d) => !turnOf(d.key));
+// Gladiator er åpen, men blir ikke dagens utfordring før tjenesten er lagt ut på nytt med den. Ellers regner spillet og tjenesten ulikt.
+const NOT_YET = ['gladiator'];
+const OUT = DAILY.filter((d) => !turnOf(d.key) && !NOT_YET.includes(d.key));
 export const dailyOf = (day = dayOf()) => OUT[((day % OUT.length) + OUT.length) % OUT.length];
 
 // --- Navnene. Ingen skriver sitt eget, så ingen kan røpe hvem de er eller skrive noe stygt. ---

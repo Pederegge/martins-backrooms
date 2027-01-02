@@ -7,6 +7,7 @@ import { addSecrets } from './skjult.js';
 import { Terrain, bumps } from './terreng.js';
 import { facade } from './bymur.js';
 import { parted } from './naert.js';
+import { shipwreck } from './skipsvrak.js';
 import { RICH } from './svake.js';
 import { shared } from './flater.js';
 import { loadMaterials } from './verden.js';
@@ -398,6 +399,8 @@ export async function build(bane, renderer) {
   stacks(offing);
   const out = offing.mesh(mats.cliff);
   group.add(out);
+  const wreck = RICH ? shipwreck() : null;
+  if (wreck) group.add(wreck);
   // Smått som ligger langt unna, forsvinner i tåka uansett. Da slipper brillene å tegne det.
   const small = [];
   // Deles formene i ruter, teller avstanden til hver rute for seg.
@@ -464,6 +467,7 @@ export async function build(bane, renderer) {
     for (const { m, z0, z1, reach } of small) m.visible = Math.max(z0 - head.z, head.z - z1) < reach;
     // Sjøen ses bare fra porten og stranden.
     out.visible = sea.mesh.visible = head.z < (gate.open > 0 ? 110 : 60);
+    if (wreck) wreck.visible = head.z < 30; // fra byen står muren foran
     sea.update(head.x, Math.min(head.z, 14));
   } });
 }

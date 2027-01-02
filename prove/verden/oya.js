@@ -1,5 +1,7 @@
 // Øya bak stormen. Vaktene passer på portalen, og kokosnøttene ligger oppe i palmene.
 import * as THREE from 'three';
+import { RICH } from './svake.js';
+import { beams, lighthouse } from './fyr.js';
 import { CELL, LAMP_COLOURS } from './bane.js';
 import { Terrain, bumps } from './terreng.js';
 import * as look from './flater.js';
@@ -159,6 +161,7 @@ async function build(bane, renderer) {
   const stones = new Pile();
   gateway(stones);
   group.add(stones.mesh(mats.concrete));
+  if (RICH) { const tower = new Pile(); lighthouse(tower); group.add(tower.mesh(mats.concrete), beams()); }
   const camp = new Pile();
   const timber = new Pile();
   const front = new Pile();

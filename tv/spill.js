@@ -309,7 +309,7 @@ function view(now) {
 function room(w, h) { if (big !== 'kart') return null; const p = $('#pult').getBoundingClientRect(), m = $('#midten').getBoundingClientRect(); return innerWidth >= 860 ? [p.right - m.left + 6, 0, w, h] : [0, p.bottom - m.top + (stage === 'build' && !$('#oyne').hidden ? 58 : 2), w, h - (stage === 'arena' && d?.x?.s !== 'slag' ? 108 : 0)]; }
 // Kartet bygges når apen kommer inn, og hver gang det blir et annet sted.
 function setting(where) {
-  stage = where; at = where; endGame(); tab = where === 'build' && !d.x?.d?.length ? 1 : 0; late = []; idle = 0; numbers.html = ''; spot = null; built(); chosen = null; $('#gjett').hidden = true; $('#rop').hidden = true; offered = d.e; cleared = ''; between.key = ''; numbers.pot = ''; hint(''); if (big !== 'kart') swap();
+  stage = where; at = where; endGame(); tab = 0; late = []; idle = 0; numbers.html = ''; spot = null; built(); chosen = null; $('#gjett').hidden = true; $('#rop').hidden = true; offered = d.e; cleared = ''; between.key = ''; numbers.pot = ''; hint(''); if (big !== 'kart') swap();
   $('#spill').className = where; const c = document.createElement('canvas'); $('#kart canvas').replaceWith(c); field = new Field(c, where, look()); Object.assign(field, { fresh: {}, glow: under, over: above, lean, live: $('#midten').classList.contains('levende'), fitted: share, room }); field.fit(); share();
   row(); if (where === 'build' && d.x.l?.[1] && asked !== run) grades(); else goal(help.start(where));
 }

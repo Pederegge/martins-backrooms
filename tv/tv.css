@@ -185,20 +185,14 @@ dd { font: 400 23px/1.05 var(--title); font-variant-numeric: tabular-nums; }
   .desk:has(details[open]) details { grid-column: 1 / -1; }
 }
 
-/* Menyen: ett valg om gangen. */
-#kode { outline: 0; } #kode [data-i] { display: none; }
-[data-steg=hjem] #kode [data-i=hjem], [data-steg=kode] #kode [data-i=kode], [data-steg=sted] #kode [data-i=sted], [data-steg=ape] #kode [data-i=ape] { display: block; }
-.valg { display: grid; gap: 5px; min-height: 88px; margin: 0 0 16px; text-align: left; padding: 14px 20px; } .valg b { font: 400 29px/1 var(--title); } .valg span { font: 800 16px/1.15 var(--text); }
-.blaa { background: linear-gradient(#a9dbd0, #5fa99c 55%, #438a7e); box-shadow: inset 0 2px 0 #dff6ef, inset 0 -3px 6px #1f564d66, 0 6px 0 #1d4a42, 0 12px 16px #3a1c0666; color: #0c2b26; }
-@media (hover: hover) { .blaa:hover:not(:disabled) { background: linear-gradient(#bbe6dc, #6fb8ab 55%, #4d978a); } }
-.back { display: inline-flex; align-items: center; gap: 9px; margin: 0 0 16px; } .back::before { content: ''; width: 10px; height: 10px; border: solid currentColor; border-width: 0 0 3px 3px; transform: rotate(45deg); }
-#steder { display: grid; gap: 16px; margin-bottom: 8px; } #apene { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin: 4px 0 8px; }
-:is(#steder, #apene) button { display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; border: 4px solid var(--bark); border-radius: 16px; background: linear-gradient(#fff0cb, #e8c484); box-shadow: 0 0 0 2px #ffdf9c, 0 6px 12px #3a1c0666; color: #3a1c06; font: inherit; cursor: pointer; }
-:is(#steder, #apene) button:active { transform: translateY(3px); }
-#steder img { width: 100%; height: clamp(104px, 17vh, 170px); object-fit: cover; object-position: 50% 45%; } #steder b, #steder span { padding: 0 14px; text-align: left; } #steder b { margin-top: 9px; font: 400 26px/1 var(--title); color: #7c2f12; } #steder span { margin: 4px 0 11px; font-size: 16px; line-height: 1.2; font-weight: 800; }
-#apene button { align-items: center; gap: 3px; padding: 9px 5px 11px; } #apene img { width: 100%; height: clamp(92px, 16vh, 140px); object-fit: contain; } #apene b { font: 400 23px/1 var(--title); color: #7c2f12; } #apene span { font-size: 14px; line-height: 1.2; font-weight: 700; }
-#fram { height: 24px; margin: 0 0 20px; overflow: hidden; border-radius: 12px; background: #1f1006; box-shadow: inset 0 0 0 3px var(--bark), 0 0 0 2px #ffdf9c; } #fram i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; transition: transform .5s ease-out; background: linear-gradient(#ffe08a, var(--gold) 55%, #e08512); }
-#vent .board:has(#fram:not([hidden])) #about { min-height: 1.6em; }
-@media (orientation: portrait) and (max-width: 859px) { [data-page=kode]:not([data-steg=hjem]) .scene { height: min(15vh, 130px); } [data-page=kode]:not([data-steg=hjem]) .cast { display: none; } }
+/* Uten noen i brillene */
+#alene { margin: 18px 0 6px; padding-top: 14px; border-top: 3px solid rgba(60, 30, 10, .35); }
+#alene h2 { margin: 0 0 4px; font-size: 24px; }
+#alene div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+#alene button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 8px 4px 10px; border: 3px solid #2c170a; border-radius: 14px; background: #f6dfa8; color: #2c170a; font: inherit; cursor: pointer; }
+#alene button:active { transform: translateY(2px); }
+#alene img { width: 100%; height: 84px; object-fit: contain; }
+#alene b { font-size: 19px; }
+#alene span { font-size: 13px; line-height: 1.2; }
 #replikk[hidden] { display: none; }
 #mine + small { display: block; margin-top: 10px; }
