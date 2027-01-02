@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { shared } from '../verden/flater.js';
 import { RICH } from '../verden/svake.js';
 
-const MANY = 2300;
-const CLOSE = [3, 7.5]; // innenfor det første tegnes alle, og så færre og færre til det er ingen igjen, i meter
+const MANY = 1200;
+const CLOSE = [2.4, 5]; // innenfor det første tegnes alle, og så færre og færre til det er ingen igjen, i meter
 const FAIR = 0.20;  // lysere enn dette i den mørkeste av de tre fargene er bar hud. Magen og skuldrene kan være hvite og likevel ha pels
 const BODY = /^(Bryst|Rygg|Hofte|Nakke)$/;
 const ARM = /^(Overarm|Underarm)/; // dem ser du selv hele tiden, så der står dottene tettere
@@ -49,7 +49,8 @@ function tufted(mesh, maps, { many, size, long: LONG, fair: pale = FAIR, face, l
   let seed = 11;
   const luck = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const sums = new Float32Array(total);
-  for (let i = 0, sum = 0; i < total; i++) { [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, index.getX(3 * i + k))); sum += b.sub(a).cross(c.sub(a)).length() * (size < 1 && ARM.test(bones[skinIndex.getX(index.getX(3 * i))].name) ? 3 : 1); sums[i] = sum; }
+  for (let i = 0, sum = 0; i < total; i++) { [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, index.getX(3 * i + k))); sum += b.sub(a).cross(c.sub(a)).length() * (size < 1 && ARM.test(bones[skinIndex.getX(index.getX(3 * i))].name) ? 6 : 1); sums[i] = sum; }
+  many = Math.floor(many);
   const most = position.count + 4 * many;
   const grown = {};
   for (const [name, { array, itemSize }] of Object.entries(attributes)) { grown[name] = new array.constructor(most * itemSize); grown[name].set(array.subarray(0, position.count * itemSize)); }
@@ -109,7 +110,7 @@ function tufted(mesh, maps, { many, size, long: LONG, fair: pale = FAIR, face, l
       grown.uv[2 * to + 1] = at1;
       tone[to] = TONE[k];
     });
-    for (const k of [0, 2, 3, 2, 1, 3, 1, 0, 3]) tris[end++] = count + k;
+    for (const k of size < 1 || !eyes ? [0, 2, 3, 2, 1, 3] : [0, 2, 3, 2, 1, 3, 1, 0, 3]) tris[end++] = count + k;
     count += 4;
   }
   const out = new THREE.BufferGeometry();
@@ -118,7 +119,7 @@ function tufted(mesh, maps, { many, size, long: LONG, fair: pale = FAIR, face, l
   out.setIndex(new THREE.BufferAttribute(tris.slice(0, end), 1));
   out.boundingSphere = old.boundingSphere;
   out.boundingBox = old.boundingBox;
-  out.userData = { ...old.userData, base: index.count };
+  out.userData = { ...old.userData, base: index.count, body: position.count }; // der dottene begynner, blant trekantene og blant punktene
   return out;
 }
 
@@ -149,11 +150,12 @@ export function fuzz(figure, { many = MANY, size = 1, long = APE, reach = 1, ...
       before.call(this, renderer, scene, camera, ...rest);
       const { geometry } = mesh;
       const { base } = geometry.userData;
+      if (base === undefined) return; // noen har gitt den en enklere form
       const far = at.setFromMatrixPosition(mesh.skeleton.bones[0].matrixWorld).distanceTo(eye.setFromMatrixPosition(camera.matrixWorld));
       const share = shared.uRich.value * Math.min(1, Math.max(0, (CLOSE[1] - far / reach) / (CLOSE[1] - CLOSE[0])));
       geometry.setDrawRange(0, base + 3 * Math.floor((geometry.index.count - base) * share / 3));
     };
-    if (!done.has(plain)) done.set(plain, tufted(mesh, maps, { many, size, long, ...more }));
+    if (!done.has(plain)) done.set(plain, tufted(mesh, maps, { many: size < 1 && !mesh.name.startsWith('Kropp') ? many / 4 : many, size, long, ...more }));
     mesh.geometry = done.get(plain);
     if (line && size >= 1) { line.geometry = mesh.geometry; line.onBeforeRender = mesh.onBeforeRender; } // dottene får også strek rundt seg, men ikke de små på dine egne armer
   }

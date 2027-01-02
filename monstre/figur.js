@@ -122,7 +122,7 @@ export function litMaterial(from, common, extra = null, kin = null) {
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
       // Dottene i pelsen er mørke ved roten og lyse i tuppen, se dotter.js.
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 + (vDott > 0.0 ? 0.42 : 0.34) * vDott;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 + (vDott > 0.0 ? 0.30 : 0.34) * vDott;')
       .replace('#include <common>', `${FILM}\n#include <common>\nvarying float vDott;\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uKey[2];\nuniform vec3 uKeyAt[2];\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nuniform sampler2D uNoise;\nuniform float uFine;\nuniform float uSkin;\nuniform float uPlush;\nuniform float uFur;\nuniform float uRim;\nuniform vec4 uMoonlight, uBlaze;\nuniform float uMine;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;\nvarying float vHead;`)
       .replace('#include <opaque_fragment>', `
         // Kroppen din når du er et monster: innsiden av den tegnes aldri, og det som er helt oppi øynene, løser seg opp.

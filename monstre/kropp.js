@@ -230,7 +230,7 @@ export class PlayerBody {
     faceOf(this.figure, ape);
     mark(this.figure, ape, legs);
     grow(this.figure);
-    if (RICH) fuzz(this.figure, guest ? {} : { many: 4200, size: 0.55 });
+    if (RICH) fuzz(this.figure, guest ? {} : { many: 1900, size: 0.55 });
     this.alive = new Alive(this.figure); // ansiktet ser du bare i speil
     this.root = this.figure.root;
     const { meshes } = this.figure;
