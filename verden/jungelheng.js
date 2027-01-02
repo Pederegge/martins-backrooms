@@ -1,7 +1,5 @@
 // Tunge, grønne heng fra stamme til stamme høyt over stiene, og brede stråler av sol ned mellom dem. Bare med det ekstra til Quest 3, se svake.js.
 // Alt henger for høyt til å nås, så ingen tar det for lianer man kan svinge i.
-import * as THREE from 'three';
-import { Pile } from './ruinlys.js';
 import { leaf } from './tretopp.js';
 import { bush } from './villbygg.js';
 import { CAMP, GROVE, RUIN, ROPES, TREES, WIDE, LONG, ground, roll, toPath } from './villmark.js';
@@ -28,9 +26,10 @@ function pairs() {
   return list.sort((p, q) => p.near - q.near).filter(({ a, b }) => { const many = max(used.get(a) ?? 0, used.get(b) ?? 0); if (many > 2) return false; for (const t of [a, b]) used.set(t, (used.get(t) ?? 0) + 1); return true; }).slice(0, MOST);
 }
 
-export function garlands({ bark, leaf: green }) {
-  const [rope, leaves] = [new Pile(), new Pile()];
+// Legges i de samme haugene som resten av skogen, så de ikke koster egne tegnekall.
+export function garlands(chunks) {
   for (const [n, { a, b, long }] of pairs().entries()) {
+    const [rope, leaves] = ['bark', 'leaf'].map((kind) => chunks.of(kind, (a.x + b.x) / 2, (a.z + b.z) / 2));
     const low = max(ground.at(a.x, a.z), ground.at(b.x, b.z));
     const [ha, hb] = [low + 8.5 + 4 * roll(n * 3 + 1), low + 8.5 + 4 * roll(n * 5 + 2)];
     const dip = min(0.8 + long * 0.11, min(ha, hb) - low - FREE - 2);
@@ -48,9 +47,6 @@ export function garlands({ bark, leaf: green }) {
       if (i % 2) bush(leaves, [x + across[0] * 0.1, y + 0.1, z + across[1] * 0.1], 0.75 + 0.5 * roll(i * 9 + n), 3, n * 50 + i * 11, 0.95);
     }
   }
-  const meshes = [rope.mesh(bark), leaves.mesh(green)];
-  meshes.forEach((m, i) => { m.name = ['heng bark', 'heng løv'][i]; });
-  return meshes;
 }
 
 // Strålene står der det er åpent over stiene, i flokker på to og tre, så de blir brede og ulike.

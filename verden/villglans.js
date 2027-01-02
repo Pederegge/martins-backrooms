@@ -10,6 +10,7 @@ import { CAMP, CLIFFS, FALLS, FIRE, FORT, GIANTS, HOMES, HUTS, GLADE, LAGOON, LO
 // Kartet over bakken, sett ovenfra: høyden, hvor åpent det er (1) eller hvor nær noe som skygger (0), og hvor tett skogen er.
 const FINE = 256;
 export const land = { uLand: { value: null }, uRich: shared.uRich };
+export const field = { grows: () => 0, slabs: [] }; // hva som vokser et sted, se grows() under, og hellene i landsbyen, der ingenting skal vokse
 
 // Hva som vokser på bakken: over 0 er det gress, og under 0 ligger det løv der det er tråkket. Bare til gresset i jungelgress.js.
 function grows(x, z) {
@@ -17,8 +18,9 @@ function grows(x, z) {
   if (shore < 1.2 || crafts(x, z) || PIECES.some((p) => p.solid && x > p.x0 - 0.2 && x < p.x1 + 0.2 && z > p.z0 - 0.2 && z < p.z1 + 0.2) || HUTS.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 0.3)) return 0;
   const [path, camp, fire] = [toPath(x, z), Math.hypot(x - CAMP.x, z - CAMP.z + 1), Math.hypot(x - FIRE.x, z - FIRE.z)];
   if (fire < 1.6) return 0;
-  const trod = Math.max(smooth(2.3, 0.8, path), smooth(7.2, 4.2, camp), smooth(FORT.room + 1, FORT.room - 1, Math.hypot(x - FORT.x - 1, z - FORT.z - 0.7)), smooth(18, 15, Math.hypot(x - RUIN.x, z - RUIN.z)));
-  return trod > 0.72 ? -0.5 * smooth(1.6, 3, fire) : (1 - trod / 0.72) * smooth(1.2, 1.5, shore);
+  const trod = Math.max(smooth(2.3, 0.8, path), smooth(6.4, 3.6, camp), smooth(FORT.room + 1, FORT.room - 1, Math.hypot(x - FORT.x - 1, z - FORT.z - 0.7)), smooth(18, 15, Math.hypot(x - RUIN.x, z - RUIN.z)));
+  const lawn = 1 - 0.2 * smooth(15, 9, Math.hypot(x - 32, z - 72)); // kort og glissent der folk holder til i landsbyen
+  return trod > 0.72 ? -0.5 * smooth(1.6, 3, fire) : (1 - trod / 0.72) * smooth(1.2, 1.5, shore) * lawn;
 }
 
 export function survey() {
@@ -51,6 +53,7 @@ export function survey() {
     const [k, x, z] = [j * FINE + i, (i + 0.5) * cell, (j + 0.5) * cell];
     data.set([half(ground.at(x, z)), half(open[k]), half(dense[k] * smooth(1.0, 1.35, lagoonAt(x, z))), half(RICH ? grows(x, z) : 1)], k * 4);
   }
+  field.grows = (x, z) => THREE.DataUtils.fromHalfFloat(data[(Math.min(FINE - 1, Math.floor(z / cell)) * FINE + Math.min(FINE - 1, Math.floor(x / cell))) * 4 + 3]);
   const map = new THREE.DataTexture(data, FINE, FINE, THREE.RGBAFormat, THREE.HalfFloatType);
   Object.assign(map, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
   land.uLand.value = map;

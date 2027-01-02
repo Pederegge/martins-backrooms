@@ -1,30 +1,30 @@
 // Ekte gress rundt deg i den store jungelen, og løv som ligger strødd der det er tråkket. Bare med det ekstra til Quest 3, se svake.js.
-// Alt er i ett kall. Tustene bor i et rutenett som følger med deg, og skjermkortet finner selv ut hvor høyt bakken er og hva som vokser der: kartet land i villglans.js har det i siste kanal.
+// Alt er i ett kall. Tustene bor i et rutenett som følger med deg, og bare de foran deg tegnes. Skjermkortet finner selv ut hvor høyt bakken er og hva som vokser der: kartet land i villglans.js har det i siste kanal.
 import * as THREE from 'three';
 import { SHADE, shading } from './dagslys.js';
 import { PUSH, shared } from './flater.js';
 import { DUSTY, air } from './ruinlys.js';
-import { LAND, land } from './villglans.js';
-import { roll } from './villmark.js';
+import { LAND, field, land } from './villglans.js';
+import { Ahead } from './naert.js';
+import { LONG, WIDE as ALL, roll } from './villmark.js';
 
 const WIDE = 19;       // så stort er rutenettet, i meter. Gresset vokser ned til ingenting før kanten
-const MANY = 3600;     // tuster
-const BLADES = 5;      // strå i hver
+const MANY = 5600;     // tuster
+const BLADES = 4;      // strå i hver
 
 // Et strå er et smalt blad med ett ledd og en spiss. x er til siden, y oppover fra 0 til 1, og z er hvilket strå det er.
 function tuft() {
   const g = new THREE.InstancedBufferGeometry();
-  const [position, index, seed] = [[], [], []];
+  const [position, index] = [[], []];
   for (let b = 0; b < BLADES; b++) {
     const k = position.length / 3;
     position.push(-1, 0, b, 1, 0, b, -0.72, 0.5, b, 0.72, 0.5, b, 0, 1, b);
     index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4);
   }
-  for (let i = 0; i < MANY; i++) seed.push(roll(i * 1.71 + 3), roll(i * 2.93 + 7), roll(i * 4.37 + 1), roll(i * 6.11 + 5));
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  g.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(seed), 4));
+  g.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(MANY * 4), 4).setUsage(THREE.DynamicDrawUsage));
   g.setIndex(index);
-  g.instanceCount = MANY;
+  g.instanceCount = 0;
   return g;
 }
 
@@ -38,10 +38,9 @@ export function jungleGrass(map) {
       ${LAND}
       void main() {
         const float W = ${WIDE.toFixed(1)};
-        vec2 root = seed.xy * W;
-        root = cameraPosition.xz + mod(root - cameraPosition.xz, W) - 0.5 * W;
+        vec2 root = seed.xy;
         float away = distance(root, cameraPosition.xz), pick = fract(seed.z * 7.31 + position.z * 0.377), b = position.z;
-        float near = smoothstep(0.5 * W, 0.3 * W, away) * uRich;
+        float near = smoothstep(0.5 * W - 1.0, 0.28 * W, away) * uRich;
         float turn = seed.w * 6.2832 + b * 2.513, wave = texture2D(uNoise, root * 0.045).r;
         vec2 out_ = vec2(sin(turn), cos(turn)), side = vec2(out_.y, -out_.x);
         vec4 here = landAt(vec3(root.x, 0.0, root.y));
@@ -52,12 +51,12 @@ export function jungleGrass(map) {
           vec2 at = root + out_ * (0.06 + 0.3 * pick);
           float long_ = (0.035 + 0.05 * pick) * near, lie = up - 0.5;
           w = vec3(at.x, landAt(vec3(at.x, 0.0, at.y)).r + 0.012 + 0.05 * long_ * 4.0 * lie * lie + 0.018 * pick * position.x, at.y);
-          w.xz += out_ * lie * long_ * 2.0 + side * position.x * long_ * 0.62 * (up > 0.1 && up < 0.9 ? 1.05 : 0.22);
+          w.xz += out_ * lie * long_ * 2.0 + side * position.x * long_ * 0.5 * (up > 0.1 && up < 0.9 ? 1.05 : 0.22);
           vN = normalize(vec3(out_.x * lie * 1.4 + side.x * position.x * 0.4, 1.0, out_.y * lie * 1.4 + side.y * position.x * 0.4));
           vTint = mix(vec3(0.3, 0.13, 0.035), vec3(0.42, 0.28, 0.06), fract(pick * 5.0)) * (0.55 + 0.6 * fract(pick * 11.0));
           vUp = 0.8;
         } else {
-          float tall = (0.12 + 0.22 * pick * pick + 0.3 * smoothstep(0.42, 0.62, wave)) * (0.55 + 0.45 * lush) * near;
+          float tall = (0.17 + 0.24 * pick * pick + 0.3 * smoothstep(0.42, 0.62, wave)) * (0.55 + 0.45 * lush) * near;
           float lean = (0.25 + 0.5 * fract(pick * 3.7)) * tall;
           root += out_ * 0.05 * (0.4 + b * 0.35);
           w = vec3(root.x, here.r - 0.015 + tall * up * (1.0 - 0.18 * up), root.y);
@@ -91,5 +90,37 @@ export function jungleGrass(map) {
   }));
   mesh.frustumCulled = false;
   mesh.name = 'gress';
-  return mesh;
+  return new Blades(mesh);
+}
+
+// Hvem av tustene som er foran deg der du står, og har noe å vokse i.
+class Blades {
+  constructor(mesh) {
+    this.mesh = mesh;
+    this.list = Array.from({ length: MANY }, (_, i) => [roll(i * 1.71 + 3) * WIDE, roll(i * 2.93 + 7) * WIDE, roll(i * 4.37 + 1), roll(i * 6.11 + 5)]);
+    this.ahead = new Ahead();
+  }
+
+  update(head, eye) {
+    if (!this.ahead.turned(head, eye)) return;
+    const { geometry } = this.mesh;
+    const { seed } = geometry.attributes;
+    const wrap = (a, by) => by + ((((a - by) % WIDE) + WIDE) % WIDE) - WIDE / 2;
+    const at = { x: 0, z: 0 };
+    const slabs = field.slabs.filter(([x, z]) => Math.hypot(x - head.x, z - head.z) < WIDE / 2 + 1);
+    let n = 0;
+    for (const [a, b, luck, turn] of this.list) {
+      at.x = wrap(a, head.x);
+      at.z = wrap(b, head.z);
+      if (Math.hypot(at.x - head.x, at.z - head.z) > WIDE / 2 || at.x < 0 || at.z < 0 || at.x > ALL || at.z > LONG || !this.ahead.sees(at)) continue;
+      const grows = field.grows(at.x, at.z);
+      if (grows > 0 ? slabs.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < 0.5) || grows < luck * 0.75 - 0.15 : -grows < luck * 1.15 - 0.1) continue;
+      seed.setXYZW(n++, at.x, at.z, luck, turn);
+    }
+    geometry.instanceCount = n;
+    seed.needsUpdate = true;
+  }
+
+  // Alt rundt deg, når det tas bilde fra et annet sted enn der du er.
+  all(head) { this.ahead.forget(); this.update(head, null); this.ahead.forget(); }
 }
