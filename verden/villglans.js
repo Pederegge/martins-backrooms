@@ -10,7 +10,7 @@ import { CAMP, CLIFFS, FALLS, FIRE, FORT, GIANTS, HOMES, HUTS, GLADE, LAGOON, LO
 // Kartet over bakken, sett ovenfra: høyden, hvor åpent det er (1) eller hvor nær noe som skygger (0), og hvor tett skogen er.
 const FINE = 256;
 export const land = { uLand: { value: null }, uRich: shared.uRich };
-export const field = { grows: () => 0, slabs: [] }; // hva som vokser et sted, se grows() under, og hellene i landsbyen, der ingenting skal vokse
+export const field = { grows: () => 0, slabs: [], mow: () => {} }; // hva som vokser et sted, se grows() under, og hellene i landsbyen, der ingenting skal vokse
 
 // Hva som vokser på bakken: over 0 er det gress, og under 0 ligger det løv der det er tråkket. Bare til gresset i jungelgress.js.
 function grows(x, z) {
@@ -57,6 +57,17 @@ export function survey() {
   const map = new THREE.DataTexture(data, FINE, FINE, THREE.RGBAFormat, THREE.HalfFloatType);
   Object.assign(map, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
   land.uLand.value = map;
+  // Nye stier, som i Build to survive: trod sier hvor tråkket det er, fra 0 til 1. Uten den er alt som det var.
+  const first = Float32Array.from({ length: FINE * FINE }, (_, k) => THREE.DataUtils.fromHalfFloat(data[k * 4 + 3]));
+  field.mow = (trod) => {
+    if (!RICH) return;
+    for (let j = 0; j < FINE; j++) for (let i = 0; i < FINE; i++) {
+      const k = j * FINE + i;
+      const worn = trod ? trod((i + 0.5) * cell, (j + 0.5) * cell) : 0;
+      data[k * 4 + 3] = half(worn > 0.72 ? Math.min(first[k], -0.5) : Math.max(0, first[k]) * (1 - worn / 0.72) + Math.min(0, first[k]));
+    }
+    map.needsUpdate = true;
+  };
 }
 
 // Lys som slipper gjennom løvet i flekker, og flytter seg når det blåser. thick er hvor tett skogen er.

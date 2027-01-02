@@ -11,7 +11,7 @@ import { curl } from './slenge.js';
 import { BUILDING } from './bygging.js';
 import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
-import { Reflection, cascade, jungly, leafier, spray, survey } from './villglans.js';
+import { Reflection, cascade, field, jungly, leafier, spray, survey } from './villglans.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
 import { BRIDGES, CAMP, CLIFFS, DECKS, FALLEN, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, HUTS, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PEBBLES, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath, crafts } from './villmark.js';
 import { LEAF, leaf } from './tretopp.js';
@@ -757,6 +757,7 @@ export class Mushrooms {
 
 export async function build(bane, renderer) {
   survey();
+  field.mow(); // stiene er som i jungelen igjen
   const [leaves, bark, plank, brick, grass, litter, sand, palm, cliff, beasts] = await Promise.all([
     picture('jungel-blader-2', { repeat: false, renderer }), picture('bark', { renderer, along: 4 }), picture('hus-gulv', { renderer, along: 4 }), picture('stein-vegg', { renderer, along: 4 }),
     picture('eng-gress', { renderer, along: 4 }), picture('jungel-bunn', { renderer, along: 4 }), picture('sand', { renderer, along: 4 }), picture('palme', { repeat: false, renderer }), picture('fjell', { renderer, along: 4 }), loadBeasts(), loadFoam(renderer),
