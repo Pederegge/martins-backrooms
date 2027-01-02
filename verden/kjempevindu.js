@@ -131,7 +131,7 @@ function flowers() {
 
 // Himmelen, åsene og solsikkeåkeren langt borte på én stor, buet flate.
 function view() {
-  const g = new THREE.CylinderGeometry(420, 420, 460, 40, 1, true, Math.PI, Math.PI).translate(0, 120, MID);
+  const g = new THREE.CylinderGeometry(420, 420, 2400, 40, 1, true, Math.PI, Math.PI).translate(0, 1090, MID);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...air, uNoise: shared.uNoise }, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.9999; }', // bakerst, også når det er lenger unna enn øyet tegner
