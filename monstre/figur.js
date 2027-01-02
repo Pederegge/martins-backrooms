@@ -106,9 +106,9 @@ export function litMaterial(from, common, extra = null, kin = null) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n#ifdef USE_BATCHING\nattribute vec3 spot, along;\n#else\n#define spot position\n#define along normal\n#endif\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform float uMine;\nuniform vec3 uNeck;\nattribute float head;\nattribute float arm;\nvarying float vHead;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
+      .replace('#include <common>', '#include <common>\n#ifdef USE_BATCHING\nattribute vec3 spot, along;\n#else\n#define spot position\n#define along normal\n#endif\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform float uMine;\nuniform vec3 uNeck;\nattribute float head;\nattribute float arm;\nattribute float dott;\nvarying float vDott;\nvarying float vHead;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
       // Er hodet borte, samles alt i det i halsen, og den lukker seg.
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = spot;\nvHead = head;\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;\nif (uMine > 0.0) vCut = arm - 1.0;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDott = dott;\nvSpot = spot;\nvHead = head;\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;\nif (uMine > 0.0) vCut = arm - 1.0;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         #ifndef USE_SKINNING
           vec3 transformedNormal = normalMatrix * normal; // det figuren holder i, har ikke egne knokler
@@ -121,7 +121,9 @@ export function litMaterial(from, common, extra = null, kin = null) {
         // Med uFront på 1 tegnes figuren foran alt annet, men skygger fortsatt riktig for seg selv.
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `${FILM}\n#include <common>\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uKey[2];\nuniform vec3 uKeyAt[2];\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nuniform sampler2D uNoise;\nuniform float uFine;\nuniform float uSkin;\nuniform float uPlush;\nuniform float uFur;\nuniform float uRim;\nuniform vec4 uMoonlight, uBlaze;\nuniform float uMine;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;\nvarying float vHead;`)
+      // Dottene i pelsen er mørke ved roten og lyse i tuppen, se dotter.js.
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 + (vDott > 0.0 ? 0.30 : 0.34) * vDott;')
+      .replace('#include <common>', `${FILM}\n#include <common>\nvarying float vDott;\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uKey[2];\nuniform vec3 uKeyAt[2];\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nuniform sampler2D uNoise;\nuniform float uFine;\nuniform float uSkin;\nuniform float uPlush;\nuniform float uFur;\nuniform float uRim;\nuniform vec4 uMoonlight, uBlaze;\nuniform float uMine;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;\nvarying float vHead;`)
       .replace('#include <opaque_fragment>', `
         // Kroppen din når du er et monster: innsiden av den tegnes aldri, og det som er helt oppi øynene, løser seg opp.
         if (uMine > 0.0) {
