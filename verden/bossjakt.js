@@ -327,7 +327,7 @@ export class BossRush {
     const { bulk } = this;
     for (const m of game.monsters) m.bulk = bulk; // tas i bruk når bossen kommer opp
     game.crowd.pace = onScreen(this.pace, game.inVR);
-    game.sound.once('horn');
+    game.sound.mark('bolge');
     game.sound.shine('stor', 24);
     this.cheer(5);
     game.say(boss.kind === 'sagboss' ? `${boss.name}!\nHit his shots back!` : `${boss.name}!`, 4);
@@ -368,7 +368,7 @@ export class BossRush {
     this.team.won();
     this.health = 0;
     this.cheer(7);
-    game.sound.once('jubel');
+    game.sound.mark('seier');
     if (this.beaten >= this.goal) { this.win(); return; }
     const again = this.beaten > ALL;
     const wins = this.at === 0 || (again && boss.prize === 'sverddel') ? 'liv' : boss.prize; // sverdet er helt etter den første runden
@@ -458,8 +458,8 @@ export class BossRush {
   }
 
   cheer(seconds) {
+    this.game.world.arena.react(seconds > 6 ? 'vunnet' : 'felt');
     this.game.world.arena.cheer(seconds);
-    this.game.sound.once('jubel');
   }
 
   // Tavla på tribunen: hvem du slåss mot, hvor mye den har igjen, og tiden.

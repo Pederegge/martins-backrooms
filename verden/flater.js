@@ -1,10 +1,17 @@
 // Utseendet på alt i verdenen: vegger, vann, ild, røyk og lamper.
 // Lyset ligger ferdig i hvert hjørne av hver flate (se lys.js), så skjermkortet har lite å regne på.
 import * as THREE from 'three';
+import { RICH } from './svake.js';
 import { HEIGHT, SIZE, CELL } from './bane.js';
 
 const WORLD = SIZE * CELL;
 
+// Lyset fra ilden på sanden i arenaen, slik det ligger i bildet fra ildskygger.js: tønnene, hvor mye av all ilden som slipper fram, og munnen i masken med og uten gitter.
+export const HEARTH = /* glsl */`uniform float uMouth;
+        vec3 hearthlight(vec4 h) {
+          float pool = h.r * h.r, gape = mix(h.b, h.a, uMouth); gape *= gape;
+          return (vec3(1.0, 0.56, 0.26) * pool * 0.5 / (1.0 + 0.6 * pool) + vec3(1.0, 0.48, 0.18) * 1.35 * gape) * uLevels.w * uRich;
+        }`;
 // Felles tall som alle flatene leser. Endres ett sted, og gjelder overalt.
 export const shared = {
   uTime: { value: 0 },
@@ -31,6 +38,13 @@ export const shared = {
   uShade: { value: new THREE.Vector3(1, 1, 1) }, // fargen det mørke i bildet får på denne banen
   uGrade: { value: new THREE.Vector3(1, 1, 1) }, // og det lyse
   uFine: { value: 1 }, // 0 slår av relieffet når brillene ikke rekker det, se skarphet.js
+  uRich: { value: 0 }, // 1 når det ekstra til Quest 3 er på, se svake.js og skarphet.js
+  uCast: { value: null }, // skyggene på sanden i arenaen, se kastskygge.js: ilden, de to lyskasterne og contact shadows
+  uHearth: { value: null }, // lyset fra ilden på sanden i arenaen med faste skygger, se ildskygger.js
+  uMoonlight: { value: new THREE.Vector4(0, 1, 0, 0) }, // veien mot månen og hvor sterkt den lyser på figurene, se figur.js
+  uBlaze: { value: new THREE.Vector4(0, 0, 0, 0) }, // ilden i munnen på masken, og hvor sterk den er
+  uMouth: { value: 0 }, // hvor høyt gitteret i munnen på masken er heist
+  uFires: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) }, // det som speiler seg i vannet i arenaen: åtte ildfat, fire ildkar og to lyskastere. w er styrken
   uAround: { value: null }, // det du har rundt deg, som metall speiler, se gjenskinn.js. Det gamle bildet går over i det nye
   uAroundOld: { value: null },
   uAroundFade: { value: 1 },
@@ -53,7 +67,7 @@ export const shared = {
   uPunch: { value: 0 },                     // hvor mye mørkere det blir mellom lampene
   uToneLow: { value: new THREE.Vector3() }, // det mørke og det lyse i bildet på banene ute, i tillegg til 1
   uToneHigh: { value: new THREE.Vector3() },
-  uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
+  uHouses: { value: Array.from({ length: RICH ? 10 : 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
 };
 
 // Mykt støybilde uten skjøter. Brukes til skitt, bølger, flammer og røyk.
@@ -216,14 +230,17 @@ export const CLOUDS = /* glsl */`
 const LAMPS = '0.8'; // hvor sterkt lyset fra Blender er mot lyset i lys.js
 
 // Vegger, gulv og tak. baked er to bilder med ferdig lys, se gulerom.js. Uten dem ligger lyset i hjørnene.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, crown = 0, ponds = 0, polish = false, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, crown = 0, ponds = 0, polish = false, shaded = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss }, ...(baked && { uBaked: { value: baked[0] }, uBlink: { value: baked[1] } }) },
-    defines: { DAMP: damp, ...(gloss && ponds && { PONDS: ponds.toFixed(2) }), ...(polish && { POLISH: '' }), ...(crown && { CROWN: crown.toFixed(2) }), ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    defines: { DAMP: damp, ...(gloss && ponds && { PONDS: ponds.toFixed(2) }), ...(polish && { POLISH: '' }), ...(crown && { CROWN: crown.toFixed(2) }), ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(shaded && { SHADED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       #ifdef BAKED
         attribute vec2 uv1;
         varying vec2 vSpot; varying vec3 vWorld;
+        #ifdef SHADED // mørkere i kroker og på undersider, se labyrintformer.js
+          attribute float shade; varying float vShade;
+        #endif
         #ifdef TINTED
           attribute vec3 tintA, tintB; varying vec3 vTintA, vTintB;
         #endif
@@ -242,6 +259,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         vUv = uv;
         #ifdef BAKED
           vSpot = uv1;
+          #ifdef SHADED
+            vShade = shade;
+          #endif
           #ifdef TINTED
             vTintA = tintA; vTintB = tintB;
           #endif
@@ -278,10 +298,12 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       #endif
       #if PAINT > 0
         varying vec3 vPaint;
-        uniform vec4 uHouses[8]; // midten og halve bredden
+        uniform vec4 uHouses[${RICH ? 10 : 8}]; // midten og halve bredden
       #endif
       #ifdef DUNES
         uniform sampler2D uTracks; uniform vec3 uTracksAt, uBowls[8]; uniform vec4 uSpots[2];
+        uniform sampler2D uCast, uHearth; uniform float uRich; uniform vec4 uLevels;
+        ${HEARTH}
         // Høyden på sporene: det som er skjøvet opp, minus det som er trykket ned.
         float trodden(vec2 at) { vec2 t = texture2D(uTracks, at).rg; return t.g * 0.55 - t.r; }
       #endif
@@ -291,6 +313,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         // de to gruppene med lamper som flimrer, og hvor mye av lyset i rommet som når inn i krokene.
         uniform sampler2D uBaked, uBlink; uniform float uGain; uniform vec3 uAmbient;
         varying vec2 vSpot;
+        #ifdef SHADED
+          varying float vShade;
+        #endif
         vec3 vLight;
         uniform vec4 uLevels;
         #ifdef TINTED
@@ -350,7 +375,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           vec2 at = (floor((vWorld.xz - 0.4 * normalize(n + vec3(1e-9)).xz * sign(dot(n, cameraPosition - vWorld))) / 2.0) + 0.5) * 2.0; // hele ruta får samme farge
           float best = 1e6;
           int k = 0;
-          for (int i = 0; i < 8; i++) {
+          for (int i = 0; i < ${RICH ? 10 : 8}; i++) {
             float d = length(max(abs(at - uHouses[i].xy) - uHouses[i].zw, 0.0));
             if (d < best) { best = d; k = i - (i / 4) * 4; }
           }
@@ -360,6 +385,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       void main() {
         #ifdef BAKED
           vLight = fromPicture();
+          #ifdef SHADED
+            vLight *= vShade;
+          #endif
         #endif
         #ifdef CROWN // veggen forsvinner i mørket øverst, lenger ned noen steder enn andre
           vec4 murk_ = texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.13, vWorld.y * 0.045));
@@ -546,7 +574,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             float calm_ = 1.0 - smoothstep(0.05, 0.5, abs(here));
             float rake = cos(from * 17.0 + (stain.g - 0.5) * 16.0 + 2.0 * dirt);
             float blown = cos(dot(vWorld.xz, vec2(9.0, 5.0)) + (stain.b - 0.5) * 30.0);
-            tilt += calm_ * (mid / from * rake * 0.4 * (vWorld.y < -0.05 ? 0.35 : 1.0) * smoothstep(0.3, 0.5, stain.b) + vec2(0.87, 0.48) * blown * 0.26);
+            tilt += calm_ * (mid / from * rake * 0.2 * (vWorld.y < -0.05 ? 0.35 : 1.0) * smoothstep(0.3, 0.5, stain.b) + vec2(0.87, 0.48) * blown * 0.13);
             tilt *= clearly;
           }
           float soaked = smoothstep(0.02, 0.75, vPool + 0.5 * (stain.g - 0.5)) * step(-0.05, vWorld.y); // sanden er våt og mørk rundt vannet
@@ -571,15 +599,26 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #ifdef DUNES
           // Lyskasterne. Lyset kommer skrått ovenfra, så sporene og bølgene får form i det også.
           vec3 spots_ = vec3(0.0);
+          vec4 cast_ = uRich > 0.0 ? texture2D(uCast, spot) * uRich : vec4(0.0);
           for (int i = 0; i < 2; i++) {
             float in_ = length(vWorld.xz - uSpots[i].xy) / uSpots[i].z;
-            spots_ += uSpots[i].w * (0.16 * smoothstep(1.05, 0.78, in_) + 0.03 * exp(-in_ * in_ * 0.6)) * vec3(0.72, 0.9, 1.0);
+            spots_ += uSpots[i].w * (0.16 * smoothstep(1.05, 0.78, in_) + 0.03 * exp(-in_ * in_ * 0.6)) * vec3(0.72, 0.9, 1.0) * (1.0 - (i == 0 ? cast_.g : cast_.b));
           }
-          spots_ *= c;
+          spots_ *= c * (1.0 - 0.6 * cast_.a);
+          vec3 sand_ = c;
+          c *= (1.0 - 0.82 * cast_.r) * (1.0 - 0.88 * cast_.a);
         #endif
         #ifdef SEA // månelyset som slipper ned gjennom flaten, i et nett som beveger seg
           c *= vLight + vec3(0.05, 0.135, 0.165) * uDeep * (0.22 + max(normalize(cross(dFdx(vWorld), dFdy(vWorld))).y, 0.0)) * (0.7 + 2.6 * pow(max(1.0 - abs(net) * 5.0, 0.0), 2.0)) * max(smoothstep(-24.0, 0.0, vWorld.y), 0.3);
         #else
+        #ifdef DUNES
+          // Ilden fra tønnene og munnen i masken lyser langt ut over sanden, og søylene, ruinene og gitteret kaster lange skygger i det. Se ildskygger.js.
+          if (uRich > 0.0) {
+            vec4 hearth_ = texture2D(uHearth, spot);
+            spots_ += sand_ * hearthlight(hearth_) * (vWorld.y < -0.05 ? 0.3 : 1.0) * 0.78 * mix(1.0, (1.0 - cast_.r) * (1.0 - cast_.r), 0.92) * (1.0 - 0.9 * cast_.a);
+            c *= mix(1.0, mix(0.22, 0.8, hearth_.g), uRich);
+          }
+        #endif
         c *= vLight;
         #endif
         #ifdef DUNES
@@ -657,6 +696,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         #endif
         #if PAINT == 1
           f *= 1.0 - 0.45 * uDay; // fargen på husene er et spor, og skal synes på avstand om dagen
+        #endif
+        #ifdef DUNES
+          haze *= (1.0 - 0.8 * cast_.a) * (1.0 - 0.45 * cast_.r) * (uRich > 0.0 ? mix(1.0, 0.3 + 0.7 * texture2D(uHearth, spot).g, uRich) : 1.0); // i mørket er det disen som lyser opp sanden, og den er borte i skyggen like ved
         #endif
         c = mix(c, haze, f);
         #ifdef CROWN
@@ -736,7 +778,7 @@ export function water() {
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise, uLamps;
-      uniform vec4 uLevels; uniform float uMoon;
+      uniform vec4 uLevels, uFires[14]; uniform float uMoon, uRich;
       varying vec3 vLight, vWorld; varying float vDeep;
       const vec3 MOON = vec3(${MOON.join(', ')});
       ${FINISH}
@@ -780,6 +822,22 @@ export function water() {
         vec3 deep = mix(vec3(0.05, 0.16, 0.15), vec3(0.012, 0.05, 0.075), min(vDeep, 1.0)) * air * (1.0 + 1.6 * wave.x);
         vec3 c = mix(deep, mirror, fresnel);
         float f = fogAmount(d);
+        float lit_ = 0.0;
+        // Ilden og lyskasterne står som lange, urolige striper i vannet.
+        if (uRich > 0.0 && uFires[0].w > 0.0) {
+          vec2 chop = texture2D(uNoise, vWorld.xz * 0.9 + uTime * vec2(0.03, -0.021)).rg + texture2D(uNoise, vWorld.zx * 1.7 + uTime * vec2(-0.027, 0.033)).ba - 1.0;
+          vec3 s = reflect(toPoint / d, normalize(vec3(wave.x * 0.05 + chop.x * 0.09, 1.0, wave.y * 0.05 + chop.y * 0.09)));
+          s.y = max(s.y, 0.02);
+          vec3 glow_ = vec3(0.0);
+          for (int i = 0; i < 14; i++) {
+            vec3 to = uFires[i].xyz - vWorld; float t = dot(to, s);
+            vec3 q = s * t - to; float across = dot(q.xz, q.xz);
+            float much = uFires[i].w * step(0.0, t) * exp(-across * 2.6 - q.y * q.y * 0.34);
+            glow_ += much * (i < 12 ? vec3(1.0, 0.43, 0.11) * uLevels.w : vec3(0.5, 0.72, 1.0));
+          }
+          glow_ *= uRich * (0.26 + 0.9 * fresnel) * (1.0 + 0.7 * chop.x);
+          c += glow_; lit_ = min(1.0, glow_.r + glow_.b);
+        }
         c = mix(c, uFogColour * (0.02 + vLight * 0.55), f);
         float thick = mix(0.5, 0.86, min(vDeep, 1.0));
         if (uMoon > 0.0) {
@@ -791,7 +849,7 @@ export function water() {
           gl_FragColor.rgb /= gl_FragColor.a; // like lyst som havet utenfor, også der du ser ned i dypet
           return;
         }
-        gl_FragColor = vec4(finish(c), max(mix(thick, 0.96, fresnel), f));
+        gl_FragColor = vec4(finish(c), max(max(mix(thick, 0.96, fresnel), f), lit_));
         #include <colorspace_fragment>
       }`,
   });
@@ -1153,9 +1211,10 @@ export function prop(colour, { glow = 0, light = [0.25, 0.3, 0.28], shine = 0.5,
 
 // Himmelen ute. Om dagen er den blå, med runde skyer, grønne åser og ei sol som smiler.
 // Om natta er det skumring under en kuppel som romvesenene har bygget.
-export function sky() {
+// ribs er ribbene i kuppelen. I arenaen har takbuene av stein tatt over for dem.
+export function sky({ ribs = true } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: shared, side: THREE.BackSide, depthWrite: false,
+    defines: ribs ? { RIBS: '' } : {}, uniforms: shared, side: THREE.BackSide, depthWrite: false,
     vertexShader: /* glsl */`
       varying vec3 vWay;
       void main() {
@@ -1172,9 +1231,29 @@ export function sky() {
         vec2 flat_ = w.xz / (up + 0.22);
         float cloud = texture2D(uNoise, flat_ * 0.11 + uTime * 0.003).r * 0.6 + texture2D(uNoise, flat_ * 0.27 - uTime * 0.005).g * 0.4;
         c *= 0.35 + 1.5 * smoothstep(0.35, 0.72, cloud);
-        // Ribbene i kuppelen.
+        float rib = 0.0;
+        #ifdef RIBS // ribbene i kuppelen
         float around = atan(w.z, w.x) * 24.0 / 6.2831853;
-        float rib = smoothstep(0.03, 0.0, abs(fract(around) - 0.5) * (1.0 - up)) + smoothstep(0.012, 0.0, abs(fract(up * 6.0) - 0.5) * 0.4);
+        rib = smoothstep(0.03, 0.0, abs(fract(around) - 0.5) * (1.0 - up)) + smoothstep(0.012, 0.0, abs(fract(up * 6.0) - 0.5) * 0.4);
+        #endif
+        #ifndef RIBS
+        // Arenaen har ikke noe tak: en stor, arrete måne lavt over den store porten, og svarte, revne skyer som driver forbi den.
+        {
+          const vec3 MOON = vec3(0.052, 0.398, -0.916);
+          float off = acos(clamp(dot(w, MOON), -1.0, 1.0)) / 0.135;
+          vec2 q = vec2(dot(w, normalize(cross(MOON, vec3(0.0, 1.0, 0.0)))), w.y - MOON.y * dot(w, MOON)) / 0.135;
+          vec2 drift = vec2(atan(w.x, -w.z) * 0.42 + uTime * 0.0022, up * 1.5);
+          float torn = texture2D(uNoise, drift).r * 0.62 + texture2D(uNoise, drift * vec2(2.3, 3.1) + 0.3).g * 0.38;
+          float veil = smoothstep(0.47, 0.6, torn - 0.03 * smoothstep(1.3, 0.8, off)), lip = smoothstep(0.36, 0.5, torn) * (1.0 - smoothstep(0.5, 0.66, torn));
+          float disc = smoothstep(1.0, 0.965, off), seas = texture2D(uNoise, q * 0.19 + 0.37).r, pits = texture2D(uNoise, q * 0.7).g;
+          vec3 pale = vec3(1.0, 1.0, 0.9) * (0.34 + 0.9 * smoothstep(0.34, 0.66, seas)) * (0.8 + 0.4 * pits) * (1.0 - 0.35 * off * off) * smoothstep(-1.25, 0.35, q.x + 0.5 * q.y);
+          float halo = exp(-1.5 * max(off - 1.0, 0.0)) + 0.16 * exp(-0.35 * max(off - 1.0, 0.0));
+          c = mix(c * 0.8 + vec3(0.05, 0.062, 0.075) * halo * (1.0 - disc), pale, disc);
+          c = mix(c, vec3(0.006, 0.008, 0.012) + vec3(0.03, 0.037, 0.045) * halo * (1.0 - 0.6 * veil), veil * 0.94);
+          c += vec3(0.1, 0.113, 0.125) * lip * halo * (1.0 - 0.7 * disc);
+          return c * mix(0.25, 1.0, smoothstep(0.1, 0.34, up)) + uFogColour * 0.13 * smoothstep(0.42, 0.02, up);
+        }
+        #endif
         // Tåka ligger langs bakken, så bare det øverste av himmelen synes.
         return (c + vec3(0.02, 0.1, 0.05) * rib * (0.25 + 0.4 * cloud)) * mix(0.1, 0.5, smoothstep(0.1, 0.8, up)) + uFogColour * 0.13 * smoothstep(0.42, 0.02, up);
       }

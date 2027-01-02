@@ -6,7 +6,7 @@ import { Cockpit } from './cockpit.js';
 import { Fighter } from './jager.js';
 import { Flight, NOSE } from './flytur.js';
 import { Guns } from './jagerskudd.js';
-import { CLEAR, Pursuers, loadPursuers } from './forfolgere.js';
+import { CLEAR, Pursuers, SHIELD, loadPursuers } from './forfolgere.js';
 import { Missiles } from './jagermissil.js';
 import { Film } from './film.js';
 import { Space, earth, planet, ringOf, shader } from './kosmos.js';
@@ -163,7 +163,10 @@ export class Finale extends Film {
     const { cockpit } = this;
     if (this.part === 'knapper') cockpit.draw(c.words, { icon: c.name ?? c.kind, done: this.done, of: this.steps.length, colour: '#ff7a5a' });
     else if (this.wait) cockpit.draw(['HIT', 'LAUNCH'], { icon: 'start' });
-    else cockpit.draw({ tunnel: ['HOLD ON!'], fly: this.calm ? ['ALL CLEAR'] : this.chasers?.over || !this.chasers?.sent ? (this.flight.leaving && !this.chasers?.over ? ['ALL', 'QUIET'] : ['SHOOT', 'ROCKS']) : this.chasers.downed ? (this.chasers.luck ? ['COMET', 'HIT IT!'] : ['DIRECT', 'HIT!']) : this.chasers.left ? ['CANNONS', `${this.chasers.left} LEFT`] : ['SHOOT', 'THE GLASS!'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
+    else if (this.part === 'fly' && !this.calm && this.chasers?.sent && !this.chasers.over && !this.chasers.downed) {
+      const { left, shield, dead } = this.chasers;
+      cockpit.draw(dead > 0 ? ['SHIELDS', 'DOWN!'] : left ? ['CANNONS', `${left} LEFT`] : ['SHOOT', 'THE GLASS!'], { label: 'SHIELDS', done: Math.max(0, shield), of: SHIELD, colour: shield < 2 ? '#ff7a5a' : undefined });
+    } else cockpit.draw({ tunnel: ['HOLD ON!'], fly: this.calm ? ['ALL CLEAR'] : this.chasers?.over || !this.chasers?.sent ? (this.flight.leaving && !this.chasers?.over ? ['ALL', 'QUIET'] : ['SHOOT', 'ROCKS']) : this.chasers.luck ? ['COMET', 'HIT IT!'] : ['DIRECT', 'HIT!'], sikte: ['FIND', 'EARTH'], hyper: ['HYPERSPEED'], hjem: ['EARTH'] }[this.part] ?? ['']);
   }
 
   // Et trinn er gjort.
@@ -180,6 +183,7 @@ export class Finale extends Film {
     game.sound.once('knapp');
     this.done++;
     this.power = 0.04 + 0.96 * (this.done / this.steps.length);
+    if (this.done === 4) game.say('“The glass is cracking!”', 2.2);
     if (this.done < this.steps.length) { this.draw(); return; }
     game.sound.once('pod');
     this.go('tunnel');
@@ -339,8 +343,9 @@ export class Finale extends Film {
     this.stars.galaxy.rotation.z += delta * 0.004;
     const goal = part === 'sikte' ? this.target : null;
     const { turned, climbed, locked } = flight.update(delta, cockpit.steer(delta), { goal, steady: this.locked, late: goal && time > LATE, sun: this.sunny.set(-0.6, 0.35, 0.7) });
-    this.guns.update(delta, { able: !this.wait && !this.calm && flight.age > 0.5, mouse: cockpit.mouse });
-    this.missiles.update(delta, { able: !this.wait && !this.calm && flight.age > 0.5 });
+    const armed = !this.wait && !this.calm && flight.age > 0.5 && !(this.chasers?.dead > 0);
+    this.guns.update(delta, { able: armed, mouse: cockpit.mouse });
+    this.missiles.update(delta, { able: armed });
     const sun = this.sunny.clone().applyQuaternion(flight.away.getWorldQuaternion(new THREE.Quaternion()));
     this.guns.sun.value.copy(sun);
     this.chasers?.update(delta, { sun });
@@ -355,9 +360,10 @@ export class Finale extends Film {
     rotation.set(NOSE + (rotation.x - NOSE - climbed) * slack, (rotation.y - turned) * slack, 0);
     this.sunny.applyQuaternion(flight.away.getWorldQuaternion(new THREE.Quaternion()));
     this.sun.copy(this.sunny);
+    if (this.rolled !== undefined) this.figures.update(delta, this.target);
     if (part === 'fly') {
       if (this.chasers.over) { flight.leaving = true; this.quiet = (this.quiet ?? 0) + delta; }
-      if (time > ROLLS && this.quiet > THINS) { if (!this.calm) { this.calm = true; this.rolled = 0; this.draw(); this.glimpsed(); } this.rolled += delta; this.credits.update(delta); this.figures.update(delta, this.target[0] < this.flight.yaw ? 1 : -1); }
+      if (time > ROLLS && this.quiet > THINS) { if (!this.calm) { this.calm = true; this.rolled = 0; this.draw(); this.glimpsed(); } this.rolled += delta; this.credits.update(delta); }
       if (this.target) this.shows(delta, 5 + 11 * smooth(this.rolled, 0, LONG)); // et lite, blått lys som vokser mens navnene går
       if (this.calm && this.rolled > LONG && !flight.threat()) this.find();
       return;

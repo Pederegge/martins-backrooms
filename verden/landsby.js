@@ -2,17 +2,21 @@
 // Alt er ment til å leke at man bor der. Ting ligger framme, og man tar dem med hånden, bruker dem og gir dem til hverandre. Det vennene holder, ser du også.
 // Alt som står der, tegnes i tre hauger, og hviler når du er langt unna. Den er ikke der på turen i starten av historien, for da bygger vennene her.
 import * as THREE from 'three';
+import { RICH } from './svake.js';
+import { parted } from './naert.js';
 import { CLAY, CLOTH, FRUIT, METAL, PLAIN, Pile, ROCK, STRAW, round } from './ruinlys.js';
 import { block } from './stoffer.js';
 import { Lamps, both, curve, line } from './lyktebyen.js';
 import { Throng, loadThrong } from './mylder.js';
-import { Antics, ring } from './skogfolk.js';
+import { Antics, ring, trodden } from './skogfolk.js';
 import { sign } from './skilt.js';
 import { gap } from './smaatt.js';
 import { leaf } from './tretopp.js';
 import { TopPlay } from './toppleker.js';
 import { cup, drum, jar } from './toppkrok.js';
 import { bent, bush } from './villbygg.js';
+import { field } from './villglans.js';
+import { Ways } from './villvei.js';
 import { GLADE, HOMES, HUTS as PLACES, ground, roll, toPath } from './villmark.js';
 
 const { cos, sin, hypot, PI, atan2 } = Math;
@@ -376,6 +380,7 @@ function build(mats, group, walls, trunks, floors) {
   const walk = (points) => { const c = curve(points.map(([x, z]) => [x, 0, z]), points.length * 9); let was = null; for (const [x, , z] of c) if (!was || hypot(x - was[0], z - was[1]) > 0.78) { was = [x, z]; slabs.push([x + 0.24 * (roll(x * 3 + z) - 0.5), z + 0.24 * (roll(z * 5 + x) - 0.5)]); } };
   walk([[45, 73], [41, 73.4], [37.4, 73.8], [34.4, 74.8], [32, 75.4], [29.6, 74.6], [27.6, 71.2], [25.6, 71]]);
   walk([[37.4, 73.8], [37.6, 71.4], [37.6, 68.4]]); walk([[34.4, 74.8], [35, 77.4], [36.8, 79.2]]); walk([[29.6, 74.6], [29.4, 77.6], [28, 79.8]]); walk([[28.4, 72.4], [28.8, 69], [30.6, 67.4], [31, 65.4]]); walk([[28.8, 69], [26.6, 67.8], [24.7, 65.2]]);
+  field.slabs = slabs;
   slabs.forEach(([x, z], i) => { const y = y0(x, z); const k = 0.75 + 0.35 * roll(i * 3); rock.tube([x, y - 0.08, z], [x + 0.02, y + 0.035, z], 0.33 + 0.1 * roll(i), [1.75 * k, 1.66 * k, 1.45 * k], 9, 0.3 + 0.09 * roll(i)); });
   // En grønnsakhage med gjerde, klessnor ved huset, og et bord i sola.
   {
@@ -412,14 +417,16 @@ function build(mats, group, walls, trunks, floors) {
     last.push([x, z]);
     const y = y0(x, z);
     const pick = inner ? 0.63 + 0.37 * roll(i * 7.3) : roll(i * 7.3);
+    if (trodden(x, z, pick < 0.62 ? 0.85 : 0.6, FOLK)) continue; // ikke der noen bor eller går
     if (pick < 0.3) bush(green, [x, y + 0.45, z], 1.05 + 0.5 * roll(i), 8, i * 5, 0.9, VINE);
     else if (pick < 0.62) for (let k = 0; k < 7; k++) { const a = k * 0.9 + i; bent(green, k % 3 ? 'monstera' : 'banana', [x, y, z], [cos(a) * 0.8, 1.2, sin(a) * 0.8], 1.2 + 0.5 * roll(i), [0.82, 1, 0.6], { parts: 2, droop: 1.5 }); }
     else if (pick < 0.84) for (let k = 0; k < 7; k++) { const a = k * 0.9 + i; bent(green, 'fern', [x, y, z], [cos(a), 1.1, sin(a)], inner ? 0.6 : 1, [0.8, 1.05, 0.55], { parts: 2, droop: 1.4 }); }
     else for (let k = 0; k < 6; k++) { const a = k * 1.05 + i; leaf(green, k < 4 ? 'flower' : 'fern', [x + 0.2 * cos(a), y, z + 0.2 * sin(a)], [cos(a) * 0.35, 1, sin(a) * 0.35], k < 4 ? 0.95 : 0.6, k < 4 ? [1.1, 1.05, 1] : [0.8, 1, 0.55], a); }
   }
-  const meshes = [wood.mesh(mats.wood), bark.mesh(mats.bark), green.mesh(mats.leaf), ...lamps.meshes()];
+  const own = [wood.mesh(mats.wood), bark.mesh(mats.bark), green.mesh(mats.leaf)];
+  const meshes = [...(RICH ? own.flatMap((m) => parted(m)) : own), ...lamps.meshes()]; // i biter tegnes bare den delen av landsbyen du ser mot
   group.add(...meshes);
-  return { lamps, casters: meshes.slice(0, 3) };
+  return { lamps, casters: own };
 }
 
 // Vannet i dammen: mørkt på midten, med ringer som brer seg.
@@ -677,6 +684,7 @@ export class Village {
     if (!throng) return;
     const party = play.party > play.time;
     for (const [i, p] of throng.people.entries()) if (!p.legs) p.clip = party && i !== 3 ? ['dans', 'klapp', 'hopp'][i % 3] : FOLK[i].clip;
+    throng.mend(this.ways ??= new Ways(this.bane));
     throng.update(delta, game.head, game.forward);
     throng.ran = true;
     (this.antics ??= new Antics(game, throng)).update(delta);

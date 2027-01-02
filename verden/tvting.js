@@ -62,12 +62,13 @@ export const THINGS = [
   { k: 'a_skjold', part: 'fighters', name: 'The shield', start: 0, price: [6], says: ['Hides behind a shield. Comes from wave 4'] },
   { k: 'a_kjempe', part: 'fighters', name: 'The giant', start: 0, price: [8], says: ['Huge and slow. Comes from wave 5'] },
   { k: 'a_vakt', part: 'fighters', name: 'The guard', start: 0, price: [4], says: ['As strong as the warrior, with a helmet'] },
-  { k: 'a_bueskytter', part: 'fighters', name: 'The bone archer', start: 0, price: [5], says: ['Fast arrows from far away. Breaks easily. Comes from wave 4'] },
+  { k: 'a_bueskytter', part: 'fighters', name: 'The bone archer', start: 1, price: [0], says: ['Fast arrows from far away. Breaks easily. Comes from wave 2'] },
   { k: 'a_pistolvakt', part: 'fighters', name: 'The plasma guard', start: 0, price: [5], says: ['Three shots in a row that wear down the shield. Comes from wave 5'] },
   { k: 'a_lavakaster', part: 'fighters', name: 'The lava thrower', start: 0, price: [6], says: ['Throws over pillars and shields. Comes from wave 6'] },
   { k: 'a_rakettbamse', part: 'fighters', name: 'The rocket teddy', start: 0, price: [7], says: ['One slow rocket with a big bang. It hits your monsters too. Comes from wave 7'] },
-  { k: 'en', part: 'fighters', name: 'Bigger gate', start: 1, price: [0, 3, 5], says: ['Send two extra monsters into each fight', 'Three extra monsters', 'Four extra monsters'] },
-  { k: 'raseri', part: 'fighters', name: 'Rage', start: 0, price: [3, 4, 5], says: ['Everyone in the arena gets angry for 8 seconds', '10 seconds', '12 seconds'] },
+  { k: 'a_ildmaker', part: 'fighters', name: 'The Fire Maker', start: 0, price: [7], says: ['Short range, long flames. Burns your monsters too. Comes from wave 5'] },
+  { k: 'en', part: 'fighters', name: 'Bigger gate', start: 1, price: [0, 3, 5], says: ['Send more monsters in while they fight', 'One more in each fight', 'Two more in each fight'] },
+  { k: 'raseri', part: 'fighters', name: 'Rage', start: 1, price: [0, 4, 5], says: ['Everyone in the arena gets angry for 8 seconds', '10 seconds', '12 seconds'] },
   // Bossene. Én av dem kan stå klar ved siden av kortstokken. De to siste er så store at de bare kommer når spilleren er alene.
   { k: 'b_golemboss', part: 'bosses', name: 'The rock', start: 0, price: [6], says: ['Throws stones and stamps'] },
   { k: 'b_krabbeboss', part: 'bosses', name: 'The crab', start: 0, price: [6], says: ['Hard shell, and claws that grab'] },
@@ -80,14 +81,14 @@ export const THINGS = [
   { k: 'b_kjempeboss', part: 'bosses', name: 'The great giant', start: 0, price: [11], says: ['As tall as the gate'] },
   { k: 'b_kraken', part: 'bosses', name: 'The deep one', start: 0, price: [14], says: ['Bigger than the arena. From wave 10'] },
   { k: 'b_titan', part: 'bosses', name: 'The colossus', start: 0, price: [15], says: ['The biggest one there is. From wave 10'] },
-  { k: 'evne', part: 'help', name: 'Power card', start: 0, price: [3, 4, 5], says: ['Drops a power card in the arena', 'Costs less', 'Costs even less'] },
+  { k: 'evne', part: 'help', name: 'Power card', start: 1, price: [0, 4, 5], says: ['Drops a power card in the arena', 'Costs less', 'Costs even less'] },
   { k: 'tid', part: 'help', name: 'More time', start: 1, price: [0, 3, 5], says: ['+10 seconds on the clock', '+14 seconds', '+18 seconds'] },
-  { k: 'liv', part: 'help', name: 'Extra life', start: 0, price: [3, 4, 7], says: ['Drops an extra life, once on each floor', 'Costs less', 'Twice on each floor'] },
-  { k: 'skall', part: 'help', name: 'Banana peel', start: 1, price: [0, 4, 5], says: ['A monster that steps on it falls over for 3 seconds', 'Falls over for longer, and you can have two', 'Even longer, and you can have three'] },
+  { k: 'liv', part: 'help', name: 'Extra life', start: 1, price: [0, 4, 7], says: ['Drops an extra life, once on each floor', 'Costs less', 'Twice on each floor'] },
+  { k: 'skall', part: 'help', name: 'Banana peel', start: 1, price: [0, 4, 5], says: ['A monster that walks over it falls for 3 seconds', 'Falls over for longer, and you can have two', 'Even longer, and you can have three'] },
   { k: 'roer', part: 'help', name: 'Iron pipe', start: 0, price: [4, 4, 5], says: ['Drops a pipe that lasts for 3 hits', 'Lasts for 5 hits', 'Lasts for 7 hits'] },
   { k: 'venn', part: 'help', name: 'Friend', start: 0, price: [4, 4, 5], says: ['Brings a lost friend back', 'Costs less', 'Costs even less'] },
-  { k: 'tips', part: 'help', name: 'Banana tip', start: 1, price: [0, 3, 5], says: ['20 bananas to build with, in Build to survive', '28 bananas', '36 bananas'] },
-  { k: 'nott', part: 'help', name: 'Spare coconut', start: 0, price: [4, 4, 6], says: ['Puts a golden coconut back in the nest, in Build to survive', 'Costs less', 'You can do it more often'] },
+  { k: 'tips', part: 'help', name: 'Scrap tip', start: 1, price: [0, 3, 5], says: ['20 scrap to build with, in Build to survive', '28 scrap', '36 scrap'] },
+  { k: 'nott', part: 'help', name: 'Spare coconut', start: 1, price: [0, 4, 6], says: ['Puts a golden coconut back in the nest, in Build to survive', 'Costs less', 'You can do it more often'] },
   { k: 'kasse', part: 'show', name: 'Bigger budget', start: 0, price: [3, 5, 8], says: ['Every show starts with 60', 'Starts with 75', 'Starts with 90'] },
   { k: 'fans', part: 'show', name: 'Loyal fans', start: 0, price: [3, 5, 8], says: ['More people watch from the start', 'Even more from the start', 'A packed house from the start'] },
   { k: 'reklame', part: 'show', name: 'Ad break', start: 1, price: [0, 3, 5], says: ['The monsters wait for 6 seconds, and you get 25', '7 seconds, and you get 32', '8 seconds, and you get 40'] },
@@ -96,6 +97,8 @@ export const THINGS = [
 export const PARTS = [['traps', 'Traps'], ['monsters', 'Monsters'], ['mutations', 'Mutations'], ['fighters', 'Arena'], ['bosses', 'Bosses'], ['help', 'Help'], ['show', 'Show']];
 export const thing = (k) => THINGS.find((t) => t.k === k);
 export const startKit = () => Object.fromEntries(THINGS.map((t) => [t.k, t.start]));
+// Hvem Produsenten er for spilleren. Man velger fra listen, så ingen skriver noe selv. 0 er at det ikke er valgt, og da brukes navnet på studioet.
+export const SENDERS = ['', 'Dad', 'Mum', 'Grandpa', 'Grandma', 'My brother', 'My sister', 'My friend'];
 // Bare tall som finnes, slipper inn.
 export const cleanKit = (kit) => Object.fromEntries(THINGS.map((t) => { const n = Math.floor(Number(kit?.[t.k])); return [t.k, Math.max(t.start, Math.min(t.price.length, Number.isFinite(n) ? n : 0))]; }));
 
@@ -130,13 +133,16 @@ export const STARS = [
 ];
 // Og i arenaen, der det gjelder å gjøre kampene jevne.
 export const ARENA_STARS = [
-  ...COMMON,
-  { k: 'jevn', words: '3 fair fights', much: (b) => fair(b) / 3, says: (b) => `${fair(b)} of 3` },
-  { k: 'bolge', words: 'The ape reaches wave 6', much: (b) => b.e / 6, says: (b) => `Wave ${b.e}` },
+  { k: 'bra', words: 'One minute of great TV', much: (b) => (b.g ?? 0) / 60, says: (b) => `${Math.floor(b.g ?? 0)} s` },
+  { k: 'alle', words: 'Four different monsters on stage', much: (b) => (b.k?.length ?? 0) / 4, says: (b) => `${Math.min(4, b.k?.length ?? 0)} of 4` },
+  { k: 'mot', words: 'The ape beats a WILD wave unhurt', much: (b) => (b.h ?? 0) / 3, says: (b) => (b.h > 2 ? 'Yes!' : 'Not yet') },
+  { k: 'folk', words: '1 million watching at once', much: (b) => b.b / 1e6, says: (b) => crowdText(b.b) },
+  { k: 'bolge', words: 'The ape reaches wave 5', much: (b) => b.e / 5, says: (b) => `Wave ${b.e}` },
 ];
+const FIGHTS = [...COMMON, { k: 'jevn', words: '3 fair fights', much: (b) => fair(b) / 3, says: (b) => `${fair(b)} of 3` }];
 // I Build to survive og Boss rush gjelder det samme, med hver sin siste stjerne.
-export const BUILD_STARS = [...ARENA_STARS.slice(0, -1), { k: 'natt', words: 'The ape reaches wave 4', much: (b) => b.e / 4, says: (b) => `Wave ${b.e}` }];
-export const BOSS_STARS = [...ARENA_STARS.slice(0, -1), { k: 'bosser', words: 'The ape reaches boss 5', much: (b) => b.e / 5, says: (b) => `Boss ${b.e}` }];
+export const BUILD_STARS = [...FIGHTS, { k: 'natt', words: 'The ape reaches wave 4', much: (b) => b.e / 4, says: (b) => `Wave ${b.e}` }];
+export const BOSS_STARS = [...FIGHTS, { k: 'bosser', words: 'The ape reaches boss 5', much: (b) => b.e / 5, says: (b) => `Boss ${b.e}` }];
 export const listOf = (b) => ({ arena: ARENA_STARS, build: BUILD_STARS, boss: BOSS_STARS })[b?.w] ?? STARS;
 export const crowdText = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : `${Math.round(n / 1000)}K`);
 const escapes = (b) => ['hair', 'away', 'fight'].reduce((n, k) => n + (b.l[k]?.[0] ?? 0), 0);

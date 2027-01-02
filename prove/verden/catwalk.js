@@ -1,13 +1,11 @@
-// Catwalken i den store butikken: en blank bro fra et forheng inne i jungelen og fram til scenen, med lysrigg, fotografer og romvesener på benkene.
-// Tilskuerne er de samme som i arenaen. Hvem de er, avsløres i historien, så fram til du har kommet hjem ser du bare omrisset av dem bak blitsene.
+// Catwalken i den store butikken: en blank bro fra et forheng inne i jungelen og fram til scenen, med lysrigg og kameraer på stativ.
+// Det sitter ingen der, for det ble for mye å bli sett på av (Peder 31.12). Kameraene går av i skurer, og så er det stille en stund.
 // Alt er laget rundt null, der apen står, for en ape på en meter. Broen går mot minus z, og butikkrom.js flytter det hele på plass.
 // Blitsene er myke, og det går alltid minst GAP sekunder mellom to, så det blir under tre i sekundet uansett hvor mange fotografer det er.
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { SIX } from '../monstre/figur.js';
-import { wasHome } from './lagret.js';
 import { beams } from './lysramme.js';
-import { Crowd, loadCrowd } from './publikum.js';
 import { block } from './stoffer.js';
 import { FONT } from './skilt.js';
 
@@ -127,19 +125,8 @@ function build() {
 }
 
 // Der fotografene sitter: bortover, innover og hvor høyt kameraet står.
-const PRESS = [[1.0, -0.18, 0.02], [1.42, -0.5, 0.12], [-0.98, -0.26, 0], [-1.4, -0.62, 0.12], [0.84, -1.0, -0.02], [-0.84, -1.12, 0], [0.84, -2.4, 0.02], [-0.84, -2.55, 0], [0.84, -3.9, 0]];
-
-function people() {
-  const all = [];
-  const seat = (x, z, turn, size, stand = 0) => all.push({ x, z, turn, size, stand, kind: Math.floor(luck(all.length + 3) * 4) % 4, roll: luck(all.length + 40) });
-  for (const [x, z] of PRESS) { const s = Math.sign(x); seat(x + s * 0.3, z + 0.12, Math.atan2(-(x + s * 0.3), -(z + 0.12) + Math.min(0, z)), 0.72); }
-  for (const s of [-1, 1]) for (let row = 0; row < 2; row++) for (let i = 0; i < 9; i++) {
-    const [x, z] = [s * (1.02 + 0.55 * row + 0.1 * luck(i + row * 20)), -0.95 - i * 0.55 - 0.25 * row];
-    if (!row && PRESS.some(([px, pz]) => Math.sign(px) === s && Math.abs(pz + 0.12 - z) < 0.4)) continue;
-    seat(x, z, -s * (Math.PI / 2 - 0.35), 0.66 + 0.1 * luck(i * 3 + row));
-  }
-  return all;
-}
+const PRESS = [[1.0, -0.18, 0.02], [1.42, -0.5, 0.12], [-0.98, -0.26, 0], [-1.4, -0.62, 0.12], [0.84, -1.0, -0.02], [-0.84, -1.12, 0], [0.84, -2.4, 0.02], [-0.84, -2.55, 0], [0.84, -3.9, 0], [0.82, -3.1, 0.5], [-0.82, -3.3, 0.46], [0.8, -4.7, 0.62], [-0.8, -4.5, 0.6]];
+const SEEN = -1;                        // de som står lenger inne enn dette, synes mellom apen og tavlene
 
 const NOISE = 'float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }';
 
@@ -258,8 +245,7 @@ function signs() {
 }
 
 export class Catwalk {
-  constructor(root, scene) {
-    this.known = wasHome();
+  constructor(root) {
     this.group = new THREE.Group();
     root.add(this.group);
     this.uniforms = { uPower: { value: 0 }, uShow: { value: 0 }, uOpen: { value: 0 }, uTime: { value: 0 }, uEye: { value: V() }, uPop: { value: new THREE.Vector4() }, uFeet: { value: [V(), V(), V()] }, uHue: { value: [V(), V(), V()] } };
@@ -275,55 +261,28 @@ export class Catwalk {
     }));
     this.cones = beams(cones);
     this.sign = signs();
-    this.pop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-      uniforms: { uPop: this.uniforms.uPop }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy * 2.0; vec4 p = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); p.xy += position.xy * 0.95; gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'uniform vec4 uPop; varying vec2 vAt; void main() { float d = length(vAt); float k = exp(-d * d * 22.0) + 0.3 * exp(-d * d * 5.0) + 0.35 * exp(-abs(vAt.y) * 40.0) * exp(-abs(vAt.x) * 4.0); gl_FragColor = vec4(vec3(0.8, 0.92, 1.0) * k * uPop.w * smoothstep(1.0, 0.7, d), 1.0); }',
+    // Tre glimt i ett kall. w er hvor sterkt hvert av dem er.
+    this.glints = { value: [0, 1, 2].map(() => new THREE.Vector4()) };
+    const cards = [0, 1, 2].map((i) => { const g = new THREE.PlaneGeometry(1, 1); g.setAttribute('which', new THREE.BufferAttribute(new Float32Array(4).fill(i), 1)); return g; });
+    this.pop = new THREE.Mesh(mergeGeometries(cards), new THREE.ShaderMaterial({
+      uniforms: { uPop: this.uniforms.uPop, uGlint: this.glints }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'attribute float which; uniform vec4 uGlint[3]; varying vec2 vAt; varying float vMuch; void main() { vec4 g = uGlint[int(which + 0.5)]; vMuch = g.w; vAt = position.xy * 2.0; vec4 p = modelViewMatrix * vec4(g.xyz, 1.0); p.xy += position.xy * (0.75 + 0.6 * g.w) * (1.0 - 0.12 * g.z); gl_Position = projectionMatrix * p; }',
+      fragmentShader: 'uniform vec4 uPop; varying vec2 vAt; varying float vMuch; void main() { float d = length(vAt); float k = exp(-d * d * 22.0) + 0.3 * exp(-d * d * 5.0) + 0.35 * exp(-abs(vAt.y) * 40.0) * exp(-abs(vAt.x) * 4.0); gl_FragColor = vec4(vec3(0.8, 0.92, 1.0) * k * vMuch * uPop.w * smoothstep(1.0, 0.7, d), 1.0); }',
     }));
     Object.assign(this.pop, { visible: false, renderOrder: 4, frustumCulled: false });
     this.group.add(this.set, this.cones, this.sign, this.pop);
+    this.pause = GAP;                 // til den neste i skuren
     this.since = 9;                   // sekunder siden sist blits
     this.queue = 0;                   // blitser som venter
-    this.next = 2;
+    this.next = 9;                    // sekunder til neste skur
     this.age = 9;
-    this.guests = people();
-    this.scene = scene;
-    loadCrowd().then((shapes) => {
-      if (this.gone) return;
-      this.crowd = new Crowd(shapes, this.guests.map(({ turn, stand, size, kind, roll }) => ({ place: [0, 0, 0, roll], turn, stand, size, kind, fire: [0, 1, 0, 1] })), { most: 8 });
-      this.crowd.material.uniforms.uHide.value = this.known ? 0 : 1;
-      this.crowd.material.uniforms.uSeated.value = 1; // ellers står de fremste i veien for apen
-      scene.add(this.crowd.group);
-      this.seat();
-    }).catch((error) => console.error(error)); // da er benkene tomme
   }
 
-  // Setter tilskuerne der rommet står nå.
-  seat() {
-    if (!this.crowd) return;
-    const { group } = this;
-    group.updateWorldMatrix(true, false);
-    const size = group.matrixWorld.getMaxScaleOnAxis();
-    const turn = Math.atan2(group.matrixWorld.elements[8], group.matrixWorld.elements[10]);
-    const all = this.crowd.flocks.flatMap((f) => f.members);
-    const inOrder = [0, 1, 2, 3].flatMap((k) => this.guests.filter((g) => g.kind === k));
-    all.forEach((p, i) => {
-      const g = inOrder[i];
-      at.set(g.x, -DROP + 0.66 * g.size, g.z).applyMatrix4(group.matrixWorld);
-      p.place = [at.x, at.y, at.z, g.roll];
-      p.turn = g.turn + turn;
-      p.size = g.size * size;
-      to.set(-g.x, 1.1, -0.2).normalize().transformDirection(group.matrixWorld);
-      p.fire = [to.x, to.y, to.z, 0.26 * Math.exp(-Math.abs(g.x) * 0.5) + 0.05];
-    });
-    this.crowd.at.set(Infinity, 0, 0);
-  }
-
-  // many blitser, én om gangen.
-  shoot(many = 1) { this.queue = Math.min(3, this.queue + many); }
+  // En skur med blitser: en liten bunke kameraer om gangen, så litt roligere igjen.
+  shower(many = 6) { this.queue = Math.max(this.queue, many); this.next = 9 + 6 * Math.random(); }
 
   // feet er dem som går på broen: [{ x, z, much, hue }]. eye er øyet, i verden.
-  update(delta, eye, { power = 1, show = 0, feet = [], open = 0, cheer = false, busy = false, quiet = false } = {}) {
+  update(delta, eye, { power = 1, show = 0, feet = [], open = 0, busy = false, quiet = false } = {}) {
     const { uniforms, group } = this;
     uniforms.uTime.value += delta;
     uniforms.uPower.value = power;
@@ -335,28 +294,29 @@ export class Catwalk {
     this.cones.material.uniforms.uTime.value = uniforms.uTime.value;
     this.since += delta;
     this.age += delta;
-    if (quiet) this.queue = 0; else if ((this.next -= delta) <= 0) { this.queue = Math.max(this.queue, 1); this.next = busy ? 0.8 + 1.4 * Math.random() : 4 + 5 * Math.random(); }
-    if (this.queue && this.since >= GAP) {
+    if (quiet) this.queue = 0; else if ((this.next -= delta) <= 0) this.shower(busy ? 4 : 3 + Math.floor(3 * Math.random()));
+    if (this.queue && this.since >= this.pause) {
       this.queue--;
-      [this.since, this.age] = [0, 0];
-      const near = this.flashes.length;
-      this.last = ((this.last ?? 0) + 1 + Math.floor(Math.random() * (near - 1))) % near; // aldri den samme to ganger
+      [this.since, this.age, this.pause] = [0, 0, GAP + 0.3 * Math.random() ** 2];
+      // Den første i bunken lyser på apen. De to andre er bare glimt lenger borte, i samme øyeblikk.
+      const left = this.flashes.map((_, i) => i).filter((i) => i !== this.last);
+      const all = [0, 1, 2].map((n) => { const from = n ? left.filter((i) => this.flashes[i].z < SEEN) : left; const i = from[Math.floor(Math.random() * from.length)]; left.splice(left.indexOf(i), 1); return i; });
+      this.last = all[0];
       const p = this.flashes[this.last];
       uniforms.uPop.value.set(p.x, p.y, p.z, 0);
-      this.pop.position.copy(p);
+      all.forEach((k, i) => this.glints.value[i].set(...this.flashes[k].toArray(), i ? 0.55 + 0.35 * Math.random() : 1));
     }
     const { age } = this;
     uniforms.uPop.value.w = age < RISE ? age / RISE : Math.max(0, 1 - (age - RISE) / FADE) ** 2;
     this.pop.visible = uniforms.uPop.value.w > 0.01;
-    this.crowd?.update(delta, cheer, false, eye);
   }
 
   // Et lite skjær fra blitsen på en figur, etter at limelight() har satt lyset.
   lit(figure) {
     const { w } = this.uniforms.uPop.value;
     if (w < 0.01) return;
-    at.copy(this.pop.position).applyMatrix4(this.group.matrixWorld).sub(figure.root.getWorldPosition(to)).normalize();
-    SIX.forEach((n, i) => { const k = 0.42 * w * Math.max(0, n[0] * at.x + n[1] * at.y + n[2] * at.z); figure.uniforms.uSix.value[i].add(to.set(0.85 * k, 0.95 * k, k)); });
+    at.copy(this.uniforms.uPop.value).applyMatrix4(this.group.matrixWorld).sub(figure.root.getWorldPosition(to)).normalize();
+    SIX.forEach((n, i) => { const k = 0.6 * w * Math.max(0, n[0] * at.x + n[1] * at.y + n[2] * at.z); figure.uniforms.uSix.value[i].add(to.set(0.85 * k, 0.95 * k, k)); });
   }
 
   dispose() {
@@ -364,9 +324,5 @@ export class Catwalk {
     this.group.removeFromParent();
     this.sign.material.map.dispose();
     this.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
-    if (!this.crowd) return;
-    this.crowd.group.removeFromParent();
-    for (const { near, far } of this.crowd.flocks) { near.geometry.dispose(); far.geometry.dispose(); }
-    this.crowd.material.dispose();
   }
 }

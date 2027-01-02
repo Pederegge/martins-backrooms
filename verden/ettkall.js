@@ -23,13 +23,13 @@ const plain = (a) => (a.isInterleavedBufferAttribute || a.normalized ? Float32Ar
 function gather(what, body) {
   const all = what.reduce((sum, { mesh }) => sum + mesh.geometry.attributes.position.count, 0);
   const out = blank(all);
-  const index = new Uint32Array(what.reduce((sum, { mesh: { geometry: g } }) => sum + (g.index ?? g.attributes.position).count, 0));
+  const index = new Uint32Array(what.reduce((sum, { mesh: { geometry: g } }) => sum + (g.userData.base ?? (g.index ?? g.attributes.position).count), 0));
   const { bones, boneInverses } = body.skeleton;
   let [from, last] = [0, 0];
   for (const { mesh, part } of what) {
     const { geometry: { index: list, attributes: at } } = mesh;
     const many = at.position.count;
-    const three = (list ?? at.position).count;
+    const three = mesh.geometry.userData.base ?? (list ?? at.position).count; // uten dottene i pelsen, se dotter.js
     for (let i = 0; i < three; i++) index[last + i] = from + (list ? list.array[i] : i);
     last += three;
     out.position.set(plain(at.position), 3 * from);
@@ -146,7 +146,7 @@ function whole(sewn, eyes, acts) {
       .replace('#include <common>', '#include <common>\nattribute vec3 tint;\nvarying vec3 vTint_;')
       .replace('#include <begin_vertex>', 'vTint_ = tint;\n#include <begin_vertex>');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uEyes;\nuniform float uBlink;\nuniform vec3 uLid;\nuniform vec2 uGaze;\nvarying vec3 vTint_;')
+      .replace('#include <common>', `#include <common>\nuniform sampler2D uEyes;\n${acts ? '' : 'uniform float uBlink;\n'}uniform vec3 uLid;\nuniform vec2 uGaze;\nvarying vec3 vTint_;`)
       .replace('if (uDress.x + uDress.y', `float glint_ = 0.0;
       vec4 iris_ = texture2D(uEyes, clamp(vMapUv - uGaze * vec2(0.5, -0.5), 0.01, 0.99));
       if (vPart > ${THINGS - 0.5}) diffuseColor.rgb = vTint_;

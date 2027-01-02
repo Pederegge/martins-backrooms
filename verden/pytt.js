@@ -1,4 +1,4 @@
-// Det aller første: en sølepytt på stien, og apen som ser på deg nede i den mens du spiser en banan. Den er deg.
+// Det aller første: en sølepytt på stien, og apen som ser på deg nede i den mens du spiser en banan. Den er deg. Bananen får du ikke ha i fred, se leder.js.
 //
 // Speilbildet er en kopi av kroppen din som står opp ned under bakken. Først tegnes bakken, så skjæres det et hull i den,
 // så apen, og til slutt legges flaten over hullet igjen. Da trengs ikke noe ekstra bilde, slik lobbyspeilet må ha.
@@ -99,9 +99,13 @@ export class Puddle {
       vec3 v = normalize(vW - cameraPosition);
       vec2 s = v.xz / max(0.25, -v.y) * 0.55 + vP * 0.05;
       s += 0.012 * sin(vec2(vP.y, vP.x) * 9.0 + uTime * 1.3);
-      float big = texture2D(uNoise, s * 0.32).r, leaf = texture2D(uNoise, s * 1.5 + 0.3).g;
-      float open = smoothstep(0.5, 0.66, big * 0.7 + leaf * 0.42);
-      vec3 c = mix(vec3(0.018, 0.034, 0.012) * (0.5 + 1.6 * leaf), vec3(0.3, 0.33, 0.17) * (0.55 + 0.75 * leaf), open * (1.0 - 0.96 * uDusk));
+      // Stammene møtes høyt oppe, løvet henger inn fra kantene, og midt i er det himmel.
+      float big = texture2D(uNoise, s * 0.21).r, leaf = 0.5 * texture2D(uNoise, s * 1.1 + 0.3).g + 0.5 * texture2D(uNoise, s * 3.7).b, r = length(s), a = atan(s.y, s.x) * 2.9, id = floor(a), luck = fract(sin(id * 12.98) * 43758.5);
+      float stem = smoothstep(0.17, 0.11, abs(fract(a) - 0.5 - 0.4 * (luck - 0.5) + 0.03 * sin(r * 5.0))) * smoothstep(0.3, 0.75, r) * step(0.2, luck);
+      float roof = smoothstep(0.32, 0.5, 0.5 * big + 0.55 * leaf + 0.1 * smoothstep(0.2, 1.3, r));
+      vec3 sky = mix(vec3(0.16, 0.24, 0.2), vec3(0.42, 0.34, 0.13), smoothstep(-0.1, 1.2, dot(s, vec2(-0.63, -0.78))));
+      vec3 c = mix(sky * (1.0 - 0.96 * uDusk), vec3(0.03, 0.06, 0.018) * (0.3 + 3.2 * leaf * leaf), roof);
+      c = mix(c, vec3(0.032, 0.027, 0.017), stem);
       gl_FragColor = vec4(c * (1.0 - 0.6 * uDusk), 1.0); gl_FragDepth = 0.99999;
       #include <colorspace_fragment>`, { depthFunc: THREE.AlwaysDepth }), -3);
     this.seal = add(layer({ uDusk }, 'if (e > 1.0) discard; gl_FragColor = vec4(0.0);', { colorWrite: false, depthFunc: THREE.AlwaysDepth }), -1);
@@ -197,6 +201,17 @@ export class Puddle {
     }
   }
 
+  // Kiki tar bananen fra deg. Fra nå er det hun som flytter den, se snatch i leder.js.
+  take() {
+    this.taken = true;
+    this.over = 0.01;
+    this.copy.visible = false;
+    return this.banana;
+  }
+
+  // Og det siste av den.
+  finishOff() { this.bites = BITES; this.cut(); }
+
   // Hvor langt det er fra hånden til munnen i stua. Armene til apen er lengre enn dine, så avstanden i spillet passer ikke.
   reach(side) {
     const { camera, held } = this.game;
@@ -217,7 +232,7 @@ export class Puddle {
     const t = this.time;
     if (!game.inVR && !this.over) this.tilt(delta, t);
     if (!this.told && t > 0.9) { this.told = 1; tell(game, 'hvem'); }
-    if (this.told === 1 && t > 7 && !this.bites) { this.told = 2; game.say(game.inVR ? 'Eat the banana!' : 'Hold E to eat', 5); }
+    if (this.told === 1 && t > 6 && !this.bites && !this.saved) { this.told = 2; game.say(game.inVR ? 'Eat the banana!' : 'Hold E to eat', 5); }
 
     const hand = this.hold(delta);
     if (hand) this.eat(delta, hand);
@@ -262,7 +277,7 @@ export class Puddle {
   eat(delta, { side, position, direction }) {
     const { game, banana } = this;
     const palm = game.me.figure.bones[`Hånd${side}`];
-    if (!palm) return;
+    if (!palm || this.taken) return;
     // Bananen står på tvers i neven, med toppen opp og litt mot deg.
     const inward = V(side === 'R' ? 1 : -1, 0, 0).applyAxisAngle(V(0, 1, 0), game.me.turn); // mot midten av kroppen, så bananen ikke gjemmer seg bak hånden
     const top = game.inVR ? V(0, 1, 0).applyQuaternion(palm.getWorldQuaternion(q)).lerp(V(0, 1, 0), 0.75).normalize() : V(0, 1, 0).addScaledVector(game.forward, -0.3).addScaledVector(inward, 0.35).normalize();
@@ -272,7 +287,7 @@ export class Puddle {
     const far = game.inVR ? this.reach(side) : 0;
     const near = game.inVR ? far < NEAR : this.lift >= 1;
     this.chewing = Math.max(0, this.chewing - delta);
-    if (this.armed && near && this.bites < BITES) {
+    if (this.armed && near && this.bites < BITES && !this.saved) {
       this.armed = false;
       this.bites++;
       this.chewing = CHEW;
@@ -292,7 +307,7 @@ export class Puddle {
   // Tvillingen under vannet gjør nøyaktig det samme som du gjør.
   reflect(delta) {
     const { game, twin, copy, banana } = this;
-    copy.visible = banana.visible;
+    copy.visible = banana.visible && !this.taken;
     copy.position.copy(banana.position);
     copy.quaternion.copy(banana.quaternion);
     if (!twin) return;
@@ -326,7 +341,7 @@ export class Puddle {
   // Bananen er borte, men speilbildet blir så lenge du er i nærheten. Snurrer du rundt, er apen der fremdeles.
   finish() {
     this.done = true;
-    this.banana.visible = false;
+    if (!this.taken) this.banana.visible = false;
     this.linger(0);
   }
 

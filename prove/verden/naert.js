@@ -1,4 +1,5 @@
 // Det som står langt unna, hviler: små ting mange meter borte synes ikke, men koster like mye å tegne.
+import * as THREE from 'three';
 import { gap } from './smaatt.js';
 
 const STEP = 3; // meter du må gå før det regnes om
@@ -104,4 +105,31 @@ export class Around {
       g.attributes.place.needsUpdate = g.attributes.other.needsUpdate = true;
     }
   }
+}
+
+// Deler en stor form som står stille, i ruter på gulvet, så det som er bak deg, ikke tegnes. Alle rutene har samme materiale, og sammekall.js tegner dem i ett.
+export function parted(mesh, wide = 5) {
+  const { geometry: g, material } = mesh;
+  const p = g.attributes.position;
+  const piles = new Map();
+  for (let i = 0; i < g.index.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => g.index.getX(i + k));
+    const key = `${Math.floor((p.getX(a) + p.getX(b) + p.getX(c)) / 3 / wide)} ${Math.floor((p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3 / wide)}`;
+    if (!piles.has(key)) piles.set(key, []);
+    piles.get(key).push(a, b, c);
+  }
+  return [...piles.values()].map((list) => {
+    const from = new Map();
+    const index = list.map((i) => { if (!from.has(i)) from.set(i, from.size); return from.get(i); });
+    const part = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes)) {
+      const all = new a.array.constructor(from.size * a.itemSize);
+      for (const [old, now] of from) for (let k = 0; k < a.itemSize; k++) all[now * a.itemSize + k] = a.array[old * a.itemSize + k];
+      part.setAttribute(name, new THREE.BufferAttribute(all, a.itemSize, a.normalized));
+    }
+    part.setIndex(index);
+    part.computeBoundingSphere();
+    part.boundingSphere.radius += 0.5; // løvet rører seg litt
+    return new THREE.Mesh(part, material);
+  });
 }

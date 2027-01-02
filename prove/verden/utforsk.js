@@ -9,13 +9,13 @@ import { STORY } from './varer.js';
 
 // x og z i meter, og hvor høyt over bakken. Ligger den under tak, er det siste tallet høyden på gulvet.
 export const FINDS = {
-  'martins-kart': [5, 45, 0.7],
+  'martins-kart': [5.2, 47, 0.7],
   havet: [56.5, 56.5, 0.6],
   bum: [57, 5, 0.7],
   ruinbyen: [19, 110, 0.7, 0],
   oya: [52.8, 26.4, 0.7],
   kopiene: [3, 45, 0.7],
-  romskip: [25, 59, 0.7],
+  romskip: [23, 41, 0.7],
 };
 export const findOf = (map) => STORY.find((g) => g.hidden && g.story === map) ?? null;
 

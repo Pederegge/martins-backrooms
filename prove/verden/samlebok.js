@@ -89,7 +89,7 @@ export class Book {
   async load() {
     const picture = async (name) => { const image = new Image(); image.src = new URL(`./bilder/${name}.webp`, import.meta.url).href; await image.decode(); return image; };
     const font = async () => { document.fonts.add(await new FontFace(FONT, `url(${new URL('./skrift/caesar-dressing.woff2', import.meta.url).href})`, { unicodeRange: 'U+20-2E, U+3A-FF' }).load()); };
-    const [icons, leaves] = await Promise.all([picture('bokbilder-19'), picture('bok-blader'), font()].map((p) => p.catch((error) => { console.warn('Boka mangler noe', error); return null; })));
+    const [icons, leaves] = await Promise.all([picture('bokbilder-24'), picture('bok-blader'), font()].map((p) => p.catch((error) => { console.warn('Boka mangler noe', error); return null; })));
     if (this.gone) return;
     Object.assign(this, { icons, leaves, ready: Boolean(icons), drawn: '' });
     if (leaves) this.back = paper(leaves);

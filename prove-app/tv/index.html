@@ -1,129 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="../egen.js"></script>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2a1807">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="description" content="Be the TV boss while your friend plays APEduction in VR.">
-<link rel="icon" href="../verden/bilder/ikon-2.webp">
-<title>APEduction TV test b9e45d57</title>
-<link rel="stylesheet" href="../verden/landsbyen.css">
-<link rel="stylesheet" href="tv.css" id="stil-tv">
-<link rel="stylesheet" href="minispill.css">
-<link rel="stylesheet" href="spill.css" id="stil-spill" media="not all">
-<style>#form, #kode ol { display: none; } #alene { margin-top: 0; padding-top: 0; border-top: 0; }</style>
+<title>APEduction TV</title>
+<style>body { margin: 0; padding: 24px; background: #2a1807; } a { color: #ffd873; font: 20px sans-serif; }</style>
+<script>
+// Appen ligger i prove/tv/ nå. Stjernene og monstrene fra den gamle adressen blir med, men går aldri over noe som alt er lagret der.
+try {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('prove-app.apeduction.tv.')) {
+    const to = key.replace('prove-app.', 'prove.');
+    if (localStorage.getItem(to) === null) localStorage.setItem(to, localStorage.getItem(key));
+  }
+} catch { /* uten lagring */ }
+location.replace('../../prove/tv/#alene');
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=../../prove/tv/#alene"></noscript>
 </head>
-<body data-page="kode">
-<header>
-  <img src="../verden/bilder/side-logo.webp" alt="APEduction">
-  <b class="tv"><i></i>TV</b>
-</header>
-
-<div class="scene">
-  <img class="logo" src="../verden/bilder/side-logo.webp" alt="APEduction" width="720" height="809">
-  <div class="cast"><img src="../verden/bilder/side-bo.webp" alt=""><img src="../verden/bilder/side-kiki.webp" alt=""><img src="../verden/bilder/side-pip.webp" alt=""><img src="../verden/bilder/side-ace.webp" alt=""></div>
-</div>
-
-<main id="kode">
-  <div class="board">
-  <form id="form">
-    <h1>Run the show</h1>
-    <p>Your friend is in the headset. You are the producer. Get as many people watching as you can.</p>
-    <img class="wall" src="../verden/bilder/side-stol.webp" alt="">
-    <label class="lab" for="code">Room code</label>
-    <div class="code"><input id="code" inputmode="numeric" autocomplete="off" pattern="[0-9]*" maxlength="6" aria-describedby="problem"><div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-    <p id="problem" role="alert"></p>
-    <button id="go" class="key" disabled>GO ON AIR</button>
-  </form>
-  <ol>
-    <li>In the game, make a room with a code in the lobby.</li>
-    <li>Type the six numbers here.</li>
-    <li>The player gets a question in the game, and presses YES.</li>
-  </ol>
-  <section id="alene"><h2>Pick your star</h2><p>You run the show. The ape fights on its own, and learns from what you send in.</p><div></div></section>
-  <button type="button" id="mine" class="quiet">My monsters</button>
-  <small>No account. Your monsters and stars are kept on this phone only.</small>
-  </div>
-</main>
-
-<p id="replikk" role="status" hidden></p>
-
-<main id="vent" aria-live="polite">
-  <div class="board">
-  <div class="dial"><i></i><i></i><i></i></div>
-  <h1 id="wait">Calling the studio</h1>
-  <p id="about"></p>
-  <button id="leave" class="quiet">Leave</button>
-  </div>
-</main>
-
-<main id="studio">
-  <section class="screen">
-    <canvas id="map" tabindex="0" aria-label="Map of the halls seen from above"></canvas>
-    <iframe id="eyes" title="What the player sees" hidden></iframe>
-    <p id="caught" hidden>CAUGHT!</p>
-    <div class="live"><i></i>LIVE</div>
-    <button type="button" id="swap" aria-pressed="false" hidden></button>
-    <p id="hint" aria-live="polite"></p>
-  </section>
-  <section class="desk">
-    <section class="ratings">
-      <div><strong id="viewers">0</strong><i id="trend" data-way="flat" aria-hidden="true"></i><span>watching</span></div>
-      <canvas id="curve" aria-hidden="true"></canvas>
-      <p id="why" aria-live="polite"></p>
-    </section>
-    <dl>
-      <div><dt>Floor</dt><dd id="floor">1</dd></div>
-      <div><dt>Time</dt><dd id="time">0:00</dd></div>
-      <div><dt>Lives</dt><dd id="lives">0</dd></div>
-      <div><dt>Points</dt><dd id="points">0</dd></div>
-    </dl>
-    <div class="power" role="meter" aria-label="Budget" aria-valuemin="0" aria-valuemax="100"><i id="power"></i><span id="much"></span></div>
-    <div id="acts"></div>
-    <details>
-      <summary>How to get more viewers</summary>
-      <ul>
-        <li>Chases, close calls and last second escapes bring people in.</li>
-        <li>Nothing happening makes them leave. So does the same trick again and again.</li>
-        <li>Keep the player alive. If they get caught too often, people switch off.</li>
-        <li>Help when it is close, not when it is easy.</li>
-        <li>Ads pay well, but nobody likes them.</li>
-      </ul>
-    </details>
-    <button id="quit" class="quiet">Leave the studio</button>
-  </section>
-</main>
-<div id="kortspillet" hidden>
-<main id="spill">
-  <section class="midten" id="midten"><iframe id="blikk" title="The show, from above and through the player's eyes" tabindex="-1"></iframe><div class="flate stor" id="kart"><canvas></canvas><span>Map</span></div>
-    <div class="flate liten" id="oyne" hidden><button type="button" id="oynetrykk" aria-label="What the player sees. Tap to make it big or small"></button><span class="direkte"><i></i>LIVE</span></div>
-    <header class="pult" id="pult">
-      <svg class="maaler" id="maaler" viewBox="0 0 200 116" role="img"><path class="skinn" d="M4 112V99a96 96 0 0 1 192 0v13z"/><path class="flate3" d="M13 106v-7a87 87 0 0 1 174 0v7z"/><g fill="none" stroke-width="16"><path class="b1" d="M31 100A69 69 0 0 1 62 42"/><path class="b2" d="M65 40A69 69 0 0 1 135 40"/><path class="b3" d="M138 42A69 69 0 0 1 169 100"/></g><defs><path id="bue1" d="M35 99A65 65 0 0 1 64 45.500"/><path id="bue2" d="M66.500 44A65 65 0 0 1 133.500 44"/><path id="bue3" d="M136 45.500A65 65 0 0 1 165 99"/></defs><g class="ordene"><text><textPath href="#bue1" startOffset="50%">EASY</textPath></text><text><textPath href="#bue2" startOffset="50%">GREAT TV</textPath></text><text><textPath href="#bue3" startOffset="50%">MEAN</textPath></text></g><g id="naal"><path d="M96 100L100 47L104 100z"/></g><circle cx="100" cy="100" r="9"/></svg>
-      <div class="se"><b id="seere">0</b><small id="hvorfor" role="status"></small></div>
-      <div class="stand" id="stand"></div>
-      <div class="gira" id="gira"><div role="meter" aria-label="How awake the crowd is" aria-valuemin="0" aria-valuemax="100"></div><b></b></div>
-      <div class="pott" id="pott" hidden></div>
-    </header>
-    <button type="button" id="bytte" aria-label="Make the player's view big"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ut1" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/><path class="inn1" d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg></button>
-    <button type="button" class="ut" id="meny" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
-    <div class="rop2" id="rop" hidden></div><p id="sier" role="status"></p><div id="gjett" hidden></div>
-    <div class="pause" id="pause" hidden><span></span><button type="button" class="roligere" hidden>Level</button><button type="button" id="aapne"></button></div><div class="mellom" id="mellom" hidden></div><div class="bygd" id="bygd" hidden></div></section>
-  <footer class="nede2"><div class="faner2" id="faner"></div><div class="rad" id="rad"></div></footer><div id="brikke" class="brikke" hidden></div>
-</main>
-<section class="ark start" id="start"></section>
-<section class="ark" id="kortene"></section>
-<section class="ark" id="replay"></section>
-<section class="ark" id="aviser"></section>
-<section class="ark" id="utklipp"></section>
-<section class="ark" id="leken"></section>
-<section class="ark slutt" id="slutt"></section>
-  <section class="ark slutt" id="filmen"></section>
-<section class="valg2" id="nivaa" role="dialog" aria-modal="true"></section>
-<section class="ark" id="ett" role="dialog" aria-modal="true"></section>
-<button type="button" id="naa" hidden>They are fighting! Watch</button>
-</div>
-<script type="module" src="tv.js"></script>
-</body>
+<body><a href="../../prove/tv/#alene">Go on air</a></body>
 </html>

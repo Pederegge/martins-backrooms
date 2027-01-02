@@ -148,7 +148,7 @@ const PLACES = {
   // En åpen flekk full av blomster, med store sopper til å sitte under og en stubbe med kopper.
   eng({ wood, bark, green }, { x, z, turn, seed, solid }) {
     for (let i = 0; i < 26; i++) { const [a, f] = [i * 2.4 + seed, 0.95 + 0.42 * Math.sqrt(i) + 0.3 * roll(seed + i)]; flowers(green, x + cos(a) * f, z + sin(a) * f, seed + i, 0.6 + 0.4 * roll(i + seed), PETALS[(seed + Math.floor(a / 1.3)) % 4]); }
-    for (let i = 0; i < 4; i++) { const a = turn + i * 1.5; const size = [1.7, 0.7, 1.15, 0.5][i]; toadstool(wood, x + cos(a) * 2.1, z + sin(a) * 2.1, size, [RED, PINK, GOLD, LILAC][(i + seed) % 4]); if (size > 1) solid.trunks.push({ x: x + cos(a) * 2.1, z: z + sin(a) * 2.1, r: 0.2, top: ground.at(x, z) + size, low: ground.at(x, z) - 0.2, post: true }); }
+    for (let i = 0; i < 4; i++) { const a = turn + i * 1.5; const size = [1.7, 0.7, 1.15, 0.5][i]; toadstool(wood, x + cos(a) * 2.1, z + sin(a) * 2.1, size, [RED, PINK, GOLD, LILAC][(i + seed) % 4]); if (size > 0.6) solid.trunks.push({ x: x + cos(a) * 2.1, z: z + sin(a) * 2.1, r: size > 1 ? 0.2 : 0.33, top: ground.at(x, z) + size, low: ground.at(x, z) - 0.2, post: true }); }
     const [, y] = at(x, z);
     bark.tube([x, y - 0.1, z], [x, y + 0.48, z], 0.42, MOSSY, 12, 0.36); wood.tube([x, y + 0.48, z], [x, y + 0.5, z], 0.35, PALE, 14);
     solid.trunks.push({ x, z, r: 0.4, top: y + 0.5, low: y - 0.2, post: true });

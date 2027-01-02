@@ -2,7 +2,7 @@
 // Du tar den med hånda, eller går bort til den på skjermen, og så kommer dyret og hopper opp etter den. Selve måltidet står i dyrevenn.js, og veksten i dyret.js.
 import * as THREE from 'three';
 import * as look from './flater.js';
-import { feedPet, fullPet, nameOfPet, petKind } from './dyret.js';
+import { feedPet, fullPet, growth, nameOfPet, petAway, petKind } from './dyret.js';
 import { Pile, gritMany } from './ruinlys.js';
 import { gap } from './smaatt.js';
 
@@ -74,7 +74,7 @@ export class PetFood {
     group.add(this.shine);
   }
 
-  get on() { return Boolean(petKind()) && !fullPet(); }
+  get on() { return Boolean(petKind()) && !fullPet() && !petAway(); }
 
   // Det dyret ser at du holder.
   offer() {
@@ -95,7 +95,7 @@ export class PetFood {
     const grew = feedPet();
     const name = nameOfPet(petKind());
     game.sound?.once('liv');
-    if (grew) game.say(`${name} is growing!`, 3); else if (fullPet()) game.say(`${name} is full!\nMore tomorrow.`, 4);
+    if (grew) game.say(growth(), 3); else if (fullPet()) game.say(`${name} is full!\nMore tomorrow.`, 4);
   }
 
   update(delta) {
@@ -105,7 +105,7 @@ export class PetFood {
     const { head } = game;
     const busy = game.trip || this.chapter.join?.busy;
     if (hungry && !this.told && petKind()) { this.told = true; this.tell = 6; }
-    if (this.tell > 0 && !busy && !this.chapter.favours?.active && (this.tell -= delta) <= 0) game.say(`${nameOfPet(petKind())} is hungry.\nFind fruit!`, 4);
+    if (this.tell > 0 && !busy && !this.chapter.petTrip?.state && !this.chapter.favours?.active && (this.tell -= delta) <= 0) game.say(`${nameOfPet(petKind())} is hungry.\nFind fruit!`, 4);
     const { place, turn } = mesh.geometry.attributes;
     let many = 0;
     const put = ([x, y, z], size, a) => { place.setXYZW(many, x, y, z, size); turn.setXYZW(many++, 0, Math.sin(a / 2), 0, Math.cos(a / 2)); };
@@ -134,6 +134,9 @@ export class PetFood {
     this.shine.visible = hungry && !this.held && this.spots.some(([x, , z], i) => !this.eaten.has(i) && gap({ x, z }, head) < SEEN * 1.6);
     place.needsUpdate = turn.needsUpdate = true;
   }
+
+  // Dyret hadde spart en til deg. Du får den i hånda.
+  hold(at, hand = 'R') { if (this.on) this.held = { at, hand, size: 1, time: 0, taken: false }; }
 
   // På skjermen holder du den litt til høyre foran deg.
   front() {

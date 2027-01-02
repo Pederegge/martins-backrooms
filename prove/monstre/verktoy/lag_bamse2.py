@@ -1,7 +1,8 @@
 """Bygger bamsen i to utgaver med samme skjelett: den snille fra dagen og den råtne fra natta. Spillet går fra den ene til den andre.
 
 Den snille er lys, så spillet kan gi hver bamse sin farge. Bevegelsene er de samme som i lag_bamse.py.
-Kjør: python lag_bamse2.py <bamse-2.blend>
+Den råtne har matte knapper til øyne og en munnsøm som har røket. Ingen lysende øyne og ingen tenner, så den ikke ligner på figurer fra andre spill.
+Kjør: python lag_bamse2.py <bamse-3.blend>
 """
 import os
 import re
@@ -97,13 +98,21 @@ def kind_colour(p, n, open_):
 
 # --- Den råtne ---
 
+def line(x):
+    """Sømmen der munnen er. Den er smilet til den snille, men henger skjevt."""
+    return 0.670 + 1.9 * x * x - 0.10 * x + 0.004 * np.sin(x * 70)
+
+
+def gape(x):
+    """Hvor mye sømmen har sprikt: nesten ikke på den ene siden, mye på den andre."""
+    return 0.0045 + 0.033 * np.sqrt(np.clip(1 - ((x - 0.078) / 0.066) ** 2, 0, 1)) + 0.007 * np.sqrt(np.clip(1 - ((x + 0.085) / 0.034) ** 2, 0, 1))
+
+
 def grin(p):
-    """Munnen er revet opp fra øre til øre. Mindre enn null inni."""
-    x, z = np.abs(p[:, 0]), p[:, 2]
-    lift = 0.655 + 1.9 * x * x
-    ragged = 0.012 * (noise(p, 70, 2) - 0.5)
-    wide = np.sqrt(np.clip(1 - (x / 0.172) ** 2, 0, 1))
-    return np.maximum(np.abs(z - lift) - 0.046 * wide + 0.004 + ragged, p[:, 1] + 0.055)
+    """Munnen er en søm som har røket. Mindre enn null inni."""
+    x, z = p[:, 0], p[:, 2]
+    ragged = 0.009 * (noise(p, 80, 2) - 0.5) * smooth(0.004, 0.014, gape(x))
+    return np.maximum(np.maximum(np.abs(z - line(x)) - gape(x) + ragged, np.abs(x - 0.012) - 0.135), p[:, 1] + 0.085)
 
 
 def rip(p):
@@ -117,18 +126,19 @@ def stuffing(p):
     d = ball(p, (0.02, -0.105, 0.375), (0.060, 0.078, 0.120))
     d = np.minimum(d, ball(p, (0.045, -0.150, 0.300), (0.052, 0.038, 0.034)))
     d = np.minimum(d, ball(p, (-0.135, 0.000, 0.885), (0.034, 0.026, 0.034)))
+    d = np.minimum(d, ball(p, (0.072, -0.118, 0.678), (0.052, 0.050, 0.026)))  # fyllet tyter ut av munnen
+    d = np.minimum(d, ball(p, (0.088, -0.140, 0.660), (0.028, 0.034, 0.026)))
     d = np.minimum(d, ball(p, (-0.262, -0.030, 0.515), (0.030, 0.034, 0.028)))
     return d + 0.034 * (noise(p, 34, 4) - 0.5)
 
 
 def shell(p):
-    skull = cut(face(p), ball(p, (0, -0.215, 0.70), (0.10, 0.04, 0.07)), 0.03)  # innsunken
-    d = join(skull, ears(p, True), 0.03)
-    d = join(d, ball(p, (0, -0.165, 0.722), (0.076, 0.052, 0.042)), 0.022)
+    d = join(face(p) + 0.006, ears(p, True), 0.03)
+    d = join(d, ball(p, (0, -0.168, 0.722), (0.076, 0.053, 0.044)), 0.022)
     d = limbs(p, join(torso(p) + 0.012 * noise(p, 9), d, 0.035))
     d = d + 0.020 * (noise(p, 20, 3) - 0.5) + 0.008 * (noise(p, 60, 2) - 0.5)
     for m in (1, -1):
-        d = cut(d, ball(p, EYE[m] + vec(0, -0.018, 0), (0.046, 0.052, 0.044)), 0.012)
+        d = d + 0.012 * smooth(1.25, 0.6, np.linalg.norm((p - EYE[m]) / vec(0.05, 0.09, 0.05), axis=1))  # knappen er trukket inn i stoffet
     return d
 
 
@@ -151,9 +161,9 @@ def rotten_colour(p, n, open_):
     inside = smooth(0.004, -0.006, grin(p))
     c = f.mix(c, vec(0.020, 0.014, 0.013), inside)
     for m in (1, -1):
-        c = f.mix(c, vec(0.018, 0.013, 0.012), smooth(1.15, 0.85, np.linalg.norm((p - EYE[m] - vec(0, -0.01, 0)) / vec(0.046, 0.06, 0.044), axis=1)))
+        c = f.mix(c, vec(0.05, 0.037, 0.03), 0.85 * smooth(1.5, 0.8, np.linalg.norm((p - EYE[m]) / vec(0.052, 0.09, 0.052), axis=1)))  # skitt rundt knappene
     cotton = smooth(0.006, 0.001, stuffing(p)) * (shell(p) > -0.05)
-    c = f.mix(c, f.mix(vec(0.52, 0.49, 0.40), vec(0.88, 0.85, 0.74), fine) * (0.7 + 0.3 * smooth(0.6, 0.4, damp))[:, None], cotton * (1 - inside))
+    c = f.mix(c, f.mix(vec(0.52, 0.49, 0.40), vec(0.88, 0.85, 0.74), fine) * (0.7 + 0.3 * smooth(0.6, 0.4, damp))[:, None], cotton)
     return c * (open_ ** 0.7 * (0.86 + 0.14 * n[:, 2]))[:, None]
 
 
@@ -361,26 +371,80 @@ def kind_bits(rig):
 def rotten_bits(rig):
     b = Bits()
     r = np.random.default_rng(4)
-    # Ett øye er et lys langt inne. Det andre er en knapp som henger i en tråd.
-    b.dome(EYE[1] + vec(0, 0.020, 0), 0.0150, vec(1, 1, 1), 'Hode', 0.8, 4, 14)
-    b.dome(EYE[-1] + vec(0.004, 0.022, 0), 0.0065, vec(1, 1, 1), 'Hode', 0.8, 3, 10)
-    thread = [EYE[-1] + vec(0, -0.010, -0.02), EYE[-1] + vec(-0.012, -0.050, -0.055), EYE[-1] + vec(-0.012, -0.052, -0.088)]
-    for p, q in zip(thread, thread[1:]):
-        b.cone(p, q, 0.003, vec(0.10, 0.08, 0.06), 'Hode', 4)
-        b.cone(q, p, 0.003, vec(0.10, 0.08, 0.06), 'Hode', 4)
-    b.dome(thread[-1] + vec(0, 0, -0.024), 0.030, vec(0.045, 0.03, 0.025), 'Hode', 0.6, 5, 18, (-0.35, -1, -0.15))
-    b.dome(thread[-1] + vec(-0.001, -0.017, -0.014), 0.007, vec(0.45, 0.45, 0.42), 'Hode', 0.4, 3, 10, (-0.35, -1, -0.15))
-    # Tenner av tre og bein, skjeve og i ulik lengde.
-    for up in (1, -1):
-        n = 13
-        for i in range(n):
-            x = (i - (n - 1) / 2) / ((n - 1) / 2) * 0.140 + r.uniform(-0.005, 0.005)
-            wide = 0.046 * np.sqrt(1 - min(1, (x / 0.172) ** 2))
-            y = -0.150 + 2.6 * x * x + r.uniform(-0.006, 0.006)
-            z = 0.655 + 1.9 * x * x
-            long = r.uniform(0.026, 0.050) * (0.55 + 0.45 * wide / 0.046)
-            root = (x, y + 0.006, z + up * (wide + 0.010))
-            b.cone(root, (x + r.uniform(-0.008, 0.008), y - 0.012, root[2] - up * (long + 0.008)), r.uniform(0.0075, 0.0105), vec(0.50, 0.42, 0.25), 'Hode', 5, vec(0.86, 0.80, 0.60))
+    twine = vec(0.13, 0.085, 0.06)
+
+    def on(x, z, lift=0.0):
+        """Et punkt på framsiden av hodet."""
+        q = vec(x, -0.4, z)[None].astype(np.float32)
+        for _ in range(60):
+            q[:, 1] += shell(q) * 0.7
+        return q[0] + vec(0, -lift, 0)
+
+    def thread(points, r=0.0032, colour=twine):
+        for p, q in zip(points, points[1:]):
+            p, q = vec(*p), vec(*q)
+            b.cone(p, p + (q - p) * 1.25, r, colour, 'Hode', 4)
+            b.cone(q, q + (p - q) * 1.25, r, colour, 'Hode', 4)
+
+    def button(at, out, r, colour, dirt, rough):
+        """En matt knapp med kant og fire hull, og tråden i kryss."""
+        o = vec(*out) / np.linalg.norm(out)
+        side = np.cross(vec(0.12, 0, 1), o); side /= np.linalg.norm(side)
+        up = np.cross(o, side)
+        at = vec(*at)
+        hole = [(sx * 0.24 * r, sz * 0.24 * r) for sx, sz in ((1, 1), (-1, -1), (1, -1), (-1, 1))]
+
+        def shape(p):
+            q = p - at
+            x, y, z = q @ side, q @ o, q @ up
+            far = np.hypot(x, z)
+            chip = 0.006 * (noise(p + rough, 45, 2) > 0.62) * (far > 0.8 * r)
+            d = np.maximum(far - r + chip, np.abs(y - 0.004) - 0.0055)
+            d = np.minimum(d, np.hypot(far - 0.86 * r + chip, y - 0.0085) - 0.0065)
+            for hx, hz in hole:
+                d = np.maximum(d, 0.115 * r - np.hypot(x - hx, z - hz))
+            return d
+
+        def paint(p, n):
+            q = p - at
+            far = np.hypot(q @ side, q @ up) / r
+            c = np.broadcast_to(vec(*colour), (len(p), 3)) * (0.75 + 0.5 * noise(p, 55, 3))[:, None]
+            grime = np.maximum(smooth(0.42, 0.66, noise(p + rough, 26, 3)), smooth(0.06, 0.0, np.abs(far - 0.72)))
+            c = f.mix(c, vec(*dirt), grime * 0.75)
+            return c * (0.55 + 0.45 * np.clip(n @ o, 0, 1))[:, None]
+        reach = r + 0.022
+        b.form(shape, at - reach, at + reach, 0.0032, 620, paint, 'Hode')
+        # Mørkt bak hullene.
+        b.dome(at + o * 0.001, 0.42 * r, vec(0.012, 0.009, 0.008), 'Hode', 0.02, 2, 12, o)
+        for (ax, az), (bx, bz) in ((hole[0], hole[1]), (hole[2], hole[3])):
+            thread([at + side * x + up * z + o * d for x, z, d in ((ax, az, 0.004), (ax * 0.6, az * 0.6, 0.013), (bx * 0.6, bz * 0.6, 0.013), (bx, bz, 0.004))], 0.0034, vec(0.30, 0.22, 0.14))
+
+    # Øynene er to ulike knapper. Den ene er sydd fast, den andre har løsnet og henger i tråden.
+    eye = on(EYE[1][0], EYE[1][2])
+    button(eye + vec(0, -0.003, 0), (0.42, -1, 0.10), 0.050, (0.50, 0.43, 0.30), (0.13, 0.095, 0.06), 0.0)
+    was = on(EYE[-1][0], EYE[-1][2])
+    low = on(EYE[-1][0] - 0.010, EYE[-1][2] - 0.018)
+    button(low + vec(-0.004, -0.020, 0), (-0.36, -1, -0.26), 0.043, (0.115, 0.055, 0.045), (0.035, 0.028, 0.02), 4.0)
+    for k in (-1, 1):
+        thread([was + vec(k * 0.007, 0.004, 0.012), was + vec(k * 0.009 - 0.003, -0.018, 0.004), low + vec(k * 0.010 - 0.004, -0.030, 0.012)])
+    thread([was + vec(0.004, 0.004, 0.016), was + vec(0.020, -0.014, 0.010), was + vec(0.026, -0.016, -0.012)], 0.0026)
+    # Stingene over munnen. De fleste holder, men der sømmen har sprukket, henger bare endene igjen.
+    for i, x in enumerate(np.linspace(-0.112, 0.138, 13)):
+        x = x + r.uniform(-0.004, 0.004)
+        z, wide = line(x), gape(x)
+        lean = r.uniform(-0.010, 0.010)
+        top, end = on(x + lean, z + wide + 0.015, -0.002), on(x - lean, z - wide - 0.015, -0.002)
+        if wide > 0.016 and i % 3:
+            loose = [top, on(x + lean, z + wide + 0.004, 0.005)]
+            loose.append(loose[-1] + vec(r.uniform(-0.012, 0.012), -0.006, -r.uniform(0.014, 0.030)))
+            thread(loose, 0.0028)
+            thread([end, on(x - lean, z - wide - 0.005, 0.005), on(x - lean, z - wide - 0.005, 0.012) + vec(r.uniform(-0.01, 0.01), 0, -0.012)], 0.0028)
+        else:
+            mid = (top + end) / 2 + vec(0, -0.007 - 0.25 * wide, 0)
+            thread([top, mid, end], 0.0034)
+    # Snuten er den samme som før, bare tørr og sprukket.
+    b.form(lambda p: ball(p, (0.002, -0.218, 0.746), (0.028, 0.017, 0.018)) + 0.006 * (noise(p, 70, 2) - 0.5), (-0.04, -0.25, 0.70), (0.045, -0.19, 0.77), 0.005, 160,
+           lambda p, n: f.mix(vec(0.050, 0.036, 0.03), vec(0.17, 0.13, 0.10), smooth(0.4, 0.7, noise(p, 60, 2)) * (n[:, 2] > 0)), 'Hode')
     # Greiner stikker ut av potene som klør.
     for m, side in ((1, 'L'), (-1, 'R')):
         at = vec(*ARM[m][2])

@@ -56,11 +56,13 @@ function bay() {
     quad([p(r0, a, 0), p(r1, a, 0), p(r1, a, z), p(r0, a, z)], none, 0);
     quad([p(r0, b, z), p(r1, b, z), p(r1, b, 0), p(r0, b, 0)], none, 0);
   }
-  // Veggen rundt åpningen ligger på muren bak. Åpningen er to flater: den rette delen og buen.
-  quad([[-WIDE, FOOT, 0.02], [WIDE, FOOT, 0.02], [WIDE, SPRING, 0.02], [-WIDE, SPRING, 0.02]], [0, 0, 0, 0], 1);
+  // Muren rundt åpningen, så lyset fra faklene faller på den.
+  quad([[0, 0, 0.012], [0, 0, 0.012], [0, HIGH, 0.012], [0, HIGH, 0.012]], [-1, 1, 1, -1], 0);
+  // Åpningen er to flater: den rette delen og buen.
+  quad([[-WIDE, FOOT, 0.035], [WIDE, FOOT, 0.035], [WIDE, SPRING, 0.035], [-WIDE, SPRING, 0.035]], [0, 0, 0, 0], 1);
   for (let i = 0; i < 10; i += 2) {
-    const p = (k) => [Math.cos((k / 10) * Math.PI) * WIDE, SPRING + Math.sin((k / 10) * Math.PI) * WIDE, 0.02];
-    quad([[0, SPRING, 0.02], p(i), p(i + 1), p(i + 2)], [0, 0, 0, 0], 1);
+    const p = (k) => [Math.cos((k / 10) * Math.PI) * WIDE, SPRING + Math.sin((k / 10) * Math.PI) * WIDE, 0.035];
+    quad([[0, SPRING, 0.035], p(i), p(i + 1), p(i + 2)], [0, 0, 0, 0], 1);
   }
   // Holderen til fakkelen: en arm og en skål, på pilaren til høyre.
   box(-0.035, 0.035, TORCH.up - 0.42, TORCH.up - 0.35, TORCH.out, 1, 1, 2, 0.15);
@@ -75,19 +77,22 @@ function bay() {
   return g;
 }
 
+// Brenner det en lampe i gangen bak faget med dette tallet? Det samme som lit i shaderen, med god margin.
+export const glows = (seed) => { const n = Math.sin(seed * 91.7) * 437.5, h = n - Math.floor(n); return h > 0.5 && h < 0.95; };
+
 // bays er { x, y, z, inward: [x, z], half, torches: [venstre, høyre], seed }. stone er bildet av steinen, og breaking når illusjonen ryker.
 export function gallery(bays, stone, uBreak) {
   const g = bay();
   const add = (name, list, size) => g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(list), size));
   add('foot', bays.flatMap((b) => [b.x, b.y, b.z, b.seed]), 4);
   add('way', bays.flatMap((b) => [...b.inward, b.half]), 3);
-  add('torch', bays.flatMap((b) => b.torches.map(Number)), 2);
+  add('torch', bays.flatMap((b) => [...b.torches.map(Number), b.pan]), 3);
   g.instanceCount = bays.length;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...look.shared, uStone: { value: stone }, uBreak },
     vertexShader: /* glsl */`
-      attribute float edge, part; attribute vec4 foot; attribute vec3 way; attribute vec2 torch;
-      varying vec3 vAt, vN, vEye, vWorld; varying vec2 vTorch; varying float vPart, vSeed, vHalf;
+      attribute float edge, part; attribute vec4 foot; attribute vec3 way; attribute vec3 torch;
+      varying vec3 vAt, vN, vEye, vWorld; varying vec3 vTorch; varying float vPart, vSeed, vHalf;
       void main() {
         vec3 p = position; p.x += edge * way.z;
         vec3 in_ = vec3(way.x, 0.0, way.y), right = vec3(way.y, 0.0, -way.x);
@@ -100,7 +105,7 @@ export function gallery(bays, stone, uBreak) {
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uStone, uNoise; uniform vec4 uLevels; uniform float uBreak;
-      varying vec3 vAt, vN, vEye, vWorld; varying vec2 vTorch; varying float vPart, vSeed, vHalf;
+      varying vec3 vAt, vN, vEye, vWorld; varying vec3 vTorch; varying float vPart, vSeed, vHalf;
       ${look.FINISH}
       float hash(float n) { return fract(sin(n * 91.7) * 437.5); }
       const vec3 FIRE = vec3(1.0, 0.42, 0.1);
@@ -111,6 +116,11 @@ export function gallery(bays, stone, uBreak) {
           vec3 d = vec3(i == 0 ? -vHalf : vHalf, ${(TORCH.up + 0.1).toFixed(2)}, ${TORCH.out.toFixed(2)}) - p;
           float far = length(d);
           sum += (i == 0 ? vTorch.x : vTorch.y) * max(0.0, 0.12 + dot(d / far, n)) * pow(max(0.0, 1.0 - far / 4.6), 2.0) / (far * far + 0.22);
+        }
+        // Ildkaret foran kolossen, som står midt på de skrå sidene. Den store kroppen skygger for det som er rett bak.
+        if (vTorch.z < 90.0) {
+          vec3 d = vec3(vTorch.z, 0.1, 2.75) - p; float far = length(d);
+          sum += 5.0 * max(0.0, 0.1 + dot(d / far, n)) * pow(max(0.0, 1.0 - far / 7.0), 2.0) / (far * far * 0.6 + 2.0) * smoothstep(1.1, 2.3, abs(p.x - vTorch.z));
         }
         return sum * uLevels.w;
       }
@@ -160,6 +170,7 @@ export function gallery(bays, stone, uBreak) {
             c *= 1.0 - 0.6 * mine * smoothstep(0.45, 0.05, abs(soot.x)) * smoothstep(-0.7, 0.2, soot.y) * smoothstep(1.7, 0.5, soot.y);
           }
           float shade = 0.55 + 0.45 * smoothstep(0.0, 0.12, vAt.z); // mørkere inn mot muren
+          if (vTorch.z < 90.0) shade *= 1.0 - 0.6 * smoothstep(3.0, 1.0, abs(vAt.x - vTorch.z)); // skyggen bak kolossen
           vec3 cold = vec3(0.05, 0.07, 0.085) * (1.0 + 0.7 * n.y + 0.35 * n.x) * 1.5;
           c *= (cold + FIRE * torches(vAt, n) * 1.6) * shade;
         }
@@ -176,24 +187,5 @@ export function gallery(bays, stone, uBreak) {
       }`,
   }));
   mesh.frustumCulled = false;
-  return mesh;
-}
-
-// Det varme skjæret fra faklene på muren bak. Det legges oppå steinen.
-export function glows(spots) {
-  const mesh = look.billboards(spots.map(({ x, y, z, inward }) => ({ place: [x, y, z, 0], size: [5.6, 5], tint: [...inward, 0, 0] })), new THREE.ShaderMaterial({
-    uniforms: look.shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: 'attribute vec4 place, tint; attribute vec2 size; varying vec2 vUv; varying vec3 vWorld; void main() { vUv = uv * 2.0 - 1.0; vWorld = place.xyz + vec3(tint.y, 0.0, -tint.x) * position.x * size.x + vec3(0.0, position.y * size.y, 0.0); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }',
-    fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform vec4 uLevels; varying vec2 vUv; varying vec3 vWorld;
-      ${look.FINISH}
-      void main() {
-        float r = length(vUv);
-        float far = max(0.0, 1.0 - r);
-        float grit = 0.55 + 0.7 * texture2D(uNoise, vec2(vWorld.x + vWorld.z, vWorld.y) * 0.4).r;
-        gl_FragColor = vec4(vec3(1.0, 0.42, 0.12) * far * far * far * 0.4 * grit * uLevels.w * (1.0 - fogAmount(distance(vWorld, cameraPosition))), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  }));
   return mesh;
 }

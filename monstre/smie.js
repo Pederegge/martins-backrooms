@@ -95,10 +95,17 @@ export function block(w, h, d, cut = 0.008) {
 export const turned = (rows, parts = 20) => new THREE.LatheGeometry(rows.map(([r, y]) => new THREE.Vector2(r, y)), rough ? Math.max(8, parts >> 1) : parts);
 
 // wake er hvor sterkt det som lyser, gjør det. six er lyset på den som holder det (uSix i figur.js), så våpenet er like mørkt som hånden. Uten er det fullt lys.
-export const paint = ({ wake = 0.7, six = null } = {}) => new THREE.ShaderMaterial({
-  uniforms: { ...MIRROR_UNIFORMS, uWake: { value: wake }, ...(six && { uSix: six }) }, side: THREE.DoubleSide, defines: six ? { SIX: 1 } : {},
-  vertexShader: `attribute vec3 tint; attribute float gloss; varying vec3 vTint, vAt, vN, vWorld; varying float vGloss;
-    void main() { vTint = tint; vGloss = gloss; vAt = position; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+// Med at husker hvert punkt hvor det sto før delen ble flyttet, så slitasjen ligger i ro når flere deler er sydd sammen.
+export const paint = ({ wake = 0.7, six = null, at = false } = {}) => new THREE.ShaderMaterial({
+  uniforms: { ...MIRROR_UNIFORMS, uWake: { value: wake }, ...(six && { uSix: six }) }, side: THREE.DoubleSide, defines: { ...(six && { SIX: 1 }), ...(at && { AT: 1 }) },
+  vertexShader: `
+    #ifdef AT
+      attribute vec3 at;
+    #else
+      #define at position
+    #endif
+    attribute vec3 tint; attribute float gloss; varying vec3 vTint, vAt, vN, vWorld; varying float vGloss;
+    void main() { vTint = tint; vGloss = gloss; vAt = at; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */`
     uniform float uWake;
     #ifdef SIX

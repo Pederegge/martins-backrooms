@@ -7,7 +7,7 @@ import { chosenApe } from '../monstre/valgt.js';
 import { Chimp, loadApes } from './ape.js';
 import { swordLook } from '../monstre/sverdpynt.js';
 import { dressPet, undressPet } from './dyrepynt.js';
-import { petKind, petOwned, petWear, sizeOf } from './dyret.js';
+import { formOf, petKind, petOwned, petWear, sizeOf } from './dyret.js';
 import { loadKind, plainPet } from './dyrevenn.js';
 import { FIGURES, choose } from './figurer.js';
 import { HandTrail } from './haandspor.js';
@@ -33,6 +33,7 @@ import { WORLDS } from './skjult.js';
 import { SLOTS, STYLE, keepLook, looks, restyle, roleOf, styled } from './stil.js';
 import { myLook } from './miniklone.js';
 import { Parade } from './moteshow.js';
+import { Poser, handAt } from './poseringer.js';
 import { MONO } from './teknikk.js';
 import { GOODS, PETSTUFF, furOf, goodOf, metalOf, partsIn } from './varer.js';
 
@@ -148,7 +149,7 @@ class Board {
 export class ShopRoom {
   // done kalles når du går ut igjen.
   constructor(game, done = () => {}) {
-    Object.assign(this, { game, done, row: 'suit', page: 0, filter: 'all', pick: null, tries: {}, past: [], turn: 0.42, push: 0, spin: 0, party: 0, dance: 0, beat: 0, arrive: 3, cheering: 0, dip: 0, time: 0, power: 0, inside: false, saving: false, sure: null, word: '', wordLeft: 0, open: true, chosen: false, stirred: true, held: { fire: true, back: true, stick: true } });
+    Object.assign(this, { game, done, row: 'suit', page: 0, filter: 'all', pick: null, tries: {}, past: [], turn: 0.42, push: 0, spin: 0, party: 0, dance: 0, beat: 0, arrive: 3, dip: 0, time: 0, power: 0, inside: false, saving: false, sure: null, word: '', wordLeft: 0, open: true, chosen: false, stirred: true, held: { fire: true, back: true, stick: true } });
     this.feeling = game.feeling;
     this.trip = game.trip = { kind: 'slutt', time: 0, moved: true, speed: 0 };
     this.root = new THREE.Group();
@@ -204,7 +205,8 @@ export class ShopRoom {
     this.shade = shade;
     this.show.add(this.disc, shade, this.beam);
     this.root.add(this.show);
-    this.walk = new Catwalk(this.show, this.people);
+    this.walk = new Catwalk(this.show);
+    this.poser = new Poser();
   }
 
   // Setter alt på plass foran deg. På skjerm etter størrelsen på bildet, i brillene i en bue rundt deg.
@@ -243,12 +245,11 @@ export class ShopRoom {
       camera.rotation.x = 0;
       camera.rotation.y = this.facing - game.body.rotation.y;
     }
-    for (const b of Object.values(boards)) b.mesh.material.depthTest = this.vr; // på skjerm skal ingen på benkene stikke fram foran tavlene
+    for (const b of Object.values(boards)) b.mesh.material.depthTest = this.vr; // på skjerm skal ingen kameraer stikke fram foran tavlene
     show.scale.setScalar(this.size);
     root.updateMatrixWorld(true);
     this.spot = show.getWorldPosition(V());
     this.leaves.face(this.facing + Math.PI);
-    this.walk.seat();
     this.stirred = true;
   }
 
@@ -389,13 +390,14 @@ export class ShopRoom {
   // Henter dyret til scenen når raden er framme. Den lille klonen har klærne dine, og hentes på nytt når de er byttet.
   async fetchPet() {
     const { kind } = this;
-    const want = kind === 'klone' ? `${kind} ${JSON.stringify(myLook())}` : kind;
+    const form = formOf(kind);
+    const want = kind === 'klone' ? `${kind} ${JSON.stringify(myLook())}` : `${kind}${form}`;
     if (!kind || this.petWant === want) return;
     this.petWant = want;
-    const file = await loadKind(kind);
+    const file = await loadKind(kind, undefined, form);
     if (this.gone || this.petWant !== want) return;
     this.dropPet();
-    this.pet = plainPet(file, kind, this.game.figureLight ?? this.game.world.light, this.people, { x: this.spot.x, z: this.spot.z, ground: this.spot.y });
+    this.pet = plainPet(file, kind, this.game.figureLight ?? this.game.world.light, this.people, { x: this.spot.x, z: this.spot.z, ground: this.spot.y, form });
     this.game.cold = true;
   }
 
@@ -420,19 +422,12 @@ export class ShopRoom {
     if (glad && pet.hop > 0.7) pet.jump();
     const s = 1 - this.spin;
     const heading = this.facing + this.turn + 2 * Math.PI * (this.spin ? s * s * (3 - 2 * s) : 0);
-    Object.assign(pet, { x: spot.x, z: spot.z, ground: spot.y, heading, size: (PET_HIGH / pet.own.crown[0]) * (0.85 + 0.15 * sizeOf(pet.kind) / 1.18) * size });
+    Object.assign(pet, { x: spot.x, z: spot.z, ground: spot.y, heading, size: (PET_HIGH / pet.own.crown[0]) * (0.85 + 0.15 * Math.min(1.5, sizeOf(pet.kind) / 1.18)) * size });
     Object.assign(pet.last, { x: spot.x, z: spot.z, heading }); // scenen snurrer, dyret går ikke
     const away = Math.abs(Math.atan2(Math.sin(this.turn), Math.cos(this.turn))) > 1.4;
     pet.update(delta, game.head, { pose: 'stand', look: this.spin || away ? null : game.head, happy: glad ? 1 : 0.6 });
     limelight(pet.figure, spot, at.set(Math.sin(this.facing), 0, Math.cos(this.facing)), 1, this.power, spot.y + 1.7 * size);
     return true;
-  }
-
-  // Publikum klapper litt. Lyden er lav, for den kommer ofte.
-  cheer() {
-    this.cheering = 1.8;
-    const { sound } = this.game;
-    for (const s of [-1, 1]) sound?.from?.('klapp-2', this.show.localToWorld(at.set(1.4 * s, -0.4, -0.8 - 0.6 * s)).toArray(), { level: 0.5, rate: 0.95 + 0.1 * Math.random(), reach: 2 });
   }
 
   // Showet: menyene går bort, og apene kommer fram én og én. Se moteshow.js.
@@ -447,7 +442,7 @@ export class ShopRoom {
     this.twin.root.visible = true;
     this.parade = new Parade(this);
     this.place();
-    this.walk.shoot(2);
+    this.walk.shower(4);
   }
 
   // Tilbake til hylla, med det du så, hvis du vil prøve det.
@@ -465,7 +460,6 @@ export class ShopRoom {
     this.go(look.row);
     this.pick = thingsIn(look.row).find((t) => t.id === look.id) ?? this.pick;
     [this.spin, this.page] = [1, Math.max(0, Math.floor(this.shelf.findIndex((t) => t.id === look.id) / (ACROSS * DOWN)))];
-    this.walk.shoot(2);
   }
 
   act(delta) {
@@ -480,21 +474,25 @@ export class ShopRoom {
     const s = 1 - this.spin;
     const glad = this.party > 0;
     const step = this.dance > 0 ? this.beat * 7.2 : 0;
-    const hop = (glad ? 0.09 * Math.abs(Math.sin(this.party * 9)) : step ? 0.05 * Math.abs(Math.sin(step)) : 0) * size;
     // Når du kommer inn, går apen din det siste stykket fram. Velger du noe med en gang, står den der alt.
     this.arrive = Math.max(0, this.arrive - delta * 1.7);
+    // Ellers stiller den seg opp i en ny positur av og til. Viser den hanskene eller sporet, trenger den hendene til det.
+    const idle = !glad && !step && !this.arrive && !this.spin && !alone && this.row !== 'pet' && this.row !== 'hands' && !(this.row === 'trail' && this.now('trail'));
+    const pose = this.poser.update(delta, idle, () => this.walk.shower(5));
+    const hop = (glad ? 0.09 * Math.abs(Math.sin(this.party * 9)) : step ? 0.05 * Math.abs(Math.sin(step)) : this.poser.hop) * size;
     twin.x = spot.x - this.arrive * size * Math.sin(this.facing);
     twin.z = spot.z - this.arrive * size * Math.cos(this.facing);
     twin.root.scale.setScalar(size);
     twin.ground = spot.y + hop;
-    twin.heading = this.facing + this.turn + (step ? 0.45 * Math.sin(step / 2) : 0) + 2 * Math.PI * (this.spin ? s * s * (3 - 2 * s) : 0);
+    twin.heading = this.facing + this.turn + (step ? 0.45 * Math.sin(step / 2) : this.poser.turn) + 2 * Math.PI * (this.spin ? s * s * (3 - 2 * s) : 0);
     const hand = (x, y, z) => twin.spot(x * size, y * size, z * size);
     let hands = null;
     if (glad) hands = { L: hand(0.3, 0.95, 0.12), R: hand(-0.3, 0.95, 0.12) };
     else if (step) hands = { L: hand(0.36, 0.55 + 0.3 * Math.sin(step), 0.22), R: hand(-0.36, 0.55 - 0.3 * Math.sin(step), 0.22) };
     else if (this.row === 'trail' && this.now('trail')) { const w = this.beat * 4.2; hands = { L: hand(0.36 + 0.13 * Math.cos(w), 0.62 + 0.2 * Math.sin(w), 0.2), R: hand(-0.36 - 0.13 * Math.cos(w), 0.62 - 0.2 * Math.sin(w), 0.2) }; }
     else if (this.row === 'hands') hands = this.lone ? { L: hand(0.2, 0.62, 0.42), R: hand(-0.2, 0.62, 0.42) } : { L: hand(0.3, 0.55, 0.24), R: hand(-0.3, 0.55, 0.24) };
-    else if (this.now('blade')) hands = { R: Object.assign(hand(-0.42, 0.42, 0.3), { way: twin.spot(-0.6, -1, 0.4).sub(twin.spot(0, 0, 0)).normalize() }) };
+    else if (this.now('blade')) hands = { ...(pose && { L: handAt(twin, pose.L, size) }), R: Object.assign(hand(-0.42, 0.42, 0.3), { way: twin.spot(-0.6, -1, 0.4).sub(twin.spot(0, 0, 0)).normalize() }) };
+    else if (pose) hands = { L: handAt(twin, pose.L, size), R: handAt(twin, pose.R, size) };
     const away = Math.abs(Math.atan2(Math.sin(this.turn), Math.cos(this.turn))) > 1.4;
     twin.update(delta, game.head, { moving: this.arrive > 0, look: this.spin || step || away ? null : game.head, hands, mood: glad || step ? 'laugh' : 'happy' });
     twin.figure.bones.Hode?.scale.setScalar(twin.headed ?? 1);
@@ -610,7 +608,6 @@ export class ShopRoom {
     if (t.free) { delete this.tries[this.row]; if (this.row === 'ape') choose(this.game, t.id); else restyle({ [this.row]: t.id }); } else if (this.row === 'set') for (const g of parts(t.id)) this.on(g.slot, thingsIn(g.slot).find((one) => one.id === g.id));
     else this.on(this.slotOf(t), t);
     if (!['fur', 'paint', 'head', 'role'].includes(this.row)) this.spin = 1;
-    this.walk.shoot(1);
   }
 
   on(row, t) {
@@ -648,8 +645,7 @@ export class ShopRoom {
     for (const g of this.row === 'set' ? parts(pick.id) : [pick.good]) this.on(g.slot, thingsIn(g.slot).find((t) => t.id === g.id));
     [this.party, this.spin] = [NEW, 1];
     this.tell('It is yours forever!', 4);
-    this.walk.shoot(3);
-    this.cheer();
+    this.walk.shower(6);
     game.sound.once('jubel');
     game.sound.once('sjimp-glad');
     game.shudder?.(0.7, 220);
@@ -993,10 +989,9 @@ export class ShopRoom {
     if (this.wordLeft > 0 && (this.wordLeft -= delta) <= 0) this.stirred = true;
     if (this.sure && (this.sure.left -= delta) <= 0) { this.sure = null; this.stirred = true; }
     if (this.stirred) { this.stirred = false; this.draw(); }
-    this.cheering = Math.max(0, this.cheering - delta);
     const { parade } = this;
     this.shade.visible = parade ? parade.walkers.some((w) => w.z > -0.4) : this.arrive < 0.4;
-    this.walk.update(delta, game.head, { power: this.power, show: parade ? 1 : 0, feet: parade?.feet ?? (this.arrive > 0.4 ? [{ x: 0, z: -this.arrive, much: 1 }] : []), open: parade?.open ?? 0, cheer: this.cheering > 0, busy: Boolean(parade) && !parade.still, quiet: Boolean(parade?.still) });
+    this.walk.update(delta, game.head, { power: this.power, show: parade ? 1 : 0, feet: parade?.feet ?? (this.arrive > 0.4 ? [{ x: 0, z: -this.arrive, much: 1 }] : []), open: parade?.open ?? 0, busy: Boolean(parade) && !parade.still, quiet: Boolean(parade?.still) });
     this.frame();
   }
 

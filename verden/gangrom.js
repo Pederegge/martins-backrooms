@@ -4,11 +4,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { CELL, HEIGHT, cellIndex } from './bane.js';
 import * as look from './flater.js';
+import { forms as shapes, rays } from './gangformer.js';
 import { dressShip } from './innredning.js';
 import { Furniture } from './moebler.js';
 import { picture } from './ruinlys.js';
 import { stepsFrom } from './steder.js';
 import { placeBelongings } from './stueting.js';
+import { RICH } from './svake.js';
 
 const HALF = 0.1;       // halve tykkelsen på veggen
 const LINTEL = 2.32;    // så høyt er det under bjelken i en åpning
@@ -126,7 +128,7 @@ async function load(set, from, renderer) {
 
 const steps = (from, to, most) => { const n = Math.max(1, Math.ceil((to - from) / most)); return Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n); };
 
-// En boks fra a til b med lys på alle sidene. faces er sidene som tegnes: x, X, y, Y, z og Z.
+// En boks fra a til b med lys på alle sidene. faces er sidene som tegnes: x, X, y, Y, z og Z. dark er et tall, eller regnes ut fra høyden.
 function box(parts, material, a, b, { size = 2, faces = 'xXyYzZ', dark = 1 } = {}) {
   const part = parts.get(material, Math.floor((a[0] + b[0]) / 2 / CELL), Math.floor((a[2] + b[2]) / 2 / CELL));
   for (const [i, face] of [...'xXyYzZ'].entries()) {
@@ -137,7 +139,7 @@ function box(parts, material, a, b, { size = 2, faces = 'xXyYzZ', dark = 1 } = {
     const at = (u, v, out = 0) => { const r = [0, 0, 0]; r[axis] = (plus ? b : a)[axis] + (plus ? out : -out); r[p] = u; r[q] = v; return r; };
     const normal = [0, 0, 0];
     normal[axis] = plus ? 1 : -1;
-    parts.sheet(part, steps(a[p], b[p], 0.7), steps(a[q], b[q], 0.7), (axis === 2) !== Boolean(plus), (u, v) => at(u, v), (u, v) => [u / size, v / size], (u, v) => at(u, v, 0.08), normal, () => dark);
+    parts.sheet(part, steps(a[p], b[p], 0.7), steps(a[q], b[q], 0.7), (axis === 2) !== Boolean(plus), (u, v) => at(u, v), (u, v) => [u / size, v / size], (u, v) => at(u, v, 0.08), normal, axis !== 1 && dark.call ? (u, v) => dark(v) : () => (dark.call ? dark(a[1]) : dark));
   }
 }
 
@@ -191,6 +193,7 @@ function roofs(parts, bane) {
       box(parts, ROOMS[bane.floorAt(x, y)].post, [cx - w, HEIGHT - 0.06, cz - d], [cx + w, HEIGHT + 0.14, cz + d]);
     }
   }
+  return open;
 }
 
 // Karmer i åpningene. Der åpningen er én rute bred, ligger det en bjelke over.
@@ -274,8 +277,10 @@ function drawn() {
   cell('hand', () => { pen.fillStyle = '#fff'; pen.globalAlpha = 0.85; pen.beginPath(); pen.ellipse(128, 164, 40, 46, 0, 0, 7); pen.fill(); for (const [x, y, a, l] of [[84, 98, -0.35, 40], [112, 78, -0.1, 48], [142, 78, 0.08, 48], [170, 96, 0.3, 42], [188, 158, 1.05, 32]]) { pen.beginPath(); pen.ellipse(x, y, 12, l, a, 0, 7); pen.fill(); } pen.globalAlpha = 1; pen.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { pen.globalAlpha = 0.6 * roll(i + 7); pen.beginPath(); pen.arc(256 * roll(i), 256 * roll(i + 0.5), 1 + 4 * roll(i + 0.2), 0, 7); pen.fill(); } });
   const blob = (seed, many, soft) => { for (let i = 0; i < many; i++) { const [x, y, r] = [128 + 70 * (roll(i + seed) - 0.5) * 1.4, 128 + 70 * (roll(i * 2 + seed) - 0.5) * 1.4, 22 + 46 * roll(i * 3 + seed)]; const g = pen.createRadialGradient(x, y, r * soft, x, y, r); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); pen.fillStyle = g; pen.fillRect(0, 0, 256, 256); } };
   cell('flekk', () => blob(2, 14, 0.1));
-  cell('dam', () => blob(31, 16, 0.75));
-  cell('lop', () => { for (let i = 0; i < 9; i++) { const x = 24 + i * 25 + 10 * roll(i); const l = 90 + 150 * roll(i + 4); const g = pen.createLinearGradient(0, 0, 0, l); g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); pen.fillStyle = g; pen.fillRect(x, 0, 5 + 14 * roll(i + 2), l); } });
+  // Sprut rundt en ujevn flekk, så den ikke ser ut som skyggen av noe.
+  cell('dam', () => { blob(31, 9, 0.75); for (let i = 0; i < 46; i++) { const [a, d] = [roll(i + 60) * 6.28, 52 + 66 * roll(i + 90)]; pen.fillStyle = `rgba(255,255,255,${0.35 + 0.4 * roll(i + 7)})`; pen.beginPath(); pen.ellipse(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 1.5 + 6 * roll(i + 30) ** 3 * 2, 1.5 + 4 * roll(i + 31) ** 2, a, 0, 7); pen.fill(); } });
+  // Det renner fra taket: ujevnt øverst, og noen renner er mye lengre enn andre.
+  cell('lop', () => { for (let i = 0; i < 26; i++) { const x = 8 + i * 9 + 8 * roll(i); const l = (i % 4 ? 30 + 90 * roll(i + 4) : 110 + 135 * roll(i + 4)) * (0.45 + 0.55 * Math.sin((x / 256) * Math.PI)); const wide = i % 4 ? 12 + 16 * roll(i + 2) : 4 + 7 * roll(i + 2); for (const [w, a] of [[wide, 0.28], [wide * 0.5, 0.35]]) { const g = pen.createLinearGradient(0, 0, 0, l); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.55, `rgba(255,255,255,${a * 0.7})`); g.addColorStop(1, 'rgba(255,255,255,0)'); pen.fillStyle = g; pen.beginPath(); pen.ellipse(x, 0, w / 2, l, 0, 0, 7); pen.fill(); } } });
   cell('blad', () => { for (let i = 0; i < 4; i++) { pen.save(); pen.translate(60 + 45 * i, 70 + 110 * roll(i + 1)); pen.rotate(roll(i) * 6); pen.fillStyle = `rgba(255,255,255,${0.75 + 0.2 * roll(i)})`; pen.fillRect(-26, -34, 52, 68); pen.fillStyle = 'rgba(120,120,120,.9)'; for (let l = 0; l < 6; l++) pen.fillRect(-19, -26 + l * 9, 24 + 14 * roll(i + l), 2.5); pen.restore(); } });
   atlas = new THREE.CanvasTexture(canvas);
   atlas.anisotropy = 4;
@@ -368,12 +373,12 @@ function traces(parts, bane) {
       if (r < 0.3) onWall('klor', x, y, side, { along, up: 1.25, wide: 0.75, high: 1, flip: r < 0.15, colour: [0.02, 0.015, 0.01, 0.9] });
       else if (r < 0.45) onWall('streker', x, y, side, { along, up: 1.0, wide: 0.7, colour: here === 1 ? [0.1, 0.07, 0.04, 0.9] : [0.75, 0.75, 0.7, 0.8] });
       else if (r < 0.62) for (const k of [0, 1]) onWall('hand', x, y, side, { along: along + k * 0.32, up: 1.0 + 0.16 * k, wide: 0.24, high: 0.26, flip: k === 0, colour: [0.24, 0.15, 0.06, 0.85] });
-      else onWall('lop', x, y, side, { along: 1, up: 1.75, wide: 1.5, high: 1.7, colour: DIRT });
+      else onWall('lop', x, y, side, { along: 1, up: 1.9, wide: 1.1 + 0.8 * roll(n + 0.9), high: 1.6, flip: r > 0.8, colour: DIRT });
     }
     if (wet) continue;
     const g = roll(n + 0.7);
-    if (g < 0.12) onFloor('dam', x, y, 1.7, g * 60, [DIRT[0] * 0.4, DIRT[1] * 0.4, DIRT[2] * 0.4, 0.75]);
-    else if (g < 0.24) onFloor('flekk', x, y, 1.9, g * 60, DIRT);
+    if (g < 0.12) onFloor('dam', x, y, 1.7, g * 60, [DIRT[0] * 0.4, DIRT[1] * 0.4, DIRT[2] * 0.4, 0.5]);
+    else if (g < 0.24) onFloor('flekk', x, y, 1.9, g * 60, [...DIRT.slice(0, 3), DIRT[3] * 0.55]);
     else if (g < 0.32 && here !== 4) onFloor('blad', x, y, 1.3, g * 60, [0.75, 0.72, 0.6, 1]);
   }
   return new Float32Array(tint);
@@ -387,8 +392,9 @@ async function build(bane, { parts, into, set, renderer }) {
   if (room) {
     const kinds = [...new Set(belongings.map((o) => o.from))];
     if ([...bane.floor].includes(1)) await load(set, ROOMS[1].from, renderer); // taket hører med dit
-    roofs(parts, bane);
+    const { seed, tall } = bane.dressed, open = roofs(parts, bane);
     frames(parts, bane);
+    if (RICH) { shapes(parts, bane, { open, tall, box, seed }); const light = rays(bane, { open, tall, seed }); if (light) out.push(light); }
     if (room.pipes) pipes(parts, bane, 'wall4', room.pipes);
     for (const from of kinds) out.push(placeBelongings(parts, bane, await load(set, from, renderer), belongings.filter((o) => o.from === from), from));
   }

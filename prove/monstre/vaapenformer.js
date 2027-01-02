@@ -2,6 +2,7 @@
 // Du ser dem i hendene til vennene og botene og når de ligger og venter. Din egen hammer og bazooka er også laget her.
 import * as THREE from 'three';
 import { BRIGHT, Craft, DULL, FEATHER, GOLD, LEATHER, LIGHT, PAINT, PALE, SMOOTH, STEEL, WOOD, block, coarse, leaf, ring, turned } from './smie.js';
+import { crossbar, outline } from './storsverd.js';
 
 const [IRON, DARK, RED, OLIVE, BRASS, CREAM, STRAP] = [[0.42, 0.44, 0.48], [0.13, 0.135, 0.15], [0.5, 0.06, 0.03], [0.115, 0.15, 0.055], [0.85, 0.55, 0.2], [0.72, 0.62, 0.44], [0.22, 0.12, 0.065]];
 const RUST = [0.36, 0.15, 0.065];
@@ -33,29 +34,29 @@ export function hammerCraft(k) {
   k.put(BRIGHT, turned([[0.03, -0.13], [0.052, -0.145], [0.052, -0.165], [0.03, -0.185], [0, -0.19]], 14), IRON);
 }
 
-// Sverdet står med spissen opp og neven i origo. Det ligner det i arenaen, uten skriften og delene.
+// Sverdet står med spissen opp og neven i origo. Det har samme omriss som ditt eget i storsverd.js, men er lett nok til at mange kan ha det.
 export function swordCraft(k) {
   const position = [];
-  const rows = [[0.034, 0.02], [0.036, 0.1], [0.032, 0.3], [0.031, 0.55], [0.029, 0.68], [0.019, 0.745], [0, 0.79]];
-  // Tverrsnittet: eggen, slipet inn mot midten, og en renne.
-  const cut = [[1, 0], [0.62, 0.0058], [0.26, 0.0068], [0.12, 0.004], [0, 0.0036]];
+  const rows = [0, 0.1, 0.125, 0.15, 0.34, 0.6, 0.74, 0.85, 0.94, 1].map((y) => [outline(y), 0.02 + 0.77 * y]);
+  const cut = [[1, 0], [0.58, 0.0072], [0, 0.0084]];
   for (const z of [-1, 1]) for (const x of [-1, 1]) for (let i = 1; i < rows.length; i++) for (let c = 1; c < cut.length; c++) {
-    const at = ([w, y], [u, t]) => [x * u * w, y, z * t * Math.min(1, w / 0.024)];
+    const at = ([w, y], [u, t]) => [x * u * w, y, z * t * Math.min(1, w / 0.02)];
     const [p, q, r, s] = [at(rows[i - 1], cut[c - 1]), at(rows[i - 1], cut[c]), at(rows[i], cut[c]), at(rows[i], cut[c - 1])];
     position.push(...(x * z > 0 ? [p, r, q, p, s, r] : [p, q, r, p, r, s]).flat());
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.computeVertexNormals();
-  k.put(BRIGHT, g, [0.74, 0.77, 0.8]);
-  for (const s of [-1, 1]) {
-    k.put(BRIGHT, turned([[0.012, 0], [0.0105, 0.05], [0.014, 0.075], [0.0105, 0.082], [0.019, 0.1], [0.019, 0.112], [0, 0.118]], 10), GOLD, { turn: [0, 0, -s * PI / 2 - s * -0.14] });
-    for (const z of [-1, 1]) k.put(BRIGHT, leaf(0.13, 0.014, 0.003, 0), GOLD, { at: [s * 0.017, 0.015, z * 0.008], turn: [0, 0, -s * 0.09] });
+  k.put(BRIGHT, g, [0.62, 0.65, 0.7]);
+  crossbar(k, [0.26, 0.265, 0.3], [0.36, 0.37, 0.41], { size: [0.84, 0.86], y: 0 });
+  for (const z of [-1, 1]) {
+    k.put(LIGHT, block(0.006, 0.4, 0.002, 0.0008), PLASMA, { at: [0, 0.33, z * 0.0085] });
+    k.put(LIGHT, new THREE.OctahedronGeometry(0.011, 0), PLASMA, { at: [0, 0, z * 0.016], size: [1, 1.7, 0.6] });
   }
-  k.put(BRIGHT, new THREE.CylinderGeometry(0.026, 0.026, 0.034, 12).rotateX(PI / 2), GOLD);
-  for (const z of [-1, 1]) k.put(LIGHT, new THREE.SphereGeometry(0.014, 10, 6), PLASMA, { at: [0, 0, z * 0.017], size: [1, 1, 0.5] });
-  k.put(DULL, turned(Array.from({ length: 19 }, (_, i) => [0.0145 + 0.0024 * Math.abs(Math.sin(i * PI / 3)), -0.16 + i * 0.0082]), 10), LEATHER);
-  k.put(BRIGHT, turned([[0.014, -0.158], [0.02, -0.164], [0.02, -0.17], [0.013, -0.176], [0.027, -0.192], [0.027, -0.206], [0.012, -0.222], [0, -0.224]], 12), GOLD);
+  k.put(BRIGHT, block(0.04, 0.062, 0.03, 0.007), DARK);
+  k.put(DULL, turned([[0.0145, -0.165], [0.0165, -0.09], [0.0145, -0.02]], 10), LEATHER);
+  k.put(BRIGHT, turned([[0.0145, -0.163], [0.02, -0.172], [0.012, -0.182]], 8), BRASS);
+  k.put(LIGHT, new THREE.OctahedronGeometry(0.013, 0), PLASMA, { at: [0, -0.196, 0], size: [1, 1.5, 1] });
 }
 
 // Jernrøret står med neven i origo og den tunge enden opp. Det er revet løs fra en vegg: et rustent rør med koblinger og et rødt kranhjul, og et knekk i enden.
@@ -173,7 +174,9 @@ export function launcherCraft(k) {
   k.put(PAINT, eye([[0.021, 0.055], [0.026, 0.06], [0.026, 0.09], [0.019, 0.1], [0.019, 0.17], [0.03, 0.2], [0.03, 0.25]]), DARK);
   k.put(BRIGHT, eye([[0.03, 0.238], [0.0335, 0.241], [0.0335, 0.254], [0.027, 0.256]]), BRASS);
   k.put(BRIGHT, eye([[0.0265, 0.062], [0.0285, 0.064], [0.0285, 0.076], [0.0265, 0.078]]), BRASS);
-  k.put(LIGHT, new THREE.CircleGeometry(0.0205, 16), [0.008, 0.06, 0.085], { at: [-0.07, 0.222, -0.054] });
+  // Glasset du ser rett på: mørkt langs kanten, dypt blått innover og et gjenskinn øverst.
+  for (const [r, tint, z, x, y] of [[0.0215, [0.002, 0.006, 0.01], 0, 0, 0], [0.0178, [0.003, 0.018, 0.03], 0.0004, 0, 0], [0.0135, [0.006, 0.045, 0.07], 0.0008, 0, -0.0015], [0.0075, [0.02, 0.11, 0.15], 0.0012, 0.001, -0.004]]) k.put(LIGHT, new THREE.CircleGeometry(r, 20), tint, { at: [-0.07 + x, 0.222 + y, -0.054 + z] });
+  k.put(LIGHT, new THREE.RingGeometry(0.0135, 0.0165, 14, 1, 0.9, 1.3), [0.35, 0.5, 0.55], { at: [-0.07, 0.222, -0.0524] });
   k.put(LIGHT, new THREE.CircleGeometry(0.028, 16).rotateY(PI), [0.008, 0.06, 0.085], { at: [-0.07, 0.222, -0.252] });
   for (const z of [-0.12, -0.18]) k.put(BRIGHT, block(0.052, 0.018, 0.018, 0.004), IRON, { at: [-0.05, 0.196, z], turn: [0, 0, -0.5] });
   // Siktet foran: en ring med en prikk.

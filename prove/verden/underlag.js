@@ -1,23 +1,24 @@
 // Lyden av hendene dine. Hva du legger hånden på, bestemmer lyden: teppe, fliser, betong, metall, gress, tre, sand eller grus.
 // Lydene regnes ut her, i flere utgaver av hver, så to tak aldri er helt like.
 import { GRASS, HOUSE, LOBBY, SAND, SHIP } from './bane.js';
+import { load } from './lyd.js';
 
 const MANY = 4; // utgaver av hver lyd
 
-// dump er dunket i bunnen: [tonehøyde, hvor lenge, styrke]. sus er støyen over: [lavest, høyest, hvor lenge, styrke].
+// dump er dunket i bunnen: [tonehøyde, hvor lenge, styrke]. Hold det lavt, ellers høres skrittene ut som slag på et bryst. sus er støyen over: [lavest, høyest, hvor lenge, styrke].
 // toner er det som klinger etter: [tonehøyde, hvor lenge, styrke]. korn er små biter som flytter på seg.
 const KINDS = {
-  teppe: { dump: [95, 0.05, 0.8], sus: [180, 1100, 0.07, 0.55] },
-  flis: { dump: [150, 0.03, 0.5], sus: [900, 5200, 0.035, 0.9], toner: [[1750, 0.03, 0.12], [2600, 0.02, 0.08]] },
-  betong: { dump: [115, 0.045, 0.8], sus: [350, 3000, 0.05, 0.8] },
-  metall: { dump: [92, 0.09, 0.8], sus: [600, 4200, 0.03, 0.6], toner: [[312, 0.22, 0.24], [743, 0.17, 0.16], [1187, 0.11, 0.1], [1960, 0.07, 0.06]] },
-  gress: { dump: [80, 0.04, 0.45], sus: [1500, 6500, 0.06, 0.25], korn: [16, 0.17, 2200, 7000, 0.55] },
-  tre: { dump: [135, 0.06, 0.8], sus: [400, 2600, 0.025, 0.55], toner: [[228, 0.07, 0.4], [412, 0.05, 0.25], [905, 0.03, 0.1]] },
-  sand: { dump: [75, 0.05, 0.5], sus: [900, 4500, 0.12, 0.45], korn: [24, 0.16, 2500, 8000, 0.2] },
-  grus: { dump: [85, 0.05, 0.7], sus: [500, 3200, 0.05, 0.4], korn: [13, 0.18, 1400, 5200, 0.9] },
+  teppe: { dump: [95, 0.04, 0.22], sus: [250, 1500, 0.07, 0.6] },
+  flis: { dump: [150, 0.025, 0.2], sus: [900, 4600, 0.035, 0.8], toner: [[1750, 0.03, 0.12], [2600, 0.02, 0.08]] },
+  betong: { dump: [115, 0.035, 0.24], sus: [400, 3000, 0.05, 0.8] },
+  metall: { dump: [92, 0.06, 0.3], sus: [600, 4200, 0.03, 0.6], toner: [[312, 0.22, 0.24], [743, 0.17, 0.16], [1187, 0.11, 0.1], [1960, 0.07, 0.06]] },
+  gress: { dump: [80, 0.03, 0.06], sus: [500, 2600, 0.055, 0.42], korn: [22, 0.2, 1100, 4800, 0.34] },
+  tre: { dump: [135, 0.04, 0.2], sus: [450, 2600, 0.035, 0.6], toner: [[262, 0.05, 0.22], [431, 0.04, 0.2], [905, 0.025, 0.1]] },
+  sand: { dump: [75, 0.035, 0.08], sus: [900, 4500, 0.12, 0.45], korn: [24, 0.16, 2500, 8000, 0.2] },
+  grus: { dump: [85, 0.035, 0.16], sus: [500, 3200, 0.05, 0.4], korn: [13, 0.18, 1400, 5200, 0.9] },
 };
 const FLOORS = { 1: 'teppe', 2: 'flis', 3: 'betong', 4: 'metall', [SHIP]: 'metall', [GRASS]: 'gress', [HOUSE]: 'tre', [SAND]: 'sand', [LOBBY]: 'flis' };
-const LOUD = { teppe: 0.8, flis: 0.75, betong: 0.85, metall: 0.7, gress: 0.75, tre: 0.8, sand: 0.8, grus: 0.8 };
+const LOUD = { teppe: 0.8, flis: 0.75, betong: 0.85, metall: 0.7, gress: 0.75, tre: 0.8, sand: 0.8, grus: 0.8, bark: 1.5 };
 
 // Hva hånden ligger på. against er 'vegg' eller 'stamme', og uten den er det gulvet.
 export function underlagAt(bane, x, z, against = null) {
@@ -52,9 +53,9 @@ function strike(context, { dump, sus, toner = [], korn }) {
   const off = () => 0.94 + 0.12 * Math.random();
   const add = (n, f) => { for (let i = 0; i < n && i < data.length; i++) data[i] += f(i / rate, i); };
   const deep = dump[0] * off();
-  add(data.length, (t) => dump[2] * Math.sin(2 * Math.PI * deep * t * (1 - 0.8 * t)) * Math.exp(-t / dump[1]) * Math.min(1, t * 900));
+  add(data.length, (t) => dump[2] * Math.sin(2 * Math.PI * deep * t * (1 - 0.8 * t)) * Math.exp(-t / dump[1]) * Math.min(1, t * 260));
   const hiss = noise(rate, long, sus[0], sus[1] * off());
-  add(hiss.length, (t, i) => 2.2 * sus[3] * hiss[i] * Math.exp(-t / sus[2]) * Math.min(1, t * 1500));
+  add(hiss.length, (t, i) => 2.2 * sus[3] * hiss[i] * Math.exp(-t / sus[2]) * Math.min(1, t * 420)); // mykt, som en hånd som legges ned
   for (const [high, last, much] of toner) { const f = high * off(); add(data.length, (t) => much * Math.sin(2 * Math.PI * f * t) * Math.exp(-t / last)); }
   if (korn) {
     const [many, over, low, high, much] = korn;
@@ -84,8 +85,18 @@ export class Underlag {
   ready(kinds) { for (const k of kinds) this.sounds(k); }
 
   sounds(kind) {
+    if (kind === 'bark') return this.bark();
     if (!made.has(kind)) made.set(kind, Array.from({ length: MANY }, () => strike(this.sound.context, KINDS[kind])));
     return made.get(kind);
+  }
+
+  // Stammene i den store jungelen er tatt opp, ikke regnet ut. Til de er hentet, brukes treet.
+  bark() {
+    if (!made.has('bark')) {
+      made.set('bark', null);
+      Promise.all(['', '-2', '-3', '-4'].map((n) => load(this.sound.context, `bark-grep${n}`))).then((list) => made.set('bark', Array.from({ length: MANY }, (_, i) => list[i % 4]))).catch(() => made.delete('bark'));
+    }
+    return made.get('bark') ?? this.sounds('tre');
   }
 
   // Én av lydene til et underlag, og hvor høyt den skal spilles. Til føttene på monstrene.
