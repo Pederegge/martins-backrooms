@@ -15,10 +15,10 @@ const roofAt = (x) => V.low + V.rise * Math.sqrt(Math.max(0, 1 - ((x - V.x) / V.
 const roll = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
 
 export function vault() {
-  return [shell(), light()];
+  return [shell(this.duel?.ropes ?? []), light()]; // this er banen
 }
 
-function shell() {
+function shell(ropes) {
   const P = [], N = [], K = [], I = [];
   const add = (p, n, k) => { P.push(...p); N.push(...n); K.push(...k); return P.length / 3 - 1; };
   const on = (t, in_ = 0) => [V.x - (V.half - in_) * Math.cos(t), V.low + (V.rise - in_) * Math.sin(t)];
@@ -60,6 +60,11 @@ function shell() {
       if (!gone) beam([x, y, z], [x, y, z + ARCH], 0.07);
       else { beam([x, y, z], [x + 0.2, y - 0.7 - roll(k + z), z + 1.7 + roll(k)], 0.07); beam([x, y, z + ARCH], [x - 0.15, y - 1.3 * roll(k * 3 + z), z + ARCH - 1.5], 0.07); }
     }
+  }
+  // Tauene man svinger i, henger i en kjetting helt opp til hvelvet, med en krok nederst
+  for (const { sling: { x, y, z } } of ropes) {
+    const high = roofAt(x) - 0.2; if (high - y < 0.3) continue;
+    beam([x, high, z], [x, y + 0.1, z], 0.03, 4); beam([x, y + 0.2, z], [x, y - 0.12, z], 0.085, 6); beam([x - 0.35, high - 0.05, z], [x + 0.35, high - 0.05, z], 0.09, 4);
   }
   // Kabler og en plate som henger fra kanten
   HOLES.forEach(([hx, hz, rx, rz], h) => {

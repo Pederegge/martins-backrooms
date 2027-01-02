@@ -68,6 +68,7 @@ export function upper(middle) {
   // Utsiden og toppen av ringen der taket var, og gesimsen søylene står på.
   turned([[RING + 0.3, DRUM], [RING + 0.3, LOW - 0.02]], MARBLE); turned([[RING + 0.46, DRUM + 0.14], [RING + 0.46, DRUM - 0.02], [RING + 0.3, DRUM - 0.02]], GOLD);
   turned([[RING - 0.16, DRUM - 0.02], [RING - 0.16, DRUM + 0.14]], MARBLE); turned([[RING, DRUM - 0.02], [RING - 0.16, DRUM - 0.02]], MARBLE); turned([[RING - 0.16, DRUM + 0.14], [RING + 0.46, DRUM + 0.14]].reverse(), MARBLE);
+  turned([[RING + 0.3, LOW - 0.05], [RING - 0.28, LOW - 0.05]], MARBLE); // undersiden av ringen
   // Innsiden av ringen var svart. Den får en frise av marmor mellom to lister av gull.
   turned([[RING - 0.22, LOW - 0.04], [RING - 0.22, DRUM]], MARBLE); turned([[RING - 0.22, LOW - 0.02], [RING - 0.28, LOW + 0.03], [RING - 0.28, LOW + 0.1], [RING - 0.22, LOW + 0.13]], GOLD); turned([[RING - 0.22, DRUM - 0.16], [RING - 0.28, DRUM - 0.12], [RING - 0.28, DRUM - 0.03], [RING - 0.22, DRUM]], GOLD);
   // Søylene

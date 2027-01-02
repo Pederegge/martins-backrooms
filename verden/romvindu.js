@@ -133,7 +133,7 @@ function spill() {
         float in_ = ${GLASS.toFixed(2)} - vWorld.z, x = vWorld.x + in_ * 0.16, soft = 0.1 + in_ * 0.05, bar = 1.0;
         for (int i = 0; i < 5; i++) bar *= 1.0 - 0.85 * smoothstep(0.14 + soft, 0.12, abs(x - uPosts[i]));
         float cross_ = 1.0 - 0.6 * smoothstep(0.3, 0.1, abs(in_ - 6.2));
-        gl_FragColor = vec4(vec3(1.9, 1.1, 0.65) * bar * cross_ * smoothstep(0.1, 0.9, in_) * smoothstep(10.0, 3.0, in_) * smoothstep(0.0, 0.4, vWorld.x - ${X0.toFixed(1)} - 0.15) * smoothstep(0.0, 0.4, ${X1.toFixed(1)} - 0.15 - vWorld.x), 1.0);
+        gl_FragColor = vec4(vec3(0.62, 0.36, 0.2) * bar * cross_ * smoothstep(0.1, 0.9, in_) * smoothstep(10.0, 3.0, in_) * smoothstep(0.0, 0.4, vWorld.x - ${X0.toFixed(1)} - 0.15) * smoothstep(0.0, 0.4, ${X1.toFixed(1)} - 0.15 - vWorld.x), 1.0);
       }`,
   }));
   mesh.renderOrder = 3;

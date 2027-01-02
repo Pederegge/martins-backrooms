@@ -57,6 +57,8 @@ export function cloneHall({ x0, x1, z0, z1, floors = 3, tint = [0.07, 0.5, 0.5] 
   // Dragere og rør under taket
   for (let x = x0 + 1.5; x < x1; x += 3.2) { box(x, top, mz, 0.16, 0.5, z1 - z0); box(x, top + 0.28, mz, 0.5, 0.08, z1 - z0); box(x, top - 0.28, mz, 0.42, 0.07, z1 - z0); }
   for (let z = z0 + 1.2; z < z1; z += 4) box(mx, top + 0.5, z, x1 - x0, 0.3, 0.22);
+  // Over dragerne er det plater, så du ikke ser rett ut i mørket
+  { const q = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => add([x, top + 1.1, z], [0, -1, 0], [x, z, 0])); I.push(q[0], q[1], q[2], q[0], q[2], q[3]); }
   const g = new THREE.BufferGeometry();
   for (const [name, list] of [['position', P], ['normal', N], ['skin', K]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
   g.setIndex(I);
@@ -69,7 +71,7 @@ export function cloneHall({ x0, x1, z0, z1, floors = 3, tint = [0.07, 0.5, 0.5] 
       ${look.FINISH}
       void main() {
         float a = texture2D(uNoise, vSkin.xy * 0.13).r, b = texture2D(uNoise, vSkin.xy * 0.6).g, on = 0.35 + 0.65 * uLevels.x;
-        if (vSkin.z > 2.5) { gl_FragColor = vec4(finish((uTint * 0.75 + 0.1) * on * min(uGain, 1.2), vWorld, vec3(1.0)), 1.0);
+        if (vSkin.z > 2.5) { gl_FragColor = vec4(finish((uTint * 0.4 + 0.03) * on * min(uGain, 1.2), vWorld, vec3(1.0)), 1.0);
           #include <colorspace_fragment>
           return; }
         vec3 n = normalize(vN), c = vec3(0.17, 0.19, 0.205) * (0.6 + 0.8 * b) * mix(1.0, 0.65, smoothstep(0.5, 0.7, a)), eye = normalize(cameraPosition - vWorld);
@@ -104,13 +106,13 @@ export function cloneHall({ x0, x1, z0, z1, floors = 3, tint = [0.07, 0.5, 0.5] 
       // En liten ape som sover med hodet bøyd: kropp, hode, ører, armer inntil og bein trukket opp.
       float ape(vec2 p, float pick) {
         p.y -= 0.07 * sin(uTime * 0.5 + pick * 20.0); p.x += 0.012 * sin(uTime * 0.37 + pick * 9.0);
-        float lean = (pick - 0.5) * 0.28; p.x += (p.y - 0.9) * lean;
+        float turn = (pick - 0.5) * 0.9, other = fract(pick * 7.3), side = step(0.0, p.x) * other; p = vec2(0.0, 0.86) + mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * (p - vec2(0.0, 0.86)) * (0.92 + 0.3 * other);
         float q = abs(p.x), s = ball(p, vec2(0.0, 0.86), vec2(0.215, 0.31));
         vec2 m = vec2(q, p.y);
-        s = join(s, ball(p, vec2(0.02, 1.33), vec2(0.215, 0.195)));
+        s = join(s, ball(p, vec2(0.02 + 0.1 * (other - 0.5), 1.31 - 0.06 * pick), vec2(0.215, 0.195)));
         s = min(s, ball(m, vec2(0.245, 1.35), vec2(0.075, 0.085)));
-        s = join(s, limb(m, vec2(0.19, 1.05), vec2(0.34, 0.76), 0.062)); s = join(s, limb(m, vec2(0.34, 0.76), vec2(0.2, 0.52 + 0.1 * pick), 0.055));
-        s = join(s, limb(m, vec2(0.11, 0.62), vec2(0.25, 0.44), 0.085)); s = join(s, limb(m, vec2(0.25, 0.44), vec2(0.12, 0.25), 0.062));
+        s = join(s, limb(m, vec2(0.19, 1.05), vec2(0.34, 0.76 + 0.3 * side), 0.062)); s = join(s, limb(m, vec2(0.34, 0.76 + 0.3 * side), vec2(0.2, 0.55 + 0.75 * side), 0.055));
+        s = join(s, limb(m, vec2(0.11, 0.62), vec2(0.27 + 0.05 * side, 0.44 + 0.2 * side), 0.085)); s = join(s, limb(m, vec2(0.27 + 0.05 * side, 0.44 + 0.2 * side), vec2(0.12, 0.25 + 0.1 * side), 0.062));
         return s;
       }
       void main() {
@@ -124,7 +126,7 @@ export function cloneHall({ x0, x1, z0, z1, floors = 3, tint = [0.07, 0.5, 0.5] 
         float murk = texture2D(uNoise, vec2(p.x * 0.35 + pick, hit.y * 0.22 - uTime * 0.012)).r;
         vec3 glow = uTint * (0.14 + 1.25 * exp(-hit.y * 1.9) + 0.45 * exp(-(${GLASS.toFixed(2)} - hit.y) * 3.4)) * (0.45 + 1.1 * murk) + vec3(0.1, 0.3, 0.28) * exp(-hit.y * 5.0);
         // Litt form på kroppen: lyst i kanten der væsken lyser gjennom, og mørkt inni
-        float body = smoothstep(0.014, -0.014, s), rim = smoothstep(-0.085, 0.0, s);
+        float body = smoothstep(0.045, -0.03, s) * (0.8 + 0.2 * smoothstep(0.7, 0.3, murk)), rim = smoothstep(-0.085, 0.0, s);
         vec3 skin = uTint * (0.05 + 0.5 * rim * rim) * (0.7 + 0.5 * murk) + vec3(0.03, 0.02, 0.025);
         skin += uTint * 0.3 * smoothstep(0.55, 0.25, p.y) * rim;
         vec3 c = mix(glow, skin, body * smoothstep(-0.05, 0.1, p.y) * smoothstep(${GLASS.toFixed(2)}, 1.9, p.y));
@@ -135,7 +137,7 @@ export function cloneHall({ x0, x1, z0, z1, floors = 3, tint = [0.07, 0.5, 0.5] 
         float face = max(-dot(n, to), 0.0), edge = pow(1.0 - face, 3.0);
         c = c * (0.55 + 0.45 * face) + uTint * edge * 0.8 + vec3(0.55, 0.75, 0.8) * (0.5 * smoothstep(0.05, 0.0, abs(face - 0.62)) * smoothstep(0.1, 0.3, h) * smoothstep(0.95, 0.7, h) * 0.35 + edge * edge * 0.3);
         float on = (0.4 + 0.6 * uLevels.x) * (pick > 0.93 ? 0.35 + 0.65 * step(0.3, fract(uTime * 0.9 + pick * 3.0) * texture2D(uNoise, vec2(uTime * 0.07, pick)).r * 2.0) : 1.0);
-        gl_FragColor = vec4(finish(c * on * min(uGain, 1.3) * 1.15, vWorld, vec3(0.8)), 1.0);
+        gl_FragColor = vec4(finish(c * on * min(uGain, 1.3) * 0.85, vWorld, vec3(0.8)), 1.0);
         #include <colorspace_fragment>
       }`,
   }));

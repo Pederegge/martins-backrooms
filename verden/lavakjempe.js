@@ -57,9 +57,9 @@ export function face(pile) {
     pile.uv.push(p[q] * 0.2, p[q + 1] * 0.2);
     // Mørkt i gropene, lyst på det som stikker fram, og lyset kommer nedenfra.
     const here = look(i, j), round = (look(i - 3, j) + look(i + 3, j) + look(i, j - 3) + look(i, j + 3)) / 4;
-    const nook = Math.min(1.5, Math.max(0.12, 1 + (here - round) * 0.5)), down = Math.max(0, -g.attributes.normal.array[q + 1]);
-    const near = Math.exp(-Math.max(0, mouth(x, y) - 1) * 1.6), k = 0.62 * nook * (0.1 + 0.5 * Math.exp(-y * 0.05) + 1.7 * down) * (1 - 0.75 * smooth(33, 39, y));
-    pile.tint.push(k * (1 + 1.5 * near), k * (0.88 + 0.5 * near), k * (0.84 + 0.1 * near));
+    const nook = Math.min(1.7, Math.max(0.05, 0.85 + (here - round) * 0.9)), down = Math.max(0, -g.attributes.normal.array[q + 1]);
+    const near = Math.exp(-Math.max(0, mouth(x, y) - 1) * 2.4), k = 0.36 * nook * (0.16 + 0.3 * Math.exp(-y * 0.05) + 1.9 * down) * (1 - 0.8 * smooth(29, 37, y));
+    pile.tint.push(k * (1 + 1.3 * near), k * (0.9 + 0.35 * near), k * (0.9 + 0.05 * near));
   }
   for (const v of index) pile.index.push(v + first);
 }
