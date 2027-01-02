@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { deckCell, inWardrobe } from './plantegning.js';
 import { SIZE, CELL, HEIGHT, LOFT, HOLE, SEA, LID, GRASS, HOUSE, SAND, SHIP, LOBBY, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
 import { RICH } from './svake.js';
+import { lobbyForms } from './lobbyformer.js';
 import { Light, lampGroup, FIRE, STEADY } from './lys.js';
 import { Motes } from './stov.js';
 import * as look from './flater.js';
@@ -645,6 +646,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   const fittings = bane.fittings ? await buildFittings(bane, light, renderer) : null;
   if (fittings) group.add(fittings.group);
   if (bane.dressed) group.add(...await bane.dressed.build({ parts: new Parts(light, 99), into: parts, set, renderer })); // se gangrom.js
+  if (RICH && bane.things.some((t) => t.gate)) group.add(...lobbyForms(parts)); // buene og takvinduene i lobbyen
   if (arena) [set.crowd, set.monuments] = await Promise.all([loadCrowd(), loadMonuments()]);
   if (arena) group.add(...arena.build(parts, set, flames));
   if (arena) group.userData.skip = arena.people.group;
