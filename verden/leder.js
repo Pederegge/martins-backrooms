@@ -227,18 +227,21 @@ export function present(cuddle, m) {
 }
 
 // En stein med mose på toppen.
-function boulder(y) {
-  const g = new THREE.SphereGeometry(ROCK.r, 22, 16);
+function boulder(y, stone) {
+  const g = new THREE.SphereGeometry(ROCK.r, 34, 24);
   const at = g.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < at.count; i++) {
     v.fromBufferAttribute(at, i).normalize();
+    // Hugget av flater i alle retninger, så den får kanter og brudd. Hjørnene er litt slitt.
+    let cut = 1.12;
+    for (let k = 0; k < 15; k++) { const [up, a] = [1.9 * roll(k + 0.37) - 0.95, 6.28 * roll(k * 1.7 + 0.21)]; const r = Math.sqrt(1 - up * up); cut = Math.min(cut, (0.8 + 0.18 * roll(k * 2.3 + 0.6)) / Math.max(0.2, v.x * r * Math.cos(a) + v.y * up + v.z * r * Math.sin(a))); }
     const lump = Math.sin(v.x * 4.1 + 1) * Math.sin(v.y * 3.7) * Math.sin(v.z * 4.6 + 2) + 0.5 * Math.sin(v.x * 9 + v.z * 7) * Math.sin(v.y * 8);
-    v.multiplyScalar(ROCK.r * (1 + 0.13 * lump));
+    v.multiplyScalar(ROCK.r * (cut + 0.05 * lump) * 1.06);
     at.setXYZ(i, v.x * 1.05, v.y * 0.86, v.z);
   }
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, solid('#7d7b68', { light: [0.62, 0.62, 0.4], shine: 0.15 }));
+  const m = new THREE.Mesh(g, stone ?? solid('#7d7b68', { light: [0.62, 0.62, 0.4], shine: 0.15 }));
   m.position.set(ROCK.x, y + 0.42, ROCK.z);
   m.rotation.y = 6 * roll(3);
   return m;
@@ -252,10 +255,10 @@ export function embrace(cuddle, mate, then = null) {
 
 export class Leaders {
   // mates er de tre vennene, cuddle det de gjør når du klapper dem, puddle pytten og lessons det du skal lære.
-  constructor(game, { mates, cuddle, puddle, lessons, bane, group }) {
+  constructor(game, { mates, cuddle, puddle, lessons, bane, group, stone }) {
     Object.assign(this, { game, mates, cuddle, puddle, lessons, bane, time: 0, part: 'pytt', since: 0, last: -1 });
     cuddle.wait = Infinity; // hvem som gir deg en klem, og når, er bestemt her
-    this.rock = boulder(bane.earthAt(ROCK.x, ROCK.z));
+    this.rock = boulder(bane.earthAt(ROCK.x, ROCK.z), stone);
     group.add(this.rock);
     this.block = { ...ROCK, top: bane.earthAt(ROCK.x, ROCK.z) + ROCK.top };
     bane.trunks.push(this.block);
