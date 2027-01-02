@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { deckCell, inWardrobe } from './plantegning.js';
 import { SIZE, CELL, HEIGHT, LOFT, HOLE, SEA, LID, GRASS, HOUSE, SAND, SHIP, LOBBY, Bane, LAMP_COLOURS, FOG_COLOURS } from './bane.js';
+import { RICH } from './svake.js';
 import { Light, lampGroup, FIRE, STEADY } from './lys.js';
 import { Motes } from './stov.js';
 import * as look from './flater.js';
@@ -13,6 +14,7 @@ import { furnish } from './stue.js';
 import { loadBelongings, placeBelongings } from './stueting.js';
 import { Arena } from './arena.js';
 import { loadCrowd } from './publikum.js';
+import { loadMonuments } from './monumenter.js';
 import { buildShip, holo } from './skip.js';
 import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
@@ -73,7 +75,7 @@ export function loadMaterials(renderer) {
     const load = (path) => (cache[path] ??= loader.loadAsync(here(path)).then((texture) => {
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      texture.anisotropy = Math.min(RICH ? 8 : 4, renderer.capabilities.getMaxAnisotropy());
       return texture;
     }));
     look.shared.uNoise.value = look.makeNoise();
@@ -596,7 +598,7 @@ export async function buildWorld(bane, renderer, behind = false) {
       const { rgb } = LAMP_COLOURS[t.colour];
       const item = { place: [x, low + middleOf(bane), z - backOf(bane), doors.seed(t.to, Math.random())], size: bane.sea ? [3.7, 4.0] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : 0] };
       if (t.locked || sealed(t)) {
-        const mesh = look.billboards([item], doors);
+        const mesh = look.billboards([item], doors, 6);
         locked.set(t, { mesh, shut: 1, opening: false });
         group.add(mesh);
       } else {
@@ -643,7 +645,7 @@ export async function buildWorld(bane, renderer, behind = false) {
   const fittings = bane.fittings ? await buildFittings(bane, light, renderer) : null;
   if (fittings) group.add(fittings.group);
   if (bane.dressed) group.add(...await bane.dressed.build({ parts: new Parts(light, 99), into: parts, set, renderer })); // se gangrom.js
-  if (arena) set.crowd = await loadCrowd();
+  if (arena) [set.crowd, set.monuments] = await Promise.all([loadCrowd(), loadMonuments()]);
   if (arena) group.add(...arena.build(parts, set, flames));
   if (arena) group.userData.skip = arena.people.group;
   const surfaces = parts.meshes(set);
@@ -653,8 +655,11 @@ export async function buildWorld(bane, renderer, behind = false) {
     arena.prepare(made(stone), stone, made(sand), sand, set[`floor${SHIP}`].uniforms.uMap.value);
   }
   if (made) group.add(...made.flatMap((r) => r.meshes), look.billboards(bane.glows.map((g) => ({ place: [g.x, g.y, g.z, 0], size: g.under ? [1.5, 1.1] : [2.2, 1.8], tint: [...g.rgb, STEADY] })), set.halo));
-  group.add(...surfaces, ...buildLamps(bane, set));
-  if (flames.length) group.add(arena ? arena.kindle(flames, set.flame) : look.billboards(flames, set.flame), look.billboards(sparks, set.embers));
+  const shining = buildLamps(bane, set);
+  group.add(...surfaces, ...shining);
+  const flying = flames.length ? look.billboards(sparks, set.embers) : null;
+  if (arena) { arena.sparks = flying; if (!bane.things.some((t) => t.type === 'lampe')) arena.coals = shining.find((m) => m.material === set.lamp); arena.barrels = bane.things.filter((t) => t.type === 'ild').map((t) => [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]); for (const at of arena.barrels) arena.cast?.light(...at); }
+  if (flying) group.add(arena ? arena.kindle(flames, set.flame) : look.billboards(flames, set.flame), flying);
   if (portals.length) group.add(look.billboards(portals, doors, 6));
   if (feet.length) group.add(look.contacts(feet));
   if (clouds.length) group.add(look.billboards(clouds, set.mist));
@@ -824,6 +829,7 @@ export async function buildWorld(bane, renderer, behind = false) {
     },
     dispose() {
       arena?.tracks.dispose();
+      arena?.cast?.dispose();
       arena?.spotlights.dispose();
       bane.ground?.dispose();
       group.traverse((o) => o.geometry?.dispose());

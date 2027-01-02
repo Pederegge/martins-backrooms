@@ -102,7 +102,7 @@ export class Shed {
     air ??= new Air();
     if (air.points.parent !== root.parent) root.parent.add(air.points);
     air.tick();
-    if (!kind || !delta || shared.uFine.value < 0.5 || !figure.meshes[0]?.visible || root.position.distanceTo(eye) > REACH) return;
+    if (!kind || !delta || shared.uFine.value < 0.5 || !figure.shown || root.position.distanceTo(eye) > REACH) return;
     // Så mye lys er det der monsteret står.
     const { uSix, uKey } = figure.uniforms;
     light.setScalar(DARK);

@@ -29,6 +29,7 @@ import { Fright } from './stemme.js';
 import { Eel } from './aal.js';
 import { CASTING } from '../verden/kamp.js';
 import { FIERCE, GENTLE, MONSTERS, TEAM } from '../verden/lett.js';
+import { glowOf } from './rasende.js';
 import { onLevel, rules } from '../verden/nivaa.js';
 import { Crowd } from './flokk.js';
 import { air, clearSpot, keepApart, others, reaches } from './avstand.js';
@@ -51,7 +52,7 @@ import { FightGame, MOST, PACKED } from './kampspill.js';
 import { LITTLE } from './yngel.js';
 
 const RED = 0.6;          // hvor rødt et monster i arenaen lyser rett før det slår
-const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', vakt: './figurer/vakt-2.glb', skjelett: './figurer/skjelett.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
+const FIGURES = { vanlig: './figurer/monster.glb', liten: './figurer/monster-liten.glb', stor: './figurer/monster-stor.glb', sag: './figurer/monster-sag.glb', kriger: './figurer/monster-kriger.glb', vakt: './figurer/vakt-2.glb', skjelett: './figurer/skjelett.glb', ildmaker: './figurer/ildmaker.glb', kjempe: './figurer/monster-kjempe.glb', kryper: './figurer/monster-kryper.glb', hornet: './figurer/monster-hornet.glb', spytter: './figurer/monster-spytter.glb', mutant: './figurer/mutant-2.glb', sagmann: './figurer/sagmann.glb', ...BOSS_FIGURES };
 // Hvilken dør i arenaen kommer den ut av? Skjelettene og krypet kommer opp av sanden, og det gjør også bossene som ikke får plass i den store døra.
 const BURIED = new Set(['vanlig', 'liten', 'kryper', 'hornet', 'bueskytter', 'lavakaster']);
 const THROUGH = (kind) => {
@@ -832,6 +833,7 @@ export class HuntGame extends FightGame {
       }
       else if (m.aura) uAura.value.set(...m.aura); // en mutasjon fra Produsenten, se verden/tvting.js
       else uAura.value.set(0.05, 0.08, 0).multiplyScalar(m.kind.spits ? m.full ?? 0 : 0); // spytteren lyser grønt rett før den spytter
+      if (m.wild && !(m.hunter.stun > 0) && m.tip === null) glowOf(uAura.value, m.time); // en boss som nesten er slått, gløder i kanten
       if (m.hurt > 0) uAura.value.addScalar(0.3 * m.hurt * m.hurt); // et kort lysglimt i det du traff, så du ser at det satt
       if (m.due) this.rage(m);
       if (this.arena && m.greeted === false && m.sunk === 0 && m.away <= 0) this.greet(m);

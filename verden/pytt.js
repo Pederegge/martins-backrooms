@@ -98,9 +98,13 @@ export class Puddle {
       vec3 v = normalize(vW - cameraPosition);
       vec2 s = v.xz / max(0.25, -v.y) * 0.55 + vP * 0.05;
       s += 0.012 * sin(vec2(vP.y, vP.x) * 9.0 + uTime * 1.3);
-      float big = texture2D(uNoise, s * 0.32).r, leaf = texture2D(uNoise, s * 1.5 + 0.3).g;
-      float open = smoothstep(0.5, 0.66, big * 0.7 + leaf * 0.42);
-      vec3 c = mix(vec3(0.018, 0.034, 0.012) * (0.5 + 1.6 * leaf), vec3(0.3, 0.33, 0.17) * (0.55 + 0.75 * leaf), open * (1.0 - 0.96 * uDusk));
+      // Stammene møtes høyt oppe, løvet henger inn fra kantene, og midt i er det himmel.
+      float big = texture2D(uNoise, s * 0.21).r, leaf = 0.5 * texture2D(uNoise, s * 1.1 + 0.3).g + 0.5 * texture2D(uNoise, s * 3.7).b, r = length(s), a = atan(s.y, s.x) * 2.9, id = floor(a), luck = fract(sin(id * 12.98) * 43758.5);
+      float stem = smoothstep(0.17, 0.11, abs(fract(a) - 0.5 - 0.4 * (luck - 0.5) + 0.03 * sin(r * 5.0))) * smoothstep(0.3, 0.75, r) * step(0.2, luck);
+      float roof = smoothstep(0.32, 0.5, 0.5 * big + 0.55 * leaf + 0.1 * smoothstep(0.2, 1.3, r));
+      vec3 sky = mix(vec3(0.16, 0.24, 0.2), vec3(0.42, 0.34, 0.13), smoothstep(-0.1, 1.2, dot(s, vec2(-0.63, -0.78))));
+      vec3 c = mix(sky * (1.0 - 0.96 * uDusk), vec3(0.03, 0.06, 0.018) * (0.3 + 3.2 * leaf * leaf), roof);
+      c = mix(c, vec3(0.032, 0.027, 0.017), stem);
       gl_FragColor = vec4(c * (1.0 - 0.6 * uDusk), 1.0); gl_FragDepth = 0.99999;
       #include <colorspace_fragment>`, { depthFunc: THREE.AlwaysDepth }), -3);
     this.seal = add(layer({ uDusk }, 'if (e > 1.0) discard; gl_FragColor = vec4(0.0);', { colorWrite: false, depthFunc: THREE.AlwaysDepth }), -1);

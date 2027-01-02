@@ -38,7 +38,7 @@ const PLAIN = ['lyser', 'gull'];      // mutasjonene en boss tåler. De andre en
 export const DARES = [{ weight: 0.75, pays: 5 }, { weight: 1, pays: 10 }, { weight: 1.35, pays: 20 }];
 export const POT = 120;               // mer enn dette går ikke i kurven fra en kamp
 const COINS = [5, 10, 20];            // og så mye får Produsenten til budsjettet med en gang
-const POSTED = ['bueskytter', 'pistolvakt', 'rakettbamse', 'lavakaster']; // de som skyter, holder stedet de ble satt på, se place() i monstre/skyttere.js
+const POSTED = ['bueskytter', 'pistolvakt', 'rakettbamse', 'lavakaster', 'ildmaker']; // de som skyter, holder stedet de ble satt på, se place() i monstre/skyttere.js
 export const RAGE = { windup: 0.82, pause: 0.5, together: 1 };
 
 // Mayhem-spaken: Produsenten holder den oppe mens de slåss. Trinnene er hvor mye tempoet øker, poeng og stemning i sekundet, og hvor fort den blir varm. Øverst er tempoet det samme som når de er sinte (RAGE), aldri mer.

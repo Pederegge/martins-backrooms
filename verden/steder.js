@@ -61,6 +61,12 @@ export function newSpots(bane, random = Math.random) {
   const cells = [...steps.keys()].map((i) => ({ i, x: i % SIZE, y: Math.floor(i / SIZE) })).filter(({ i, x, y }) => steps[i] >= Math.min(8, far * 0.3)
     && !base.has(i) && !bane.furniture?.crowded(0.6).has(i) && bane.waterAt(x, y) !== 2 && !bane.cornerAt(x, y) && (bane.within?.(x, y) ?? true) // på romskipet bare langs ruta
     && !bane.things.some((t) => STEADY.includes(t.type) && Math.hypot(t.x - x, t.y - y) < (t.type === 'monster' ? 4 : t.type === 'perle' ? 5 : 1.5)) && !bane.relics?.some((r) => Math.hypot(r.x - x, r.y - y) < 4));
+  // Under fjellsidene i havet skrår bunnen, og der ville tingen ligget inne i steinen.
+  const flat = ({ x, y }) => {
+    const [cx, cz] = [(x + 0.5) * CELL, (y + 0.5) * CELL], deep = bane.deepAt(cx, cz);
+    return Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).every((a) => Math.abs(bane.deepAt(cx + 1.6 * Math.cos(a), cz + 1.6 * Math.sin(a)) - deep) < 0.15)
+      && !bane.massive?.touches(cx, 0.8 - deep, cz, 0.3);
+  };
   // Et hemmelig rom har fortsatt noe i seg. Evnene som er gjemt der, blir der.
   const sunk = bane.sea; // på havbunnen ligger alt nede i vannet
   const parts = [...(zones ?? [])].sort(() => random() - 0.5); // delene av banen som venter på en nøkkeldel
@@ -76,9 +82,9 @@ export function newSpots(bane, random = Math.random) {
     const seen = zones && t.type === 'bit' && from === zones[0][0] ? near.filter(({ i }) => !bane.wallsBetween(...middle(door), ...middle(i))) : [];
     const open = seen.length ? seen : near;
     let best = null;
-    for (let i = 0; i < 40 && open.length; i++) {
+    for (let i = 0; i < (sunk ? 120 : 40) && open.length; i++) {
       const c = open[Math.floor(random() * open.length)];
-      if (sunk && !bane.waterAt(c.x, c.y)) continue;
+      if (sunk && (!bane.waterAt(c.x, c.y) || !flat(c))) continue;
       const room = Math.min(1, ...taken.map((o) => Math.hypot(o.x - c.x, o.y - c.y) / o.need));
       if (!best || room > best.room) best = { x: c.x, y: c.y, room };
       if (room >= 1) break;

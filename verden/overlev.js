@@ -151,7 +151,7 @@ export class Survival extends Secret {
     const ball = new THREE.Sphere();
     // Himmelen og dyrene ligger i origo og flyttes av skyggeleggeren, så de skal være med hele tiden.
     for (const o of bane.scenery.reflection.group.children) {
-      if (!o.isMesh || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry) continue;
+      if (!o.isMesh || o.isInstancedMesh || o.geometry.isInstancedBufferGeometry || o.geometry.attributes.mixed) continue; // bakken er med hele tiden
       box.setFromObject(o).getBoundingSphere(ball);
       const { center: { x, z }, radius } = ball;
       if (Math.hypot(x, z) < 20 || radius > 60) continue;

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { CELL, SIZE } from '../verden/bane.js';
 import { Drops } from '../verden/vann.js';
+import { beast } from './dotter.js';
 import { Figure } from './figur.js';
 import { Hunter } from './jeger.js';
 import { KINDS, Monster } from './monster.js';
@@ -66,6 +67,7 @@ export class Bears {
     this.bears = COLOURS.map((colour, i) => {
       const figure = new Figure(file, light, { own: true });
       figure.uniforms.uPlush.value = 1;
+      beast(figure, 'bamse');
       const part = (name) => figure.meshes.find((m) => m.name === name).material;
       part('Kropp').color.setRGB(...colour.map((c) => 0.10 + 0.88 * c), THREE.LinearSRGBColorSpace).multiplyScalar(1.5);
       part('Råtten').color.setRGB(...colour.map((c) => 1.35 + 0.35 * c), THREE.LinearSRGBColorSpace); // litt av fargen er igjen
