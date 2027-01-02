@@ -1689,6 +1689,7 @@ export class FightGame extends ScareGame {
   }
 
   // En boss har halvparten igjen. Den reiser seg og brøler, og etterpå slåss den hardere og på en ny måte.
+  // Har den bare en firedel igjen, brøler den en gang til, og da blir den farligst, se rasende.js.
   rage(m) {
     m.due = false;
     this.crowd.stop(m);
@@ -1698,15 +1699,16 @@ export class FightGame extends ScareGame {
     m.poise = Infinity; // teller på nytt når brølet er over
     m.shaking = true;
     this.marks.mark('brøl', new THREE.Vector3(m.hunter.x, m.root.position.y + 1.1 * m.kind.size, m.hunter.z), { big: Math.sqrt(m.kind.size) });
-    m.nth = m.kind.set?.length ?? 0;
+    m.nth = (m.kind.set?.length ?? 0) + (m.wild ? Math.max(0, (m.kind.more?.length ?? 1) - 1) : 0);
     m.trick = m.kind.second ?? null; // det nye slaget kommer først, så du ser det med en gang
-    m.voice.once('uhyre', 1.2, undefined, 1.1 * m.kind.pitch + 0.3);
-    m.voice.once('hyl3', 0.7, undefined, 0.8);
+    m.voice.once('uhyre', m.wild ? 1.4 : 1.2, undefined, (m.wild ? 0.85 : 1.1) * m.kind.pitch + 0.3);
+    m.voice.once('hyl3', m.wild ? 1 : 0.7, undefined, m.wild ? 0.65 : 0.8);
     this.jolt('brøl');
     this.world.arena?.cheer(5);
     this.crowd.slam({ x: m.hunter.x, z: m.hunter.z }, 2.2 * m.kind.size, 5); // bare støv og en bølge. Den skader ikke
     const { pace } = this.crowd;
-    const again = pace.angry; // har du mistet et liv underveis, blir den ikke enda raskere
+    const again = pace.angry || m.raged; // har du mistet et liv underveis, eller er det andre brølet, kommer ikke hjelpere, skall og fart en gang til
+    m.raged = true;
     if (!again) Object.assign(pace, { angry: true, pause: 0.7 * pace.pause, windup: 0.92 * pace.windup });
     const calls = again ? [] : m.kind.calls ?? [];
     const free = calls.filter((k) => m.figures[KINDS[k]?.figure ?? k]);
@@ -1717,7 +1719,7 @@ export class FightGame extends ScareGame {
       for (const o of m.figure.meshes) if (o.name === 'Glød') o.material.userData.glow.setRGB(...m.kind.molten);
       for (let i = 0; i < 4; i++) this.crowd.onDust({ x: m.hunter.x + Math.sin(i * 1.57), z: m.hunter.z + Math.cos(i * 1.57) }, 1);
     }
-    this.say?.('Now it is angry!', 2.5);
+    this.say?.(m.wild ? 'Now it is furious!\nWatch out!' : 'Now it is angry!', 2.5);
   }
 
   // Skytteren holder blasteren sin, og mister den når han faller. Se skytter.js.
@@ -1845,7 +1847,7 @@ export class FightGame extends ScareGame {
       if (!puff || !m.fury || m.away > 0 || m.sunk > 0 || m.tip !== null || !m.root.visible) continue;
       const { size } = m.kind;
       const floor = this.bane.groundAt?.(m.hunter.x, m.hunter.z) ?? 0;
-      this.embers.burst(m.roar > 0 ? 6 : 2, floor, (d) => {
+      this.embers.burst(m.roar > 0 ? 6 : m.wild ? 4 : 2, floor, (d) => {
         const w = Math.random() * 2 * Math.PI;
         d.at.set(m.hunter.x + Math.cos(w) * 0.3 * size, floor + (0.5 + Math.random()) * size, m.hunter.z + Math.sin(w) * 0.3 * size);
         d.speed.set(Math.cos(w) * 0.6, 2.4 + 1.6 * Math.random(), Math.sin(w) * 0.6);

@@ -18,7 +18,7 @@ const HELPS = ['tid', 'liv', 'skall', 'roer', 'venn', 'evne', 'reklame', 'tips',
 const SPOTS = ['port', 'alarm', 'lyd', 'monster', 'liv', 'skall', 'roer', 'evne']; // de må legges på et sted på kartet
 const FREE = [['vanlig', 'Thin one', 'Slow and creepy'], ['liten', 'Creep', 'Small, and hard to spot'], ['kryper', 'Crawler', 'Comes along the floor'], ['stor', 'Big one', 'Heavy hands']]; // monstrene alle har fra start
 
-const LATE = ['a_bueskytter', 'a_pistolvakt', 'a_rakettbamse', 'a_lavakaster']; // monstrene som kom etter at appen var ute, i den rekkefølgen de kom
+const LATE = ['a_bueskytter', 'a_pistolvakt', 'a_rakettbamse', 'a_lavakaster', 'a_ildmaker']; // monstrene som kom etter at appen var ute, i den rekkefølgen de kom
 
 // Alle kortene. Rekkefølgen er fast, for stokkene lagres etter den: nye kort legges bare til bakerst.
 export const CARDS = [
@@ -95,7 +95,7 @@ export class Hand {
 
 // --- Fra kort til det spillet forstår. d er meldingen om hvordan det står ---
 
-const COSTS = { vanlig: 10, liten: 10, kryper: 10, stor: 15, sag: 20, spytter: 15, kriger: 20, vakt: 20, bueskytter: 20, pistolvakt: 20, rakettbamse: 30, lavakaster: 25, hornet: 25, mutant: 20, sagmann: 20, skjold: 25, kjempe: 35 }; // det samme som costOf, BREEDS og CHIEFS i verden/tvarena.js
+const COSTS = { vanlig: 10, liten: 10, kryper: 10, stor: 15, sag: 20, spytter: 15, kriger: 20, vakt: 20, bueskytter: 20, pistolvakt: 20, rakettbamse: 30, lavakaster: 25, ildmaker: 30, hornet: 25, mutant: 20, sagmann: 20, skjold: 25, kjempe: 35 }; // det samme som costOf, BREEDS og CHIEFS i verden/tvarena.js
 const BREEDS = { m_rask: 15, m_lyser: 20, m_kjempe: 25, m_gull: 30 };
 const CHIEFS = { b_golemboss: 25, b_krabbeboss: 30, b_edderkoppboss: 30, b_bukkboss: 35, b_bamseboss: 35, b_ormboss: 40, b_flaggermusboss: 45, b_romboss: 50, b_kjempeboss: 55, b_kraken: 70, b_titan: 80 };
 export const GATE = 3; // så mange monstre får plass i neste bølge

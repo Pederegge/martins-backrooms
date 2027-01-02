@@ -135,8 +135,8 @@ function slideMesh() {
 const READ = 5; // så nær må du være for å lese tallet, i meter
 
 // Slår sammen delene av samme metall til én, så de tegnes i ett kall.
-function sew(root, list) {
-  const shapes = list.map((m) => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); });
+function sew(root, list, mark = null) {
+  const shapes = list.map((m) => { m.updateMatrix(); const g = m.geometry.clone().applyMatrix4(m.matrix); mark?.(g, m); return g; });
   const mesh = new THREE.Mesh(mergeGeometries(shapes), list[0].material);
   root.remove(...list);
   root.add(mesh);
@@ -175,9 +175,10 @@ export function blasterMesh({ still = false } = {}) {
         #include <colorspace_fragment>
       }`,
   });
+  const moved = { uBarrel: { value: new THREE.Vector3() }, uPull: { value: 0 } }; // så langt løpet og avtrekkeren har flyttet seg
   const armour = (map) => new THREE.ShaderMaterial({
-    uniforms: { ...MIRROR_UNIFORMS, ...uniforms, uMap: { value: map } },
-    vertexShader: 'varying vec2 vUv; varying vec3 vN, vWorld, vAt; void main() { vUv = uv; vAt = position; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    uniforms: { ...MIRROR_UNIFORMS, ...uniforms, ...moved, uMap: { value: map } },
+    vertexShader: 'attribute float part; uniform vec3 uBarrel; uniform float uPull; varying vec2 vUv; varying vec3 vN, vWorld, vAt; void main() { vUv = uv; vAt = position; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position + (part > 1.5 ? vec3(0.0, 0.0, uPull) : uBarrel * part), 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform sampler2D uMap; uniform float uFlash, uHot, uCharge; varying vec2 vUv; varying vec3 vN, vWorld, vAt; ${MIRROR} ${DYE}
       void main() {
         vec3 n = normalize(vN), view = normalize(cameraPosition - vWorld), tint = texture2D(uMap, vUv).rgb;
@@ -200,8 +201,10 @@ export function blasterMesh({ still = false } = {}) {
       mesh.quaternion.copy(o.quaternion);
       root.add(mesh);
     });
-    const moves = still ? [] : [parts.Lop, parts.Avtrekker]; // løpet og avtrekkeren rører seg når du skyter
-    sew(root, Object.values(parts).filter((m) => m.material === steel && !moves.includes(m)));
+    // Alt metallet er ett stykke. Løpet og avtrekkeren rører seg når du skyter, og punktene deres vet hvilken del de hører til.
+    const metal = Object.values(parts).filter((m) => m.material === steel);
+    const part = (m) => (m === parts.Lop ? 1 : m === parts.Avtrekker ? 2 : 0);
+    sew(root, metal, (g, m) => g.setAttribute('part', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(part(m)), 1)));
   }).catch(console.error);
   // Kulen som vokser foran munningen, og glansen rundt.
   const [orb, blob] = [boltMesh(PLASMA), blobMesh()];
@@ -228,9 +231,8 @@ export function blasterMesh({ still = false } = {}) {
       slide.position.z = TRAVEL * Math.max(open, 0.55 * Math.min(1, kick) ** 2); // det slår bakover for hvert skudd
       this.lid = mix(this.lid ?? 0, open, Math.min(1, delta * 14));
       const shake = charge > 0.9 ? 0.0014 * Math.sin(uniforms.uTime.value * 60) : 0;
-      if (parts.Lop) parts.Lop.position.set(shake, 0, 0.042 * Math.min(1, kick) ** 2 - 0.012 * charge); // løpet slår bakover
-      for (const [name, m] of [['LukeL', -1], ['LukeR', 1]]) parts[name]?.position.set(m * 0.014 * this.lid, 0.012 * this.lid, 0);
-      if (parts.Avtrekker) parts.Avtrekker.position.z = 0.006 * Math.max(charge > 0 ? 1 : 0, kick);
+      moved.uBarrel.value.set(shake, 0, 0.042 * Math.min(1, kick) ** 2 - 0.012 * charge); // løpet slår bakover
+      moved.uPull.value = 0.006 * Math.max(charge > 0 ? 1 : 0, kick);
       orb.visible = charge > 0.03 || flash > 0.05;
       orb.material.uniforms.uSize.value = 0.16 * charge + 0.24 * flash * (1 - charge);
       orb.material.uniforms.uTime.value += delta * (1 + 2 * charge);

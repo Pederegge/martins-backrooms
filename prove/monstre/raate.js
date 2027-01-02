@@ -60,7 +60,7 @@ export class Rot {
 
   show() {
     this.figure.uniforms.uRot.value = this.value;
-    for (const m of this.fresh) m.visible = this.value < 1;
-    for (const m of this.gone) m.visible = this.value > 0;
+    for (const m of this.fresh) m.visible = !(m.userData.off = this.value >= 1);
+    for (const m of this.gone) m.visible = !(m.userData.off = this.value <= 0);
   }
 }

@@ -106,7 +106,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round
 #ett { overflow: auto; background: #120a06f0; } #ett .midt { display: grid; justify-items: center; gap: 14px; width: min(100%, 420px); margin: auto; padding: 16px; text-align: center; grid-row: 1 / 3; } #ett p { max-width: 31ch; font-size: 18px; line-height: 1.35; } .stort img { width: min(52vw, 30vh, 220px); border-radius: 20px; background: radial-gradient(#7d3a5c, #22101f); box-shadow: 0 0 0 4px #3c1d08, 0 0 0 7px #e0a748, 0 14px 26px #000; } .stort.boss img { background: radial-gradient(#6f4a9e, #21103b); } .stort h2 { margin-top: 15px; color: #ffd97a; } #ett .kn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; } #ett .kn > .key, #ett .kn > p { grid-column: 1 / 3; } #ett .kn .quiet { padding-inline: 8px; } #ett .kn .quiet:only-child, #ett .kn .quiet:last-child:nth-child(even) { grid-column: 1 / 3; } #ett .board h2 { font-size: 23px; margin: 0 0 9px; }
 
 /* Avisen. */
-#aviser { background: radial-gradient(#0000, #000c), var(--grain) center / 500px #3a2110; } #aviser .rull { padding-top: max(14px, env(safe-area-inset-top)); }
+#aviser { grid-template-rows: minmax(0, 1fr) auto; background: radial-gradient(#0000, #000c), var(--grain) center / 500px #3a2110; } #aviser .rull { padding-top: max(14px, env(safe-area-inset-top)); }
 .blad { padding: 13px 16px 16px; color: #1d1812; background: radial-gradient(120% 90% at 50% 40%, #0000 60%, #8a6a3355), linear-gradient(90deg, #0000 49.5%, #0000001c 50%, #0000 51%), #efe5cb; box-shadow: 0 14px 24px #000b, 5px 6px 0 -1px #d6c8a4, 8px 10px 0 -2px #bfb089; transform: rotate(-.5deg); font: 500 15px/1.34 Georgia, 'Liberation Serif', serif; } .blad p { margin: 0; }
 .blad .ore { display: flex; justify-content: space-between; font-size: 12.5px; } .blad h3 { font: 400 clamp(29px, 9vw, 44px)/1.05 var(--title); text-align: center; } .linja { margin: 5px 0 9px !important; padding: 2px; border: solid #1d1812; border-width: 2.5px 0 1px; text-align: center; font-size: 13px; } .blad h2 { font: 900 clamp(29px, 8.6vw, 46px)/1 Georgia, 'Liberation Serif', serif; letter-spacing: -.02em; text-align: center; text-wrap: balance; } .ingress { margin: 6px 0 9px !important; font-style: italic; font-size: 16px; text-align: center; }
 .blad figure { position: relative; height: clamp(150px, 27dvh, 280px); margin: 0 0 10px; overflow: hidden; filter: grayscale(1) contrast(1.25) sepia(.25); border: 1px solid #1d1812; } .blad figure img { position: absolute; } .blad .bg { inset: 0; width: 100%; height: 100%; object-fit: cover; } .blad .mo { right: 5%; bottom: 0; height: 100%; } .blad .ap { left: 8%; bottom: -9%; height: 78%; } .blad figure::after { content: ''; position: absolute; inset: 0; background: radial-gradient(#0005 34%, #0000 36%) 0 0 / 3px 3px; }
@@ -169,3 +169,36 @@ body #replikk { animation: none; top: calc(max(10px, env(safe-area-inset-top)) +
 @media (max-width: 859px) { .midten:has(#spak:not([hidden])) #sier { left: 10px; right: 94px; transform: none; width: auto; max-width: none; } } /* rådet skal ikke ligge over spaken */
 @media (min-width: 860px) { .spak { right: 22px; bottom: 22px; width: 92px; } .spor { height: 260px; } }
 @media (prefers-reduced-motion: reduce) { .spak.lufta output { animation: none; } }
+
+/* På mobil har kartet hele plassen. Det apen ser, er en liten skjerm under måleren, og bryteren ved siden av bytter hvilken av dem som er stor. Den lille står på samme sted begge veier. */
+#bytte span { display: none; }
+@media (max-width: 859px) {
+  #oyne ~ .pult, #oyne.stor ~ .pult { top: max(0px, env(safe-area-inset-top)); right: 0; padding-right: 66px; border-radius: 0; }
+  #oyne.stor ~ .pult { background: #072325d8; box-shadow: inset 0 -2px 0 #e0a748; }
+  #oyne.liten, #kart.liten { left: 12px; right: auto; bottom: auto; top: calc(var(--pult, 112px) + 11px); width: clamp(104px, 31vw, 150px); height: auto; aspect-ratio: 3 / 2; border-radius: 12px; box-shadow: 0 0 0 2px #120702, 0 0 0 5px #e0a748, 0 0 0 7px #120702, 0 6px 14px #000a; }
+  #oyne.liten .direkte { left: 5px; top: 5px; padding: 3px 6px; gap: 4px; font-size: 10px; box-shadow: none; } #oyne.liten .direkte i { width: 6px; height: 6px; }
+  #oyne.bygger.liten::before { font-size: 12px; text-align: center; }
+  #bytte, #oyne.stor ~ #bytte { top: calc(var(--pult, 112px) + 9px); right: 10px; width: auto; height: 46px; display: grid; grid-template-columns: auto auto; gap: 3px; padding: 4px; border-radius: 14px; background: #120702d8; }
+  #oyne[hidden] ~ #bytte { display: none; } #bytte svg { display: none; }
+  #bytte span { display: grid; place-items: center; height: 38px; padding: 0 12px; border-radius: 10px; font: 900 15px/1 var(--text); color: #ffe7b0; white-space: nowrap; }
+  #oyne.liten ~ #bytte .f1, #oyne.stor ~ #bytte .f2 { background: linear-gradient(#ffd97a, #ec9a22); color: #3a1c06; }
+  [data-mellom=vrier] .mellom { top: var(--pult, 112px); }
+  #oyne.stor .direkte { display: none; }
+}
+@media (max-height: 700px) and (max-width: 859px) { .midten[data-rolig='1'] #oyne:not([hidden]) ~ #bytte { display: grid; } #oyne.liten, #kart.liten { width: 96px; } }
+/* Toppen på mobil: seere og hjerter på første linje, hvorfor tallet endret seg på andre, og bølgen og poengene utover hele bredden under menyknappen. */
+@media (max-width: 859px) {
+  .pult { grid-template: auto auto auto auto / 84px minmax(0, 1fr) auto; gap: 1px 10px; }
+  .maaler { grid-row: 1 / 5; width: 84px; } .se { display: contents; } .se b { grid-column: 2; grid-row: 1; font-size: 25px; } .se small { grid-column: 2 / 4; grid-row: 2; min-width: 0; }
+  #oyne ~ .pult .se b::after { content: ''; display: inline-block; width: 19px; height: 13px; margin-left: 5px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cpath d='M1 8Q12-5 23 8 12 21 1 8z' fill='%23a9e6dd'/%3E%3Ccircle cx='12' cy='8' r='4' fill='%23072325'/%3E%3C/svg%3E") center / contain no-repeat; }
+  .stand { display: contents; } .stand > span:first-child { grid-column: 3; grid-row: 1; justify-self: end; display: flex; } .stand > span:nth-child(2) { grid-column: 3; grid-row: 3; justify-self: end; margin-right: -54px; font: 900 13.5px/1.1 var(--text); } .stand > :nth-child(n + 3) { display: none; }
+  .gira { grid-row: 3; grid-column: 2; } .gira i { flex-basis: 15px; } .pott { grid-row: 4; margin-right: -54px; }
+}
+@media (max-height: 700px) and (max-width: 859px) { .midten[data-rolig='1'] .pult { grid-template: auto auto auto / minmax(0, 1fr) auto; padding: 7px 66px 6px 14px; } .midten[data-rolig='1'] .se b { grid-column: 1; grid-row: 1; } .midten[data-rolig='1'] .stand > span:first-child { grid-column: 2; } .midten[data-rolig='1'] .stand > span:nth-child(2) { grid-column: 2; grid-row: 2; margin: 0; } .midten[data-rolig='1'] .pott { grid-column: 1 / 3; grid-row: 3; margin: 0; } }
+@media (max-width: 859px) {
+  .pult { padding-top: 9px; } .gira { grid-column: 2 / 4; margin-right: 54px; } .gira, .stand > span:nth-child(2) { padding-top: 5px; } .hj svg { width: 14px; height: 14px; }
+  body #replikk { top: calc(var(--pult, 112px) + 11px + min(21vw, 100px) + 14px); left: 12px; right: 94px; margin: 0 auto 0 0; }
+}
+@media (max-width: 345px) { .gira i { display: none; } .se b { font-size: 22px; } .hj svg { width: 12px; height: 12px; } .gira div { min-height: 1px; } .gira b { text-align: left; } .gira { grid-template-columns: 0 auto; gap: 0; justify-content: start; } }
+/* På datamaskin dekker treplaten venstre side, også det levende bildet. Den får et hull der skjermen henger. */
+@media (min-width: 860px) { .levende:has(#oyne.liten:not([hidden]))::before { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 18px 18px, calc(100% - 18px) 18px, calc(100% - 18px) calc(18px + var(--tv)), 18px calc(18px + var(--tv)), 18px 18px); } }

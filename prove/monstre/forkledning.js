@@ -1,5 +1,6 @@
 // Når du har valgt et monster på tavla bak speilet, er du det. Armene følger dine egne hender, både foran deg og i speilet.
 import * as THREE from 'three';
+import { beast } from './dotter.js';
 import { Figure } from './figur.js';
 import { HELD as HOLDS, basis, bendArm, natural, setWorld, thinned } from './kropp.js';
 import { Chains } from './motorsag.js';
@@ -52,6 +53,7 @@ export class Disguise {
   constructor(file, kind, light, name = '') {
     this.kind = kind;
     this.figure = new Figure(file, light, { own: true, wet: 1, form: formOf(kind.figure ?? name) });
+    beast(this.figure, kind.figure ?? name);
     this.root = this.figure.root;
     this.root.visible = false;
     this.figure.uniforms.uWet.value = kind.wet ?? 1;
