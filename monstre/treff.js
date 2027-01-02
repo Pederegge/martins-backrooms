@@ -18,7 +18,7 @@ const LOOKS = {
   lett: { form: 0, size: 0.55, last: 0.16, tint: [0.45, 0.8, 1] },
   tungt: { form: 4, size: 1.3, last: 0.24, tint: [0.3, 0.52, 0.7] },
   perfekt: { form: 4, size: 1.6, last: 0.32, tint: [0.8, 0.52, 0.18] },
-  sandring: { form: 5, size: 3.6, last: 0.5, tint: [0.5, 0.36, 0.2] },   // ligger flatt på bakken
+  sandring: { form: 5, size: 3.8, last: 0.6, tint: [0.95, 0.7, 0.42] },   // ligger flatt på bakken
   slått: { form: 2, size: 1, last: 0.34, tint: [1, 0.86, 0.6] },   // våpenet som ryker ut av hånden
   brøl: { form: 1, size: 5, last: 0.8, tint: [1, 0.2, 0.06] },
   falt: { form: 1, size: 6.5, last: 1.1, tint: [1, 0.7, 0.28] },

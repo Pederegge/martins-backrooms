@@ -75,7 +75,7 @@ export class Blows {
       const { x, z } = m.root.position, y = game.bane.groundAt?.(x, z) ?? 0, wide = how.ring * Math.sqrt(size);
       game.world.arena?.crater(x, z, 0.95 * wide);
       game.traces.wave(game.world, x, y, z, wide, way);
-      game.marks.mark('sandring', new THREE.Vector3(x, y + 0.04, z), { way: new THREE.Vector3(1, 0, 0), big: wide });
+      game.marks.mark('sandring', new THREE.Vector3(x, y + 0.07, z), { way: new THREE.Vector3(1, 0, 0), big: wide });
     }
     if (this.sound) this.ringOut(at, matter, grade, dull, force, size);
     if (this.shake && how.shake && !game.inVR) Object.assign(this.rattle, { left: SHAKES, much: how.shake * (dull ? 0.5 : 1), time: 0 });
