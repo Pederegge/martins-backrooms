@@ -728,7 +728,7 @@ export class Hut {
     this.since = 0;
     this.drawBoard();
     const [x, y, z] = this.middle(part);
-    game.sound?.from('kokos', [x, y, z], { level: 0.9, rate: 0.7 + 0.2 * Math.random(), reach: 4 });
+    game.sound?.from('bygg-legg', [x, y, z], { level: 0.9, rate: 0.95 + 0.1 * Math.random(), reach: 4 });
     game.shudder?.(0.6, 60, 'R');
     game.world.puffs?.ring(x, y - 0.2, z, 0.9, { many: 7, size: 0.5, seconds: 0.9, up: 0.3 });
     this.chapter.built?.(part, Boolean(need));
@@ -796,7 +796,7 @@ export class Hut {
     this.retone(part);
     this.onChange?.({ do: 'hurt', id: slotOf(part), hurt: 0 });
     const [x, y, z] = this.middle(part);
-    this.game.sound?.from('kokos', [x, y, z], { level: 0.8, rate: 1.1, reach: 4 });
+    this.game.sound?.from('bygg-legg', [x, y, z], { level: 0.7, rate: 1.12, reach: 4 });
     this.game.world.puffs?.ring(x, y, z, 0.5, { many: 5, size: 0.35, seconds: 0.7, up: 0.3 });
     return true;
   }
