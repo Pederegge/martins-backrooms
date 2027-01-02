@@ -251,6 +251,11 @@ export class Arena {
     for (const f of game.quest?.fight?.friends?.left ?? []) if (!f.aloft && dry(f.x, f.z)) tracks.walk(f, f.x, f.z, { size: 0.75 * f.size });
     tracks.render(game.renderer);
     this.cast?.update(delta, game);
+    if (this.cast?.mouth && STATUES) {
+      const { mouth } = this.cast, on = look.shared.uRich.value * (this.illusion.uBreak.value > 0 ? 0 : 1);
+      look.shared.uMoonlight.value.set(0.052, 0.398, -0.916, on);
+      look.shared.uBlaze.value.set(mouth.x + mouth.out.x * 2, 1.7, mouth.z + mouth.out.z * 2, on * look.shared.uLevels.value.w);
+    }
     if (this.cast) for (const { figure } of game.monsters) if (figure?.uniforms?.uRim) figure.uniforms.uRim.value = 1.6 + 3.2 * look.shared.uRich.value; // en lysere kant, så de skiller seg fra den mørke muren
   }
 

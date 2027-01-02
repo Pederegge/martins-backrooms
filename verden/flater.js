@@ -40,6 +40,8 @@ export const shared = {
   uRich: { value: 0 }, // 1 når det ekstra til Quest 3 er på, se svake.js og skarphet.js
   uCast: { value: null }, // skyggene på sanden i arenaen, se kastskygge.js: ilden, de to lyskasterne og contact shadows
   uHearth: { value: null }, // lyset fra ilden på sanden i arenaen med faste skygger, se ildskygger.js
+  uMoonlight: { value: new THREE.Vector4(0, 1, 0, 0) }, // veien mot månen og hvor sterkt den lyser på figurene, se figur.js
+  uBlaze: { value: new THREE.Vector4(0, 0, 0, 0) }, // ilden i munnen på masken, og hvor sterk den er
   uMouth: { value: 0 }, // hvor høyt gitteret i munnen på masken er heist
   uFires: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) }, // det som speiler seg i vannet i arenaen: åtte ildfat, fire ildkar og to lyskastere. w er styrken
   uAround: { value: null }, // det du har rundt deg, som metall speiler, se gjenskinn.js. Det gamle bildet går over i det nye

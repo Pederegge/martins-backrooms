@@ -207,6 +207,7 @@ export class CastShadows {
 
   dispose() {
     blobs.seen = 1;
+    shared.uMoonlight.value.w = shared.uBlaze.value.w = 0;
     this.target.dispose();
     this.hearth?.dispose();
     if (shared.uHearth.value === this.hearth?.texture) shared.uHearth.value = null;
