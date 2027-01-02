@@ -188,7 +188,8 @@ export function monuments(shapes, list, { pans, bowls, lamps, stone, uBreak, lig
       void main() { vN = normal; vWorld = position; vLit = lit; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uStone, uNoise; uniform vec4 uLevels; uniform float uBreak;
-      uniform sampler2D uCast; uniform vec3 uTracksAt, uAmbient; uniform vec4 uSpots[2]; uniform float uRich, uGain;
+      uniform sampler2D uCast, uHearth; uniform vec3 uTracksAt, uAmbient; uniform vec4 uSpots[2]; uniform float uRich, uGain;
+      ${look.HEARTH}
       varying vec3 vN, vWorld; varying vec4 vLit;
       ${look.FINISH}
       void main() {
@@ -219,12 +220,14 @@ export function monuments(shapes, list, { pans, bowls, lamps, stone, uBreak, lig
           c = mix(c, vec3(0.2, 0.135, 0.078) * 1.9, 0.9 * smoothstep(0.56, 0.7, drift) * smoothstep(0.5, 1.0, vLit.z));
           vec4 cast_ = uRich > 0.0 ? texture2D(uCast, (vWorld.xz - uTracksAt.xy) * uTracksAt.z) * uRich : vec4(0.0);
           vec3 on = (vec3(1.0, 0.42, 0.1) * vLit.x * uLevels.w + vLit.y) * uGain + uAmbient;
+          vec3 ember_ = vec3(0.0);
+          if (uRich > 0.0) { vec4 h = texture2D(uHearth, (vWorld.xz - uTracksAt.xy) * uTracksAt.z); ember_ = hearthlight(h) * 0.42 * (1.0 - 0.9 * max(cast_.r, cast_.a)); on *= mix(1.0, mix(0.22, 0.8, h.g), uRich); }
           on *= (1.0 - 0.82 * cast_.r) * (1.0 - 0.88 * cast_.a);
           for (int i = 0; i < 2; i++) {
             float in_ = length(vWorld.xz - uSpots[i].xy) / uSpots[i].z;
             on += uSpots[i].w * (0.16 * smoothstep(1.05, 0.78, in_) + 0.03 * exp(-in_ * in_ * 0.6)) * vec3(0.72, 0.9, 1.0) * (1.0 - (i == 0 ? cast_.g : cast_.b)) * (1.0 - 0.6 * cast_.a);
           }
-          c *= on;
+          c *= on + ember_;
         } else {
         vec3 cold = vec3(0.05, 0.07, 0.085) * (0.55 + 0.45 * n.y) * vLit.z * 1.3 + vec3(0.2, 0.3, 0.42) * vLit.y * 1.2;
         c *= cold + vec3(1.0, 0.43, 0.12) * vLit.x * uLevels.w;

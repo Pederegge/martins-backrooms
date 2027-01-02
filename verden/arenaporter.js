@@ -63,8 +63,9 @@ const inside = (uOpen) => new THREE.ShaderMaterial({
   uniforms: { ...look.shared, uOpen }, side: THREE.DoubleSide, defines: { DOORS: PLACES.length },
   vertexShader: /* glsl */`
     uniform float uOpen[DOORS];
-    varying vec3 vWorld, vN; varying float vDeep, vOpen, vIron;
+    varying vec3 vWorld, vN; varying float vDeep, vOpen, vIron, vMouth;
     void main() {
+      vMouth = 1.0 - step(0.5, uv.x - step(9.5, uv.x) * 10.0); // den store er munnen i masken, og der brenner det hele tiden
       vIron = step(${BARS.toFixed(1)} - 0.5, uv.x);
       vOpen = uOpen[int(uv.x - vIron * ${BARS.toFixed(1)} + 0.5)]; vDeep = uv.y; vWorld = position; vN = normal;
       vec3 p = position;
@@ -73,7 +74,7 @@ const inside = (uOpen) => new THREE.ShaderMaterial({
     }`,
   fragmentShader: /* glsl */`
     uniform sampler2D uNoise;
-    varying vec3 vWorld, vN; varying float vDeep, vOpen, vIron;
+    varying vec3 vWorld, vN; varying float vDeep, vOpen, vIron, vMouth;
     ${look.FINISH}
     void main() {
       float grit = texture2D(uNoise, vec2(vWorld.x + vWorld.z, vWorld.y) * 0.5).r * 0.6 + texture2D(uNoise, vec2(vWorld.x - vWorld.z, vWorld.y) * 1.7).g * 0.4;
@@ -84,9 +85,12 @@ const inside = (uOpen) => new THREE.ShaderMaterial({
         float rim = pow(1.0 - abs(dot(normalize(vN), view)), 2.0);
         c = vec3(0.075, 0.06, 0.05) * (0.5 + 1.2 * grit) + vec3(0.16, 0.09, 0.045) * rim * grit;
       } else {
-        float torch = exp(-pow((vDeep - 2.0) / 1.5, 2.0)) * (0.12 + 0.88 * vOpen) * flame;
+        float torch = exp(-pow((vDeep - 2.0) / 1.5, 2.0)) * mix(0.12 + 0.88 * vOpen, 1.15, vMouth) * flame;
         c = vec3(0.34, 0.26, 0.18) * (0.35 + 1.1 * grit) * (0.34 * exp(-vDeep * 1.3) + vec3(1.15, 0.52, 0.2) * torch * smoothstep(2.9, 0.6, abs(vWorld.y - 1.5) + 0.6));
-        c *= smoothstep(${DEEP.toFixed(1)}, 3.2, vDeep);
+        c *= mix(smoothstep(${DEEP.toFixed(1)}, 3.2, vDeep), 1.0, vMouth);
+        // Innerst i munnen på masken brenner det, som i en ovn. Lyset ut på sanden er regnet ut i ildskygger.js.
+        float lick = texture2D(uNoise, vec2((vWorld.x - vWorld.z) * 0.22, vWorld.y * 0.16 - uTime * 0.22)).r + 0.5 * texture2D(uNoise, vec2((vWorld.x - vWorld.z) * 0.6, vWorld.y * 0.4 - uTime * 0.5)).g;
+        c += vMouth * smoothstep(1.2, 5.0, vDeep) * (vec3(1.0, 0.3, 0.05) * 0.55 * smoothstep(2.7, 0.0, vWorld.y) + vec3(1.3, 0.62, 0.16) * smoothstep(0.1, 0.45, lick - 0.2 - vWorld.y * 0.24)) * flame;
       }
       c = mix(c, uFogColour * 0.05, fogAmount(distance(vWorld, cameraPosition)));
       gl_FragColor = vec4(finish(c), 1.0);
@@ -150,6 +154,7 @@ export class Doors {
       d.open = THREE.MathUtils.clamp(d.open + (d.wait > 0 ? delta / LIFTS : -delta / DROPS), 0, 1);
       this.uOpen.value[d.i] = d.open * d.open * (3 - 2 * d.open);
     }
+    look.shared.uMouth.value = whole ? this.uOpen.value[0] : 0;
     for (const m of this.meshes) m.visible = whole;
     if (this.filled) this.filled.visible = !whole;
   }

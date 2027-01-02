@@ -9,10 +9,12 @@ const EIGHTH = Math.PI / 4;
 const [WIDE, HIGH, LOW] = [9.3, 0.73, 2.68]; // skjermen på hver side, i meter, og hvor høyt over sanden den begynner
 const OUT = 0.66;                 // så langt foran brystningen står den
 const [W, H] = [2048, 160];       // punktene i bildet på båndet
+// Fire tavler i stedet for et bånd hele veien rundt. Sett false her, så er båndet tilbake.
+export const BOARDS = true;
 const SIGN = { wide: 8.4, high: 2.1, w: 1024, h: 256, y: 4.78 }; // skiltet, og høyden til midten av det
 const BAR = { x: 752, y: 110, w: 560, h: 32 };                    // måleren i båndet, i punkter
 export const GIFT = 65;           // så godt likt må du være før de kaster ned noe
-const PARTS = { screen: 0, frame: 1, sign: 2, edge: 3 };
+const PARTS = { screen: 0, frame: 1, sign: 2, edge: 3, iron: 1.25 };
 // Stemningen fra 0 til 100: hva den heter, og fargen på den.
 const DARED = [['CALM', '#6fd0e8'], ['HOT', '#ffb02e'], ['WILD', '#ff5a3a']]; // samme ord og farger som i appen, se DARES i tv/spill.js
 export const MOODS = [[0, 'BORED', '#6fa8ff'], [25, 'WATCHING', '#7de6ff'], [50, 'EXCITED', '#ffc93c'], [78, 'CRAZY', '#ff7a3c']];
@@ -31,13 +33,18 @@ export class LightBand {
     const list = [];
     const slab = (w, h, d, x, y, z, part) => tagged(new THREE.BoxGeometry(w, h, d).translate(x, y, z), part);
     for (let k = 0; k < 8; k++) {
+      if (BOARDS && k % 2) continue; // fire tavler, og åpent foran masken og kolossene på de skrå sidene
       const far = (k % 2 ? slant : flat) - OUT;
-      const wide = k % 2 ? 13.6 : 9.5;
+      const wide = k % 2 ? 13.6 : BOARDS ? 8.9 : 9.5;
       const screen = new THREE.PlaneGeometry(wide, HIGH);
       const { uv } = screen.attributes;
       for (let i = 0; i < uv.count; i++) uv.setX(i, 0.5 + (uv.getX(i) - 0.5) * wide / WIDE); // de skrå sidene er lengre, og der er det bare lys ytterst
       const parts = [tagged(screen, PARTS.screen), slab(wide + 0.1, 0.05, 0.1, 0, HIGH / 2 + 0.025, -0.02, PARTS.frame), slab(wide + 0.1, 0.07, 0.12, 0, -HIGH / 2 - 0.035, -0.02, PARTS.frame)];
       for (const x of [-wide / 2 - 0.02, wide / 2 + 0.02]) parts.push(slab(0.09, HIGH + 0.2, 0.14, x, 0, -0.02, PARTS.frame));
+      if (BOARDS) { // tung ramme av jern med bolter, så tavla hører til muren
+        for (const s of [-1, 1]) parts.push(slab(wide + 0.5, 0.16, 0.2, 0, s * (HIGH / 2 + 0.15), -0.06, PARTS.iron), slab(0.24, HIGH + 0.56, 0.24, s * (wide / 2 + 0.17), 0, -0.06, PARTS.iron));
+        for (const s of [-1, 1]) for (const t of [-1, 1]) parts.push(slab(0.13, 0.13, 0.08, s * (wide / 2 + 0.17), t * (HIGH / 2 + 0.15), 0.08, PARTS.iron));
+      }
       place.makeRotationY(k * EIGHTH + Math.PI).setPosition(middle + far * Math.sin(k * EIGHTH), LOW + HIGH / 2, middle + far * Math.cos(k * EIGHTH));
       for (const g of parts) list.push(g.applyMatrix4(place));
     }
@@ -80,9 +87,11 @@ export class LightBand {
           float d = distance(vWorld, cameraPosition);
           vec3 c;
           if (vPart > 0.5 && vPart < 1.5 || vPart > 2.5) { // rammen: mørkt metall med en lyslist
+            if (vPart > 1.1 && vPart < 1.5) c = vec3(0.06, 0.05, 0.043) * (0.45 + 0.75 * smoothstep(-0.2, 0.9, vN.y)) * (0.7 + 0.5 * step(0.5, fract(vWorld.y * 3.0))); else {
             vec3 tone = vPart > 2.0 ? uSignTone : uTone;
             float side = smoothstep(0.3, 0.7, vN.y), front = 1.0 - abs(vN.y);
             c = vec3(0.03, 0.036, 0.042) * (0.5 + 0.8 * side) + tone * front * smoothstep(0.22, 0.08, abs(vUv.y - 0.5)) * 0.55 * uLit;
+            }
           } else if (vPart > 1.5) {
             c = texture2D(uSignMap, vUv).rgb * (1.0 + 0.9 * (1.0 - smoothstep(0.7, 1.0, uOpen)));
           } else {

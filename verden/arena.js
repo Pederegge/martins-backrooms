@@ -188,6 +188,7 @@ export class Arena {
     this.spotlights = new Spotlights(light, MIDDLE, [[-1, 0.42], [1, -0.42]].map(([a, b]) => [MIDDLE + a * (FLAT + BACK - 0.9), WALL - 0.7, MIDDLE + b * FLAT]));
     if (RICH) this.cast = new CastShadows(MIDDLE, 2 * FLAT + 4, this.bowls, this.spotlights.lamps, (bane.ruins ?? []).map(({ x, z, drums }) => ({ x, z, high: drums.reduce((a, b) => a + b, PLINTH), thick: THICK })),
       [...this.bowls.map((b) => ({ x: b.x, y: b.y + 0.55, z: b.z, w: 1 })), ...[0, 1, 2, 3].map((i) => ({ x: 0, z: 0, w: 0, ...PANS[i], ...(PANS[i] && { y: PANS[i].y + 1.3, w: 1.3 }) })), ...this.spotlights.lamps.map(({ x, y, z }) => ({ x, y, z, w: 1.1 }))]);
+    if (this.cast) this.cast.mouth = this.doors?.list.find((d) => d.big) && { ...this.doors.list.find((d) => d.big), half: this.doors.list.find((d) => d.big).size.half };
     // Kaldt skjær fra vannet i midten.
     light.sources.push({ x: MIDDLE, y: 1.6, z: MIDDLE, rgb: [0.62, 0.82, 1], group: STEADY, power: 3.2, down: null, corners: [[0, 0]] });
   }
@@ -469,7 +470,7 @@ export class Arena {
 
     if (this.ruined) ruins(parts, stone, (...at) => {
       const lit = this.glow(...at); // de står midt på sanden, langt fra ilden, og får mer lys så de synes mot de mørke portene
-      return lit.map((c, i) => c * (i === 9 ? 1.9 : 2.6));
+      return lit.map((c, i) => c * (i === 9 ? 2.7 : 1.5));
     });
 
     // Søylene med ildfat.
@@ -533,7 +534,7 @@ export class Arena {
       }
     }
     this.people = new Crowd(set.crowd, [...people, ...guests, ...(STATUES ? folk : [])]);
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky());
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), look.sky({ ribs: !STATUES }));
     sky.frustumCulled = false;
     sky.renderOrder = 10;
     meshes.push(this.people.group, sky);

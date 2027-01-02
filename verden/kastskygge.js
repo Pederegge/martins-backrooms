@@ -3,11 +3,13 @@
 // som sanden leser, se DUNES i flater.js. Det koster ett tegnekall for alle figurene til sammen, og ikke ett per øye.
 import * as THREE from 'three';
 import { shared } from './flater.js';
+import { bakeHearth } from './ildskygger.js';
 import { blobs } from '../monstre/bakkeskygge.js';
 
 const SIZE = 1024;
 const MANY = 900;       // så mange skygger av bein er det plass til
 const FAR = 9;          // lengste skyggen, i meter
+const INSIDE = 3.4;     // så langt inne i munnen på masken ilden står, se ildskygger.js
 const LOOK = 0.4;       // sekunder mellom hver gang det letes etter nye figurer
 const THIN = 0.028;     // bein tynnere enn dette kaster ikke skygge, i meter
 const [FLAME, FIRST, , CONTACT] = [0, 1, 2, 3]; // hva skyggen kommer fra: ilden, de to lyskasterne, og himmelen rett over
@@ -50,6 +52,7 @@ const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; ret
 export class CastShadows {
   // bowls er ildfatene og lamps lyskasterne. still er det som alltid står der: { x, z, high, thick }. fires er det som speiler seg i vannet, se water() i flater.js.
   constructor(middle, wide, bowls, lamps, still, fires) {
+    this.blocks = [...still.map(({ x, z, high, thick }) => ({ x, z, r: thick, high })), ...bowls.map(({ x, z, y }) => ({ x, z, r: 0.34, high: y - 0.3 }))];
     Object.assign(this, { middle, wide, bowls, lamps, still, figures: [], wait: 0, n: 0 });
     this.target = new THREE.WebGLRenderTarget(SIZE, SIZE, { depthBuffer: false });
     this.camera = new THREE.Camera();
@@ -90,7 +93,7 @@ export class CastShadows {
   }
 
   // Tønnene med ild på sanden lyser også, og de står lavt, så skyggene blir lange.
-  light(x, z) { this.bowls = [...this.bowls, { x, y: 1.75, z }]; }
+  light(x, z) { this.bowls = [...this.bowls, { x, y: 1.75, z, low: true }]; }
 
   // Alle med skjelett som er i rommet: monstre, venner, andre spillere og din egen kropp.
   find(scene) {
@@ -135,18 +138,25 @@ export class CastShadows {
     this.put(p.x, p.z, q.x, q.z, ra, rb, sa, sb, la, lb, which);
   }
 
-  stick(thick) {
+  // steady er for det som alltid står der. Skyggene det kaster fra ilden, er regnet ut på forhånd, se ildskygger.js.
+  stick(thick, steady = false) {
     if (Math.max(a.y, b.y) < -0.05 || a.y > 6) return; // nede i sanden, eller høyt oppe
     const [x, z] = [(a.x + b.x) / 2, (a.z + b.z) / 2];
     // De to ildene som lyser mest her. Midt på sanden er det like langt til alle, og da er skyggene svake.
     let all = 0.055, [one, two, w1, w2] = [null, null, 0, 0];
     for (const f of this.bowls) {
-      const d2 = (f.x - x) ** 2 + (f.z - z) ** 2 + f.y * f.y, w = Math.max(0, 1 - Math.sqrt(d2) / 22) ** 2 / (d2 * 0.6 + 3);
+      const d2 = (f.x - x) ** 2 + (f.z - z) ** 2 + f.y * f.y, w = (f.low ? 2.2 : 1) * Math.max(0, 1 - Math.sqrt(d2) / 22) ** 2 / (d2 * 0.6 + 3); // tønnene lyser lengst ut over sanden
       all += w;
       if (w > w1) { [two, w2] = [one, w1]; [one, w1] = [f, w]; } else if (w > w2) [two, w2] = [f, w];
     }
-    if (one) this.cast(one, thick, Math.min(0.92, 3.1 * w1 / all), 0.045, FLAME);
-    if (two) this.cast(two, thick, Math.min(0.75, 2.6 * w2 / all), 0.045, FLAME);
+    if (one && !steady) this.cast(one, thick, Math.min(0.92, 3.1 * w1 / all), 0.045, FLAME);
+    if (two && !steady) this.cast(two, thick, Math.min(0.75, 2.6 * w2 / all), 0.045, FLAME);
+    // Ilden i munnen på masken. Den som står i lyset derfra, får en lang skygge ut på sanden.
+    const { mouth } = this;
+    if (mouth && !steady) {
+      const [dx, dz] = [x - mouth.x, z - mouth.z], front = -(dx * mouth.out.x + dz * mouth.out.z), side = Math.abs(dx * mouth.out.z - dz * mouth.out.x);
+      if (front > -1 && side < mouth.half * (front + INSIDE) / INSIDE) this.cast({ x: mouth.x + mouth.out.x * INSIDE, y: 1.9, z: mouth.z + mouth.out.z * INSIDE }, thick, 0.95 * Math.max(0, 1 - front / 24), 0.03, FLAME);
+    }
     this.lamps.forEach((l, i) => { if (Math.hypot(l.at.x - x, l.at.z - z) < l.wide * 1.9) this.cast(l, thick, 0.94, 0.018, FIRST + i); });
     // Contact shadow: mørkest der noe tar i sanden, og en videre, mykere skygge under kroppen.
     const near = (e) => Math.max(0, 1 - Math.max(0, e.y - thick * 0.6) / 1.15) ** 1.5, wide = (e) => 0.12 + 0.28 * Math.max(0, e.y), r = thick * 1.2 + 0.11;
@@ -157,9 +167,10 @@ export class CastShadows {
     const on = shared.uRich.value;
     blobs.seen = 1 - on;
     if (on <= 0) return;
+    this.hearth ??= bakeHearth(game.renderer, this.middle, this.wide, this.bowls.map((f) => (f.low ? f : { ...f, y: f.y + 0.45 })), this.blocks, this.mouth);
     if ((this.wait -= delta) <= 0) { this.wait = LOOK; this.find(game.scene); }
     this.n = 0;
-    for (const { x, z, high, thick } of this.still) { a.set(x, 0, z); b.set(x, high, z); this.stick(thick); }
+    for (const { x, z, high, thick } of this.still) { a.set(x, 0, z); b.set(x, high, z); this.stick(thick, true); }
     for (const figure of this.figures) {
       for (const { s, mesh, bone } of figure) {
         if (!bone || !shown(mesh)) continue;
@@ -197,6 +208,8 @@ export class CastShadows {
   dispose() {
     blobs.seen = 1;
     this.target.dispose();
+    this.hearth?.dispose();
+    if (shared.uHearth.value === this.hearth?.texture) shared.uHearth.value = null;
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
     for (const f of shared.uFires.value) f.w = 0;
