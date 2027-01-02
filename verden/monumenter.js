@@ -50,13 +50,36 @@ function blocks() {
 const PAN = [[0.5, -1.0], [0.42, -0.85], [0.24, -0.7], [0.24, -0.5], [0.62, -0.38], [0.88, -0.12], [0.95, 0], [1, 0.02], [1, 0.12], [0.9, 0.12], [0.8, -0.05], [0, -0.12]];
 const pan = () => new THREE.LatheGeometry(PAN.map((q) => new THREE.Vector2(...q)), 16);
 
+// Et spyd og en standard til gruppene på tribunen, se banners i arena.js. Første form er stanga, og den andre duken.
+const pole = (high, r) => new THREE.CylinderGeometry(r * 0.8, r, high, 5, 1, true).translate(0, high / 2, 0);
+const blade = () => { const g = new THREE.OctahedronGeometry(1); return g.setIndex([...Array(g.attributes.position.count).keys()]); };
+export function spear(high, seed) {
+  const lean = 0.07 * Math.sin(seed * 7.3), tip = blade().scale(0.12, 0.36, 0.05).translate(0, high, 0);
+  return [look.join([pole(high, 0.05), tip]).rotateZ(lean)];
+}
+export function standard(high, seed) {
+  const lean = 0.05 * Math.sin(seed * 5.1), [W, H] = [1.15, 1.7], bar = high - 0.55;
+  const cloth = new THREE.PlaneGeometry(W, H, 6, 5), p = cloth.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y] = [p.getX(i), p.getY(i)], down = 0.5 - y / H, k = Math.round((x / W + 0.5) * 6);
+    // Folder nedover, og en revet kant nederst.
+    p.setXYZ(i, x * (1 - 0.1 * down), bar - 0.04 - down * (H - (k % 2 ? 0.3 : 0) - 0.16 * Math.abs(Math.sin(k * 2.7 + seed))), 0.07 + 0.07 * down * Math.sin(k * 1.9 + seed));
+  }
+  cloth.computeVertexNormals();
+  const top = seed % 2
+    ? [new THREE.CylinderGeometry(0.2, 0.2, 0.05, 10).rotateX(Math.PI / 2).translate(0, high - 0.15, 0.02)]
+    : [-1, 1].map((s) => blade().scale(0.3, 0.09, 0.04).rotateZ(s * 0.6).translate(s * 0.24, high - 0.12, 0)); // vinger
+  const iron = [pole(high, 0.06), new THREE.BoxGeometry(W + 0.2, 0.07, 0.07).translate(0, bar, 0.03), blade().scale(0.06, 0.2, 0.04).translate(0, high + 0.14, 0), ...top];
+  return [look.join(iron).rotateZ(lean), cloth.rotateZ(lean)];
+}
+
 // pans er ildkarene, og bowls ildfatene på søylene: { x, y, z, power }. lamps er lyskasterne. uBreak er illusjonen som ryker, se illusjon.js.
 export function monuments(shapes, list, { pans, bowls, lamps, stone, uBreak, light }) {
   const [position, normal, lit, index] = [[], [], [], []];
   const [p, n, m, q, d] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3()];
   const up = new THREE.Vector3(0, 1, 0);
-  for (const { shape, x, y, z, inward, size, flip, who } of [...list, ...pans.map((b) => ({ x: b.x, y: b.y - 1.1, z: b.z, inward: [1, 0], size: 1, who: 3 }))]) {
-    const g = who === 3 ? pan() : shape ? shapes[LIGHT ? `${shape}-lett` : shape] : blocks();
+  for (const { shape, x, y, z, inward, size, flip, who, lit: near, form } of [...list.flatMap((o) => (o.parts ? o.parts.map((form, i) => ({ ...o, form, who: 4 + i })) : o)), ...pans.map((b) => ({ x: b.x, y: b.y - 1.1, z: b.z, inward: [1, 0], size: 1, who: 3 }))]) {
+    const g = form ?? (who === 3 ? pan() : shape ? shapes[LIGHT ? `${shape}-lett` : shape] : blocks());
     const { position: at, normal: way, color } = g.attributes;
     const first = position.length / 3;
     q.setFromAxisAngle(up, Math.atan2(inward[0], inward[1]));
@@ -65,7 +88,7 @@ export function monuments(shapes, list, { pans, bowls, lamps, stone, uBreak, lig
       p.fromBufferAttribute(at, i); n.fromBufferAttribute(way, i);
       if (flip) { p.x *= -1; n.x *= -1; }
       p.applyMatrix4(m); n.applyQuaternion(q).normalize();
-      const open = color ? color.getX(i) : 0.4;
+      const open = color ? color.getX(i) : form ? 1 : 0.4;
       let warm = 0, cold = 0;
       for (const l of [...pans, ...bowls]) {
         d.set(l.x, l.y, l.z).sub(p);
@@ -84,6 +107,7 @@ export function monuments(shapes, list, { pans, bowls, lamps, stone, uBreak, lig
       if (who === 0) warm *= p.y < y + 4 ? 1.7 : 1.15; // karet står lavt, så kappen får mest
       if (who === 2) { warm *= 1.7; cold *= 1.7; }
       if (who === 3) warm = p.y > y - 0.1 ? 1.6 : 0.5; // glør i kanten, mørkere under
+      if (who > 3) { warm = warm * (0.08 + 1.8 * near) + (who === 5 ? 0.16 : 0.05); cold *= 0.15; } // i mørket er de bare omriss
       position.push(p.x, p.y, p.z); normal.push(n.x, n.y, n.z);
       lit.push(Math.min(warm, who === 1 ? 2.2 : 2.6) * open, cold * (0.25 + 0.75 * open), open, who);
     }
@@ -121,6 +145,7 @@ export function monuments(shapes, list, { pans, bowls, lamps, stone, uBreak, lig
           c *= 0.9 + 0.2 * fract(sin(floor(row) * 17.3) * 43.7);
         }
         if (vLit.w > 2.5) c = vec3(0.16, 0.14, 0.13); // jern
+        if (vLit.w > 4.5) c = vec3(0.2, 0.016, 0.012) * (0.6 + 0.7 * stain); // duken på standardene
         vec3 cold = vec3(0.05, 0.07, 0.085) * (0.55 + 0.45 * n.y) * vLit.z * 1.3 + vec3(0.2, 0.3, 0.42) * vLit.y * 1.2;
         c *= cold + vec3(1.0, 0.43, 0.12) * vLit.x * uLevels.w;
         if (uBreak > 0.0) { // den går i oppløsning sammen med muren
