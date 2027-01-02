@@ -60,7 +60,7 @@ export function shipwreck() {
   };
   shell(fore, 0, BREAK, 26); shell(aft, BREAK, LONG, 20);
   // Bruddet: mørkt innvendig, dekk etter dekk, og spantene som stikker ut.
-  const [rust, white, red, dark] = [[0.3, 0.13, 0.06], [0.62, 0.57, 0.48], [0.5, 0.09, 0.05], [0.02, 0.022, 0.025]];
+  const [rust, white, red, dark] = [[0.2, 0.1, 0.06], [0.62, 0.57, 0.48], [0.5, 0.09, 0.05], [0.02, 0.022, 0.025]];
   for (const [half, t, s] of [[fore, BREAK - 2.2, -1], [aft, BREAK + 2.4, 1]]) {
     box(half, [0, TALL * 0.46, -t], [WIDE * 1.9, TALL * 0.88, 0.3], dark, INSIDE);
     for (let k = 1; k < 5; k++) box(half, [0, k * 4, -t + s * 1.1], [WIDE * (1.5 + 0.09 * k), 0.35, 3.2 + roll(k + t) * 2], rust);
@@ -121,7 +121,8 @@ export function shipwreck() {
           float odd = mod(floor(q.y / 1.9), 2.0);
           float plate = fract(sin(dot(floor(vec2(q.x / 6.1 + odd * 0.37, q.y / 1.9)), vec2(12.9, 78.2))) * 43758.5);
           c *= 0.84 + 0.3 * plate;
-          c *= 1.0 - 0.42 * max(line(q.y / 1.9 + 0.5, 0.02), 0.6 * line(q.x / 6.1 + odd * 0.37 + 0.5, 0.007));
+          c *= 1.0 - 0.26 * max(line(q.y / 1.9 + 0.5, 0.014), 0.5 * line(q.x / 6.1 + odd * 0.37 + 0.5, 0.005));
+          float drip = smoothstep(0.56, 0.7, texture2D(uNoise, vec2(q.x * 0.9, q.y * 0.02 + floor(q.x / 6.1))).r) * smoothstep(0.0, 9.0, 21.0 - q.y); c = mix(c, rust * 0.8, drip * 0.55); // renn fra rekka
         } else if (kind < 2.5) {
           c = mix(c, rust, old * (kind > 1.5 ? 0.6 : 0.75)) * (0.75 + 0.5 * fine.g);
           if (kind > 1.5 && abs(n.y) < 0.5) { // vinduer i overbygget
@@ -131,12 +132,12 @@ export function shipwreck() {
           }
         } else c *= 0.6 + 0.8 * fine.r;
         float foot = vP.y - 0.35 - 0.3 * sin(uTime * 0.9 + vP.z * 0.3 + vP.x * 0.2);
-        c *= mix(0.45, 1.0, smoothstep(0.0, 2.2, foot));                                                        // vått der bølgene når
+        c *= mix(0.3, 1.0, smoothstep(0.0, 1.0 + 2.4 * (1.0 - abs(n.y)), foot));                                                        // vått der bølgene når
         vec3 light = uSoft * (0.95 + 0.4 * n.y) + uSunny * (kind > 2.5 ? 0.0 : max(dot(n, uWay), 0.0)) + uSunny * 0.06 * max(0.4 - n.y, 0.0) + uBolt * vec3(0.5, 0.6, 0.7);
         c *= light * 1.5;
         c += uSunny * 0.1 * pow(max(dot(reflect(-uWay, n), v), 0.0), 12.0) * (1.0 - old) * (kind > 2.5 ? 0.0 : 1.0);
-        c = mix(c, (uSoft + uSunny * 0.25) * 1.3, smoothstep(0.35, 0.0, foot) * smoothstep(-0.9, -0.2, foot) * smoothstep(0.35, 0.6, texture2D(uNoise, vP.xz * 0.4 + uTime * 0.03).r + 0.1) * 0.8 * (1.0 - abs(n.y))); // skum
-        gl_FragColor = vec4(tone(mix(throughAir(c, vP), c, 0.45 * smoothstep(-1.0, 7.0, vP.y))), 1.0);
+        c = mix(c, (uSoft + uSunny * 0.25) * 1.3, smoothstep(0.9, 0.1, foot) * smoothstep(-1.2, -0.3, foot) * smoothstep(0.35, 0.6, texture2D(uNoise, vP.xz * 0.4 + uTime * 0.03).r + 0.1) * 0.8 * (1.0 - abs(n.y))); // skum
+        gl_FragColor = vec4(tone(mix(throughAir(c, vP), c, 0.2 + 0.3 * smoothstep(-1.0, 7.0, vP.y))), 1.0);
         #include <colorspace_fragment>
       }`,
   }));

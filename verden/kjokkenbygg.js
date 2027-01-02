@@ -447,7 +447,7 @@ export async function build(bane, renderer) {
   // Støv i sola, og stråler gjennom vinduet.
   group.add(fires, falling(120, { speed: 0.05, wide: 18, size: 0.02, tint: [1, 0.88, 0.6], alpha: 0.6, wind: [0.08, 0.05] }));
   const { way } = MOODS.kjokken;
-  group.add(shafts([[12, 28], [18, 36], [24, 42], [8, 40]].map(([x, z]) => ({ at: [x, 0, z], wide: 2.6, long: 34 })), way, [1, 0.8, 0.5], 0.12));
+  group.add(shafts([[12, 28], [18, 36], [24, 42], [8, 40]].map(([x, z]) => ({ at: [x, 0, z], wide: 2.6, long: 34 })), way, [1, 0.8, 0.5], RICH ? 0.075 : 0.12));
 
   for (const [lines, [x, y, z], turn, more] of [
     [['WHO ATE', 'MY COOKIE?'], [53.0, 23.2, 29.4], -Math.PI / 2, { kind: 'papir', wide: 3.4, high: 2.5, board: '#fbf3c8', ink: '#4a3a2a', tilt: 0.05 }],

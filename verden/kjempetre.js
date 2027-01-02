@@ -60,8 +60,8 @@ export function giantTree() {
     const g = new THREE.SphereGeometry(1, 13, 9), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const [a, b, c] = [p.getX(i), p.getY(i), p.getZ(i)], k = r * 0.84 * (1 + 0.17 * Math.sin(a * 5 + n) * Math.sin(c * 5 + n * 2) + 0.1 * Math.sin(b * 8 + n)); p.setXYZ(i, x + a * k, y + b * k * 0.62, z + c * k); }
     g.computeVertexNormals(); pour(g, (a, b) => tone((b - y) / r - 0.15).map((k) => k * 0.62), LEAF, (a, b, c) => [a + c, b]);
-    for (let i = 0; i < 250; i++) {
-      const u = roll(i * 3.1 + n) * 1.9 - 0.9, a = roll(i * 1.7 + n * 5) * 6.283, w = Math.sqrt(Math.max(0, 1 - u * u)), far = r * (0.84 + 0.3 * roll(i + n * 3)), size = 0.75 + 0.75 * roll(i * 5 + n);
+    for (let i = 0; i < 420; i++) {
+      const u = roll(i * 3.1 + n) * 1.9 - 0.9, a = roll(i * 1.7 + n * 5) * 6.283, w = Math.sqrt(Math.max(0, 1 - u * u)), far = r * (0.84 + 0.3 * roll(i + n * 3)), size = 0.5 + 0.55 * roll(i * 5 + n);
       const out = [w * Math.cos(a), u * 0.62, w * Math.sin(a)], at = [x + out[0] * far, y + out[1] * far, z + out[2] * far];
       const t = new THREE.Vector3(-out[2] + roll(i) - 0.5, -0.55 - roll(i * 2), out[0] + roll(i * 4) - 0.5).normalize(), s = new THREE.Vector3(...out).cross(t).normalize(), c = tone(u + 0.25 * (roll(i * 9) - 0.5)).map((k) => k * (0.85 + 0.45 * roll(i * 11 + n))), first = position.length / 3;
       const nn = new THREE.Vector3(...out).normalize().addScaledVector(s, (roll(i * 6) - 0.5) * 0.9).normalize();
@@ -99,7 +99,7 @@ export function giantTree() {
         float sun = max(dot(n, uWay), 0.0);
         vec3 light = uSoft * (0.95 + 0.45 * n.y) + uSunny * (sun + through * 0.35) + uSunny * 0.05 + uBolt * vec3(0.5, 0.6, 0.7);
         c *= light * 1.55;
-        gl_FragColor = vec4(tone(mix(throughAir(c, vP), c, 0.5)), 1.0);
+        gl_FragColor = vec4(tone(mix(throughAir(c, vP), c, 0.38)), 1.0);
         #include <colorspace_fragment>
       }`,
   }));
@@ -117,7 +117,7 @@ function falls(low) {
   };
   const [x, z] = [TREE.x + dx - 7.2, TREE.z + dz + 0.6], foot = ground.at(x - 4, z) - 0.1;
   sheet(x, z, 3.6, low + 36.5, 3.4, foot, 0); sheet(x + 1, z - 5.6, 1, low + 35.5, 2, foot, 1);
-  for (let i = 0; i < 9; i++) { const first = position.length / 3, at = [x - 3.4 - roll(i) * 2.5, foot + 0.8 + roll(i * 3) * 2.2, z + (roll(i * 5) - 0.5) * 10], r = 3 + 2.4 * roll(i * 7); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { position.push(...at); skin.push(a * r, b * r * 0.7, 10 + r); } index.push(first, first + 1, first + 2, first, first + 2, first + 3); }
+  for (let i = 0; i < 14; i++) { const first = position.length / 3, at = [x - 3.4 - roll(i) * 2.5, foot + 0.8 + roll(i * 3) * 2.2, z + (roll(i * 5) - 0.5) * 10], r = 3.6 + 3.2 * roll(i * 7); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { position.push(...at); skin.push(a * r, b * r * 0.7, 10 + r); } index.push(first, first + 1, first + 2, first, first + 2, first + 3); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3)); g.setAttribute('skin', new THREE.Float32BufferAttribute(skin, 3)); g.setIndex(index); g.computeBoundingSphere();
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
@@ -134,8 +134,9 @@ function falls(low) {
         if (vSkin.z > 5.0) { vec2 q = vSkin.xy / (vSkin.z - 10.0); float d = length(vec2(q.x, q.y / 0.7)); a = smoothstep(1.0, 0.1, d) * 0.6 * (0.5 + texture2D(uNoise, vP.xz * 0.1 + q * 0.12 + vec2(0.0, -uTime * 0.03)).r); c = vec3(0.78, 0.86, 0.92); }
         else {
           float t = vSkin.y, fall = sqrt(t) * 2.4 - uTime * 0.62;
-          float s = texture2D(uNoise, vec2(vSkin.x * 0.42 + vSkin.z * 0.3, fall * 0.16)).r * 0.6 + texture2D(uNoise, vec2(vSkin.x * 1.3 + 0.4, fall * 0.34)).g * 0.4;
-          float body = smoothstep(0.34, 0.62, s + 0.14 * (1.0 - t)), edge = smoothstep(1.0, 0.62 + 0.3 * s * 0.5, abs(vSkin.x));
+          float wander = (texture2D(uNoise, vec2(t * 0.35 + vSkin.z, uTime * 0.05)).r - 0.5) * 0.35 * t; // vannet spres og vrir seg nedover
+          float s = texture2D(uNoise, vec2((vSkin.x + wander) * 0.3 + vSkin.z * 0.3, fall * 0.3)).r * 0.6 + texture2D(uNoise, vec2(vSkin.x * 1.3 + 0.4, fall * 0.34)).g * 0.4;
+          float body = smoothstep(0.34, 0.62, s + 0.14 * (1.0 - t)), edge = smoothstep(1.0, 0.25 + 0.7 * s, abs(vSkin.x) + 0.12 * t);
           c = mix(vec3(0.2, 0.42, 0.5), vec3(0.95, 1.0, 1.0), body); a = edge * mix(0.5, 0.95, body) * smoothstep(0.0, 0.03, t);
         }
         gl_FragColor = vec4(tone(mix(throughAir(c * light, vP), c * light, 0.6)), a);

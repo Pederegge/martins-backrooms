@@ -82,7 +82,7 @@ function flowers() {
       const tone = (ring ? 0.8 : 1) * (0.88 + 0.2 * roll(f + i * 5));
       pour(petal, move, (px, py) => { const t = py / 3.9, vein = 1 - 0.2 * (Math.abs(px) < 0.05 ? 1 : 0); return [1.02 * tone * vein, (0.36 + 0.34 * smooth(0, 0.6, t)) * tone * vein, 0.02, 1]; }, bend(1));
     }
-    pour(middle, head.clone().multiply(m.clone().makeScale(2.25, 2.25, 0.95)), (px, py) => [0.2, 0.09, 0.03, 2 + Math.min(0.99, Math.hypot(px, py))], bend(1));
+    pour(middle, head.clone().multiply(m.clone().makeScale(2.25, 2.25, 0.95)), (px, py) => [Math.atan2(py, px), 0, 0, 2 + Math.min(0.99, Math.hypot(px, py))], bend(1));
     pour(back, head.clone().multiply(m.clone().makeTranslation(0, 0, -0.75)), () => [0.16, 0.34, 0.06, 0], bend(1));
     const curve = new THREE.CatmullRomCurve3([[x - 2.4, -8, z + 1.5], [x - 2.2, y * 0.45, z + 0.8], [x - 1.9, y - 2, z], [x - 0.9 * size, y - 0.1, z]].map((p) => new THREE.Vector3(...p)));
     const reach = (p) => [Math.max(0, p.y / y) ** 2, f * 1.7];
@@ -90,7 +90,7 @@ function flowers() {
     if (f < 9) for (let i = 0; i < 3; i++) {
       const s = i % 2 ? 1 : -1, p = curve.getPoint(0.5 + i * 0.13), k = size * (1 - i * 0.16);
       pour(leaf, m.clone().makeTranslation(p.x + 0.4, p.y, p.z).multiply(m.clone().makeRotationY(Math.PI / 2 + turn * 0.5 - s * 0.35)).multiply(m.clone().makeRotationZ(-s * (1.15 + 0.3 * roll(i + f)))).multiply(m.clone().makeScale(k, k, k)),
-        (px, py) => { const vein = Math.min(Math.abs(px), Math.abs(((py * 0.9 - Math.abs(px) * 0.8 + 9) % 1.1) - 0.55)); const c = vein < 0.16 ? 1.35 : 0.92; return [0.15 * c, 0.4 * c, 0.06 * c, 1]; }, reach);
+        (px, py) => { const vein = Math.min(Math.abs(px), Math.abs(((py * 0.9 - Math.abs(px) * 0.8 + 9) % 1.1) - 0.55)); const c = vein < 0.16 ? 1.35 : 0.92; return [0.17 * c, 0.31 * c, 0.06 * c, 1]; }, reach);
     }
   });
   const g = new THREE.BufferGeometry();
@@ -114,11 +114,12 @@ function flowers() {
         vec3 sun = normalize(uWay), c = vTint.rgb; float lit = max(dot(n, sun), 0.0), through = max(dot(-n, sun), 0.0), thin = vTint.a > 0.5 && vTint.a < 1.5 ? 1.0 : 0.0;
         float grain = texture2D(uNoise, vec2(vP.y * 0.19 + vP.x * 0.07, vP.z * 0.19)).r;
         if (vTint.a > 1.5) { // frøene i midten, i kranser
-          float r = vTint.a - 2.0, seeds = texture2D(uNoise, vP.yz * 1.3).r;
-          c = mix(vec3(0.1, 0.045, 0.018), vec3(0.42, 0.2, 0.05), smoothstep(0.35, 0.62, seeds) * (0.3 + 0.7 * r));
+          float r = vTint.a - 2.0, a = vTint.r, t = r * 15.0;
+          float seeds = (0.5 + 0.5 * sin(a * 21.0 + t * 1.9)) * (0.5 + 0.5 * sin(a * 21.0 - t * 1.9)) * (1.0 - smoothstep(0.12, 0.0, 3.14159 - abs(a))); // spiraler hver sin vei
+          c = mix(vec3(0.1, 0.045, 0.018), vec3(0.5, 0.24, 0.07), smoothstep(0.15, 0.6, seeds) * (0.35 + 0.65 * r));
           c = mix(c, vec3(0.8, 0.42, 0.06), smoothstep(0.8, 0.98, r) * 0.7) * mix(0.6, 1.0, smoothstep(0.0, 0.5, r));
         } else c *= 0.84 + 0.32 * grain;
-        vec3 light = vec3(0.5, 0.54, 0.6) * (0.75 + 0.25 * n.y) + vec3(1.15, 1.0, 0.74) * (lit + thin * 0.85 * through);
+        vec3 light = vec3(0.5, 0.54, 0.6) * (0.75 + 0.25 * n.y) + vec3(1.15, 1.0, 0.74) * (lit + thin * 1.15 * through);
         c *= light;
         c = mix(c, vec3(0.78, 0.86, 0.9), 0.35 * smoothstep(8.0, 60.0, -vP.x));
         gl_FragColor = vec4(tone(c), 1.0);
