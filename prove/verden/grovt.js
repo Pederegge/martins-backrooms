@@ -20,19 +20,25 @@ export function coarse(geometry, level = 0) {
   const [spots, firsts] = [new Map(), new Map()];
   const [spot, kept] = [new Uint32Array(position.count), new Uint32Array(position.count)];
   const first = (map, key, i) => { if (!map.has(key)) map.set(key, i); return map.get(key); };
-  for (let i = 0; i < position.count; i++) {
+  // Dottene i pelsen er små nok fra før, og skal være hele. De ligger etter kroppen, se dotter.js.
+  const { base = index.count, body = position.count } = geometry.userData;
+  for (let i = body; i < position.count; i++) spot[i] = kept[i] = i;
+  for (let i = 0; i < body; i++) {
     const at = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => Math.round(v / cell)).join();
     spot[i] = first(spots, at, i);
     const skin = [uv ? uv.getX(i) * PATCH : 0, uv ? uv.getY(i) * PATCH : 0, normal ? normal.getZ(i) * 0.9 : 0].map(Math.round).join();
     kept[i] = first(firsts, `${at} ${skin}`, i);
   }
   const list = [];
-  for (let i = 0; i < index.count; i += 3) {
+  for (let i = 0; i < base; i += 3) {
     const three = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
     const [a, b, c] = three.map((n) => spot[n]);
     if (a !== b && b !== c && c !== a) list.push(...three.map((n) => kept[n]));
   }
+  const few = list.length;
+  for (let i = base; i < index.count; i++) list.push(index.getX(i));
   const g = new THREE.BufferGeometry();
+  if (base < index.count) g.userData = { base: few, body };
   for (const [name, a] of Object.entries(attributes)) {
     if (!['position', 'skinIndex', 'skinWeight', '_strek'].includes(name)) { g.setAttribute(name, a); continue; }
     const moved = a.clone();

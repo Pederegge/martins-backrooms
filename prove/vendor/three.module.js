@@ -6783,6 +6783,43 @@ function generateEnvMapBlendingDefine( parameters ) {
 
 }
 
+// APEduction multiview: begge øynene i ett tegnekall, se xr.multiview. Skrevet etter spesifikasjonene for OVR_multiview2, OCULUS_multiview og WebXR Layers.
+// De fem verdiene som er ulike for øynene, blir tabeller, og en makro med det gamle navnet slår opp den rette. Ingen shader trenger å vite om det.
+const MULTIVIEW_NAMES = [ 'projectionMatrix', 'viewMatrix', 'modelViewMatrix', 'normalMatrix', 'cameraPosition' ];
+const MULTIVIEW_DEFINES = MULTIVIEW_NAMES.map( ( name ) => `#define ${ name } ${ name }MV[ gl_ViewID_OVR ]\n` ).join( '' );
+const MULTIVIEW_UNIFORM = new RegExp( `\\buniform\\s+((?:(?:highp|mediump|lowp)\\s+)?(?:mat3|mat4|vec3))\\s+(${ MULTIVIEW_NAMES.join( '|' ) })\\s*;`, 'g' );
+const MULTIVIEW_ARGUMENT = new RegExp( `\\b(mat3|mat4|vec3)\\s+(${ MULTIVIEW_NAMES.join( '|' ) })(?=\\s*[,)])`, 'g' ); // et argument med samme navn. Det får alltid den samme verdien
+
+function multiviewStage( source ) {
+
+	return source.replace( MULTIVIEW_UNIFORM, 'uniform $1 $2MV[ 2 ];' ).replace( MULTIVIEW_ARGUMENT, '$1 $2Argument' );
+
+}
+
+// Det nettleseren har, eller null. Med kantutjevning må den også kunne slå sammen punktene i begge lagene selv.
+function getMultiviewSupport( gl, antialias ) {
+
+	const oculus = gl.getExtension( 'OCULUS_multiview' );
+	const ext = gl.getExtension( 'OVR_multiview2' ) || oculus;
+
+	if ( ext === null || ( antialias && ! ( oculus && oculus.framebufferTextureMultisampleMultiviewOVR ) ) ) return null;
+
+	return { ext: ext, oculus: oculus, samples: antialias ? Math.min( 4, gl.getParameter( gl.MAX_SAMPLES ) ) : 0 };
+
+}
+
+// Setter fargen og dybden for begge øynene på framebufferen som er bundet.
+function attachMultiviewTextures( gl, { ext, oculus, samples }, color, depth, stencil ) {
+
+	for ( const [ attachment, texture ] of [ [ gl.COLOR_ATTACHMENT0, color ], [ stencil ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT, depth ] ] ) {
+
+		if ( samples > 0 ) oculus.framebufferTextureMultisampleMultiviewOVR( gl.DRAW_FRAMEBUFFER, attachment, texture, 0, samples, 0, 2 );
+		else ext.framebufferTextureMultiviewOVR( gl.DRAW_FRAMEBUFFER, attachment, texture, 0, 0, 2 );
+
+	}
+
+}
+
 function WebGLProgram( renderer, cacheKey, parameters, bindingStates ) {
 
 	// TODO Send this event to Three.js DevTools
@@ -7197,6 +7234,16 @@ function WebGLProgram( renderer, cacheKey, parameters, bindingStates ) {
 			'#define texture2DProjGradEXT textureProjGrad',
 			'#define textureCubeGradEXT textureGrad'
 		].join( '\n' ) + '\n' + prefixFragment;
+
+		if ( parameters.multiview === true ) { // APEduction multiview
+
+			const extension = '#extension GL_OVR_multiview2 : require\n';
+			prefixVertex = extension + multiviewStage( prefixVertex ).replace( '#define attribute in', 'layout( num_views = 2 ) in;\n' + MULTIVIEW_DEFINES + '#define attribute in' );
+			prefixFragment = extension + MULTIVIEW_DEFINES + multiviewStage( prefixFragment );
+			vertexShader = multiviewStage( vertexShader );
+			fragmentShader = multiviewStage( fragmentShader );
+
+		}
 
 	}
 
@@ -7724,6 +7771,8 @@ function WebGLPrograms( renderer, environments, extensions, capabilities, bindin
 			instancingColor: IS_INSTANCEDMESH && object.instanceColor !== null,
 			instancingMorph: IS_INSTANCEDMESH && object.morphTexture !== null,
 
+			multiview: currentRenderTarget !== null && currentRenderTarget.isMultiviewRenderTarget === true, // APEduction multiview
+
 			outputColorSpace: ( currentRenderTarget === null ) ? renderer.outputColorSpace : ( currentRenderTarget.isXRRenderTarget === true ? currentRenderTarget.texture.colorSpace : ColorManagement.workingColorSpace ),
 			alphaToCoverage: !! material.alphaToCoverage,
 
@@ -7950,6 +7999,8 @@ function WebGLPrograms( renderer, environments, extensions, capabilities, bindin
 		}
 
 		array.push( parameters.customProgramCacheKey );
+
+		if ( parameters.multiview === true ) array.push( 'multiview' ); // APEduction multiview
 
 		return array.join();
 
@@ -14254,6 +14305,12 @@ class WebXRManager extends EventDispatcher {
 
 		const cameraXR = new ArrayCamera();
 
+		// APEduction multiview: sett xr.multiview før økten starter. isMultiview sier om nettleseren klarte det.
+		this.multiview = false;
+		this.isMultiview = false;
+		let multiview = null;
+		let multiviewFramebuffer = null;
+
 		let _currentDepthNear = null;
 		let _currentDepthFar = null;
 
@@ -14420,6 +14477,14 @@ class WebXRManager extends EventDispatcher {
 			// restore framebuffer/rendering state
 
 			renderer.setRenderTarget( initialRenderTarget );
+
+			if ( multiview !== null ) { // APEduction multiview
+
+				gl.deleteFramebuffer( multiviewFramebuffer );
+				multiview = multiviewFramebuffer = null;
+				scope.isMultiview = false;
+
+			}
 
 			glBaseLayer = null;
 			glProjLayer = null;
@@ -14666,14 +14731,40 @@ class WebXRManager extends EventDispatcher {
 
 					glBinding = this.getBinding();
 
-					glProjLayer = glBinding.createProjectionLayer( projectionlayerInit );
+					// APEduction multiview: ett bilde med et lag for hvert øye. Mangler noe, lages det vanlige laget under.
+					multiview = scope.multiview === true && attributes.depth ? getMultiviewSupport( gl, attributes.antialias ) : null;
+
+					if ( multiview !== null ) {
+
+						try {
+
+							glProjLayer = glBinding.createProjectionLayer( { ...projectionlayerInit, textureType: 'texture-array' } );
+							if ( glProjLayer.textureArrayLength !== 2 ) throw new Error( 'not two layers' );
+
+						} catch ( e ) {
+
+							if ( glProjLayer !== null && glProjLayer.destroy ) glProjLayer.destroy();
+							glProjLayer = multiview = null;
+
+						}
+
+					}
+
+					if ( multiview === null ) glProjLayer = glBinding.createProjectionLayer( projectionlayerInit );
 
 					session.updateRenderState( { layers: [ glProjLayer ] } );
 
 					renderer.setPixelRatio( 1 );
 					renderer.setSize( glProjLayer.textureWidth, glProjLayer.textureHeight, false );
 
-					newRenderTarget = new WebGLRenderTarget(
+					if ( multiview !== null ) { // APEduction multiview
+
+						multiviewFramebuffer = gl.createFramebuffer();
+						newRenderTarget = new WebGLRenderTarget( glProjLayer.textureWidth, glProjLayer.textureHeight, { colorSpace: renderer.outputColorSpace, stencilBuffer: attributes.stencil } );
+						newRenderTarget.isMultiviewRenderTarget = true;
+						scope.isMultiview = true;
+
+					} else newRenderTarget = new WebGLRenderTarget(
 						glProjLayer.textureWidth,
 						glProjLayer.textureHeight,
 						{
@@ -15068,7 +15159,23 @@ class WebXRManager extends EventDispatcher {
 						viewport = glSubImage.viewport;
 
 						// For side-by-side projection, we only produce a single texture for both eyes.
-						if ( i === 0 ) {
+						if ( i === 0 && multiview !== null ) { // APEduction multiview
+
+							renderer.state.bindFramebuffer( gl.FRAMEBUFFER, multiviewFramebuffer );
+							attachMultiviewTextures( gl, multiview, glSubImage.colorTexture, glSubImage.depthStencilTexture, attributes.stencil );
+
+							if ( multiview.checked !== true ) {
+
+								multiview.checked = true;
+								const status = gl.checkFramebufferStatus( gl.DRAW_FRAMEBUFFER );
+								if ( status !== gl.FRAMEBUFFER_COMPLETE ) error( 'WebXRManager: Multiview framebuffer ' + status );
+
+							}
+
+							renderer.setRenderTargetFramebuffer( newRenderTarget, multiviewFramebuffer );
+							renderer.setRenderTarget( newRenderTarget );
+
+						} else if ( i === 0 ) {
 
 							renderer.setRenderTargetTextures(
 								newRenderTarget,
@@ -15185,6 +15292,13 @@ class WebXRManager extends EventDispatcher {
 			}
 
 			if ( onAnimationFrameCallback ) onAnimationFrameCallback( time, frame );
+
+			if ( multiview !== null && pose !== null && glProjLayer !== null && glProjLayer.ignoreDepthValues !== false ) { // APEduction multiview: ingen leser dybden, så den trenger ikke å lagres
+
+				renderer.state.bindFramebuffer( gl.FRAMEBUFFER, multiviewFramebuffer );
+				gl.invalidateFramebuffer( gl.DRAW_FRAMEBUFFER, [ attributes.stencil ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT ] );
+
+			}
 
 			if ( frame.detectedPlanes ) {
 
@@ -16609,6 +16723,14 @@ class WebGLRenderer {
 
 		const _frustum = new Frustum();
 		const _frustumArray = new FrustumArray();
+
+		// APEduction multiview
+		const _multiviewModelView = [ new Matrix4(), new Matrix4() ];
+		const _multiviewNormal = [ new Matrix3(), new Matrix3() ];
+		const _multiviewPosition = [ new Vector3(), new Vector3() ];
+		const _multiviewNothing = new Matrix4().multiplyScalar( 0 );
+		let _multiviewEyes = 3; // 1 er det første øyet og 2 det andre. Det bare ett øye skal se (lag 1 og 2, se kino.js), blir til ingenting i det andre
+		let _multiviewEyesSent = 3;
 
 		// clipping
 
@@ -18056,7 +18178,14 @@ class WebGLRenderer {
 
 					if ( _renderBackground ) background.render( scene );
 
-					for ( let i = 0, l = cameras.length; i < l; i ++ ) {
+					const multiview = _currentRenderTarget !== null && _currentRenderTarget.isMultiviewRenderTarget === true && cameras.length === 2; // APEduction multiview
+
+					if ( multiview ) {
+
+						currentRenderState.state.transmissionRenderTarget[ camera.id ] = currentRenderState.state.transmissionRenderTarget[ cameras[ 0 ].id ];
+						renderScene( currentRenderList, scene, camera, cameras[ 0 ].viewport );
+
+					} else for ( let i = 0, l = cameras.length; i < l; i ++ ) {
 
 						const camera2 = cameras[ i ];
 
@@ -18429,7 +18558,19 @@ class WebGLRenderer {
 
 				}
 
-				if ( object.layers.test( camera.layers ) ) {
+				if ( camera.isArrayCamera ) { // APEduction multiview
+
+					const [ first, second ] = camera.cameras;
+					const one = object.layers.test( first.layers );
+					const other = ( object.layers.mask & 6 ) === 0 ? one : object.layers.test( second.layers );
+
+					if ( ! one && ! other ) continue;
+
+					_multiviewEyes = ( one ? 1 : 0 ) + ( other ? 2 : 0 );
+					renderObject( object, scene, camera, geometry, material, group );
+					_multiviewEyes = 3;
+
+				} else if ( object.layers.test( camera.layers ) ) {
 
 					renderObject( object, scene, camera, geometry, material, group );
 
@@ -18604,11 +18745,11 @@ class WebGLRenderer {
 
 		}
 
-		function getProgramVariant( material, scene, object, colorSpace, toneMapping ) {
+		function getProgramVariant( material, scene, object, colorSpace, toneMapping, multiview ) {
 
 			const materialProperties = properties.get( material );
 
-			const programVariantKey = materialProperties.currentProgram.id + ',' + colorSpace + ',' + toneMapping;
+			const programVariantKey = materialProperties.currentProgram.id + ',' + colorSpace + ',' + toneMapping + ( multiview ? ',multiview' : '' ); // APEduction multiview
 
 			let program = materialProperties.programVariants.get( programVariantKey );
 
@@ -18624,6 +18765,7 @@ class WebGLRenderer {
 				materialProperties.uniformsList = null;
 				materialProperties.outputColorSpace = colorSpace;
 				materialProperties.toneMapping = toneMapping;
+				materialProperties.multiview = multiview; // APEduction multiview
 
 			}
 
@@ -18649,6 +18791,7 @@ class WebGLRenderer {
 			const materialProperties = properties.get( material );
 
 			materialProperties.outputColorSpace = parameters.outputColorSpace;
+			materialProperties.multiview = parameters.multiview; // APEduction multiview
 			materialProperties.batching = parameters.batching;
 			materialProperties.batchingColor = parameters.batchingColor;
 			materialProperties.instancing = parameters.instancing;
@@ -18676,6 +18819,7 @@ class WebGLRenderer {
 			const fog = scene.fog;
 			const environment = ( material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial ) ? scene.environment : null;
 			const colorSpace = ( _currentRenderTarget === null ) ? _this.outputColorSpace : ( _currentRenderTarget.isXRRenderTarget === true ? _currentRenderTarget.texture.colorSpace : ColorManagement.workingColorSpace );
+			const multiview = _currentRenderTarget !== null && _currentRenderTarget.isMultiviewRenderTarget === true; // APEduction multiview
 			const usePMREM = material.isMeshStandardMaterial || ( material.isMeshLambertMaterial && ! material.envMap ) || ( material.isMeshPhongMaterial && ! material.envMap );
 			const envMap = environments.get( material.envMap || environment, usePMREM );
 			const vertexAlphas = material.vertexColors === true && !! geometry.attributes.color && geometry.attributes.color.itemSize === 4;
@@ -18820,7 +18964,7 @@ class WebGLRenderer {
 
 					needsProgramChange = true;
 
-				} else if ( materialProperties.outputColorSpace !== colorSpace || materialProperties.toneMapping !== toneMapping ) {
+				} else if ( materialProperties.outputColorSpace !== colorSpace || materialProperties.toneMapping !== toneMapping || materialProperties.multiview !== multiview ) {
 
 					needsProgramVariant = true;
 
@@ -18839,7 +18983,7 @@ class WebGLRenderer {
 
 			if ( needsProgramChange === true || needsProgramVariant === true ) {
 
-				program = ( needsProgramVariant === true ) ? getProgramVariant( material, scene, object, colorSpace, toneMapping ) : getProgram( material, scene, object );
+				program = ( needsProgramVariant === true ) ? getProgramVariant( material, scene, object, colorSpace, toneMapping, multiview ) : getProgram( material, scene, object );
 
 				// notify the node builder that the program has changed so uniforms and update nodes can
 				// be cached and triggered.
@@ -18874,7 +19018,10 @@ class WebGLRenderer {
 
 			}
 
-			if ( refreshProgram || _currentCamera !== camera ) {
+			// APEduction multiview: et kamera for hvert øye, eller det samme to ganger når noe varmes opp i et skjult bilde
+			const eye1 = camera.isArrayCamera ? camera.cameras[ 0 ] : camera, eye2 = camera.isArrayCamera ? camera.cameras[ 1 ] : camera;
+
+			if ( refreshProgram || _currentCamera !== camera || ( multiview && _multiviewEyesSent !== _multiviewEyes ) ) {
 
 				// common camera uniforms
 
@@ -18884,6 +19031,17 @@ class WebGLRenderer {
 
 					camera._reversedDepth = true;
 					camera.updateProjectionMatrix();
+
+				}
+
+				if ( multiview ) { // APEduction multiview
+
+					_multiviewEyesSent = _multiviewEyes;
+					p_uniforms.setValue( _gl, 'projectionMatrixMV', [ _multiviewEyes & 1 ? eye1.projectionMatrix : _multiviewNothing, _multiviewEyes & 2 ? eye2.projectionMatrix : _multiviewNothing ] );
+					p_uniforms.setValue( _gl, 'viewMatrixMV', [ eye1.matrixWorldInverse, eye2.matrixWorldInverse ] );
+					_multiviewPosition[ 0 ].setFromMatrixPosition( eye1.matrixWorld );
+					_multiviewPosition[ 1 ].setFromMatrixPosition( eye2.matrixWorld );
+					p_uniforms.setValue( _gl, 'cameraPositionMV', _multiviewPosition );
 
 				}
 
@@ -19108,6 +19266,15 @@ class WebGLRenderer {
 
 			// common matrices
 
+			if ( multiview ) { // APEduction multiview
+
+				_multiviewNormal[ 0 ].getNormalMatrix( _multiviewModelView[ 0 ].multiplyMatrices( eye1.matrixWorldInverse, object.matrixWorld ) );
+				_multiviewNormal[ 1 ].getNormalMatrix( _multiviewModelView[ 1 ].multiplyMatrices( eye2.matrixWorldInverse, object.matrixWorld ) );
+				p_uniforms.setValue( _gl, 'modelViewMatrixMV', _multiviewModelView );
+				p_uniforms.setValue( _gl, 'normalMatrixMV', _multiviewNormal );
+
+			}
+
 			p_uniforms.setValue( _gl, 'modelViewMatrix', object.modelViewMatrix );
 			p_uniforms.setValue( _gl, 'normalMatrix', object.normalMatrix );
 			p_uniforms.setValue( _gl, 'modelMatrix', object.matrixWorld );
@@ -19211,6 +19378,46 @@ class WebGLRenderer {
 			properties.get( renderTarget.depthTexture ).__webglTexture = renderTargetProperties.__autoAllocateDepthBuffer ? undefined : depthTexture;
 
 			renderTargetProperties.__hasExternalTextures = true;
+
+		};
+
+		/**
+		 * APEduction multiview: et bilde med et lag for hvert øye, som render() fyller i én omgang, uten kantutjevning.
+		 * Brukes til å varme opp programmer, se klargjoring.js, og til å sammenligne de to måtene å tegne på.
+		 */
+		this.createMultiviewRenderTarget = function ( width, height ) {
+
+			const support = getMultiviewSupport( _gl, false );
+			if ( support === null ) return null;
+
+			const target = new WebGLRenderTarget( width, height, { colorSpace: _this.outputColorSpace } );
+			const framebuffer = _gl.createFramebuffer();
+			const layers = [ _gl.RGBA8, _gl.DEPTH_COMPONENT24 ].map( ( format ) => {
+
+				const texture = _gl.createTexture();
+				state.bindTexture( _gl.TEXTURE_2D_ARRAY, texture );
+				_gl.texStorage3D( _gl.TEXTURE_2D_ARRAY, 1, format, width, height, 2 );
+				return texture;
+
+			} );
+			state.unbindTexture();
+
+			const before = state.getBoundFramebuffer( _gl.DRAW_FRAMEBUFFER );
+			state.bindFramebuffer( _gl.FRAMEBUFFER, framebuffer );
+			attachMultiviewTextures( _gl, support, layers[ 0 ], layers[ 1 ], false );
+			state.bindFramebuffer( _gl.FRAMEBUFFER, before );
+
+			target.isXRRenderTarget = target.isMultiviewRenderTarget = true;
+			target.multiviewTexture = layers[ 0 ];
+			_this.setRenderTargetFramebuffer( target, framebuffer );
+			target.addEventListener( 'dispose', () => {
+
+				_gl.deleteFramebuffer( framebuffer );
+				for ( const texture of layers ) _gl.deleteTexture( texture );
+
+			} );
+
+			return target;
 
 		};
 
