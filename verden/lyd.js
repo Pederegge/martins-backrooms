@@ -285,7 +285,7 @@ export class Soundscape {
   from(name, at, { level = 1, rate = 1, reach = 3, to } = {}) {
     if ((this.crowd || this.atmos.wild) && name === 'steg') { // skrittene til vennene skal ikke fylle hele arenaen eller jungelen
       const now = this.context.currentTime;
-      if (now - (this.stepped ?? -9) < 0.2 || this.master.warned?.()) return Promise.resolve(null);
+      if (now - (this.stepped ?? -9) < (this.atmos.wild ? 0.4 : 0.2) || this.master.warned?.()) return Promise.resolve(null);
       this.stepped = now;
       level *= 0.5;
     }
