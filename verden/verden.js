@@ -24,6 +24,7 @@ import { buildFar } from './havfjernt.js';
 import { Sleeper } from './sovende.js';
 import { guide } from './veiviser.js';
 import { isMade, madeRooms } from './gulerom.js';
+import { overhead } from './labyrintformer.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 import { sealed } from './laaser.js';
 import { clamp } from './smaatt.js';
@@ -657,6 +658,7 @@ export async function buildWorld(bane, renderer, behind = false) {
     arena.prepare(made(stone), stone, made(sand), sand, set[`floor${SHIP}`].uniforms.uMap.value);
   }
   if (made) group.add(...made.flatMap((r) => r.meshes), look.billboards(bane.glows.map((g) => ({ place: [g.x, g.y, g.z, 0], size: g.under ? [1.5, 1.1] : [2.2, 1.8], tint: [...g.rgb, STEADY] })), set.halo));
+  if (made && RICH) group.add(...overhead(bane, lampsHere)); // stillaset og lyskasterne over labyrinten
   const shining = buildLamps(bane, set);
   group.add(...surfaces, ...shining);
   const flying = flames.length ? look.billboards(sparks, set.embers) : null;

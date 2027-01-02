@@ -229,14 +229,17 @@ export const CLOUDS = /* glsl */`
 const LAMPS = '0.8'; // hvor sterkt lyset fra Blender er mot lyset i lys.js
 
 // Vegger, gulv og tak. baked er to bilder med ferdig lys, se gulerom.js. Uten dem ligger lyset i hjørnene.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, crown = 0, ponds = 0, polish = false, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, crown = 0, ponds = 0, polish = false, shaded = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss }, ...(baked && { uBaked: { value: baked[0] }, uBlink: { value: baked[1] } }) },
-    defines: { DAMP: damp, ...(gloss && ponds && { PONDS: ponds.toFixed(2) }), ...(polish && { POLISH: '' }), ...(crown && { CROWN: crown.toFixed(2) }), ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    defines: { DAMP: damp, ...(gloss && ponds && { PONDS: ponds.toFixed(2) }), ...(polish && { POLISH: '' }), ...(crown && { CROWN: crown.toFixed(2) }), ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(shaded && { SHADED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       #ifdef BAKED
         attribute vec2 uv1;
         varying vec2 vSpot; varying vec3 vWorld;
+        #ifdef SHADED // mørkere i kroker og på undersider, se labyrintformer.js
+          attribute float shade; varying float vShade;
+        #endif
         #ifdef TINTED
           attribute vec3 tintA, tintB; varying vec3 vTintA, vTintB;
         #endif
@@ -255,6 +258,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         vUv = uv;
         #ifdef BAKED
           vSpot = uv1;
+          #ifdef SHADED
+            vShade = shade;
+          #endif
           #ifdef TINTED
             vTintA = tintA; vTintB = tintB;
           #endif
@@ -306,6 +312,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         // de to gruppene med lamper som flimrer, og hvor mye av lyset i rommet som når inn i krokene.
         uniform sampler2D uBaked, uBlink; uniform float uGain; uniform vec3 uAmbient;
         varying vec2 vSpot;
+        #ifdef SHADED
+          varying float vShade;
+        #endif
         vec3 vLight;
         uniform vec4 uLevels;
         #ifdef TINTED
@@ -375,6 +384,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       void main() {
         #ifdef BAKED
           vLight = fromPicture();
+          #ifdef SHADED
+            vLight *= vShade;
+          #endif
         #endif
         #ifdef CROWN // veggen forsvinner i mørket øverst, lenger ned noen steder enn andre
           vec4 murk_ = texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.13, vWorld.y * 0.045));
