@@ -49,7 +49,7 @@ export function jungleGrass(map) {
         vec3 w; float up = position.y;
         if (fallen > 0.5) { // et vissent blad som ligger på bakken, litt krøllet
           vec2 at = root + out_ * (0.06 + 0.3 * pick);
-          float long_ = (0.035 + 0.05 * pick) * near, lie = up - 0.5;
+          float long_ = (0.026 + 0.038 * pick) * near, lie = up - 0.5;
           w = vec3(at.x, landAt(vec3(at.x, 0.0, at.y)).r + 0.012 + 0.05 * long_ * 4.0 * lie * lie + 0.018 * pick * position.x, at.y);
           w.xz += out_ * lie * long_ * 2.0 + side * position.x * long_ * 0.5 * (up > 0.1 && up < 0.9 ? 1.05 : 0.22);
           vN = normalize(vec3(out_.x * lie * 1.4 + side.x * position.x * 0.4, 1.0, out_.y * lie * 1.4 + side.y * position.x * 0.4));
@@ -93,6 +93,9 @@ export function jungleGrass(map) {
   return new Blades(mesh);
 }
 
+// Løvet samler seg i hauger og drag, og mellom dem er det nesten bart.
+const heaped = (x, z) => Math.max(0, Math.sin(x * 0.9 + 1.7 * Math.sin(z * 0.53)) * Math.sin(z * 1.05 + 1.4 * Math.sin(x * 0.61 + 2)));
+
 // Hvem av tustene som er foran deg der du står, og har noe å vokse i.
 class Blades {
   constructor(mesh) {
@@ -114,7 +117,7 @@ class Blades {
       at.z = wrap(b, head.z);
       if (Math.hypot(at.x - head.x, at.z - head.z) > WIDE / 2 || at.x < 0 || at.z < 0 || at.x > ALL || at.z > LONG || !this.ahead.sees(at)) continue;
       const grows = field.grows(at.x, at.z);
-      if (grows > 0 ? slabs.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < 0.5) || grows < luck * 0.75 - 0.15 : -grows < luck * 1.15 - 0.1) continue;
+      if (grows > 0 ? slabs.some(([x, z]) => Math.hypot(x - at.x, z - at.z) < 0.5) || grows < luck * 0.75 - 0.15 : -grows < luck * 1.15 - 0.1 || luck > 0.22 + 2.4 * heaped(at.x, at.z)) continue;
       seed.setXYZW(n++, at.x, at.z, luck, turn);
     }
     geometry.instanceCount = n;

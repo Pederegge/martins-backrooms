@@ -860,7 +860,7 @@ export async function build(bane, renderer) {
   const pollen = falling(160, { speed: 0.1, wide: 16, size: 0.02, tint: [1, 0.9, 0.6], alpha: 0.7, wind: [0.9, 0.3] });
   const sky = heavens(MOON);
   await breathe();
-  const extra = RICH ? [blades.mesh, shafts(beams(), SUN, [1, 0.8, 0.44], 0.145)] : []; // det ekstra til Quest 3
+  const extra = RICH ? [blades.mesh, shafts(beams(), SUN, [1, 0.8, 0.44], 0.16, 4)] : []; // det ekstra til Quest 3
   if (extra.length) group.add(...extra);
   group.add(parrots.group, flutter, flies, eyes, rays, pollen, sky);
 

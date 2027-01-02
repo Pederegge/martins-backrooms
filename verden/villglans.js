@@ -87,8 +87,12 @@ export const jungly = ({ creep = 0, cap = 0, sparse = 0, wet = false, boards = f
     vec2 blot = texture2D(uNoise, vP.zy * 0.33).rg * face.x + texture2D(uNoise, vP.xz * 0.33).rg * face.y + texture2D(uNoise, vP.xy * 0.33).rg * face.z;
     vec2 tuft = texture2D(uNoise, vP.zy * 1.9).rg * face.x + texture2D(uNoise, vP.xz * 1.9).rg * face.y + texture2D(uNoise, vP.xy * 1.9).rg * face.z;
     ${creep || cap ? `float moss = smoothstep(0.48, 0.68, blot.r * 0.56 + tuft.g * 0.2 + texture2D(uNoise, vUv * 6.3).r * 0.24 - ${sparse.toFixed(3)} + ${(cap * 0.3).toFixed(3)} * smoothstep(0.1, 0.8, flat_.y) + ${creep.toFixed(3)} * exp(-max(foot, 0.0) * 0.55) - 0.35 * (h - 0.3) - 0.07);
+    ${RICH ? `float fine = texture2D(uNoise, vP.zy * 7.3).g * face.x + texture2D(uNoise, vP.xz * 7.3).g * face.y + texture2D(uNoise, vP.xy * 7.3).g * face.z;
+    float ragged = smoothstep(0.16, 0.62, moss + (fine - 0.5) * 0.9 * smoothstep(16.0, 5.0, far) * smoothstep(0.0, 0.25, moss)); // tuster i kanten i stedet for en klippet flekk
+    c *= 1.0 - 0.45 * uRich * smoothstep(0.02, 0.3, moss) * (1.0 - ragged); // mørkt der mosen ligger mot barken
+    moss = mix(moss, ragged, uRich);` : ''}
     moss *= smoothstep(1.4, 3.2, distance(vP.xz, vec2(${FIRE.x.toFixed(1)}, ${FIRE.z.toFixed(1)}))); // ikke på steinene rundt bålet
-    vec3 fur = mix(vec3(0.045, 0.1, 0.018), vec3(0.26, 0.36, 0.05), smoothstep(0.3, 0.75, tuft.r)) * (0.75 + 0.7 * blot.g);
+    vec3 fur = mix(vec3(0.045, 0.1, 0.018), vec3(0.26, 0.36, 0.05), smoothstep(0.3, 0.75, tuft.r)) * (0.75 + 0.7 * blot.g)${RICH ? ' * mix(1.0, (0.5 + 0.9 * fine) * (0.72 + 0.34 * smoothstep(0.3, 1.0, moss)), uRich)' : ''};
     c = mix(c, fur, moss * 0.93); grown = moss * 0.93;` : ''}
     ${boards ? `float rim = abs(fract(vUv.x * 8.0) - 0.5) * 2.0 + (tuft.r - 0.5) * 0.35;
     c = mix(c, c * 1.55 + 0.035, smoothstep(0.66, 0.86, rim) * smoothstep(9.0, 3.0, far) * 0.75); // kantene er slitt lyse` : ''}
