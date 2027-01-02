@@ -8,7 +8,7 @@ export const EYE = 'Øye'; // materialet på øynene. Bildet på det er bare iri
 const DEPTH = 0.13;         // hvor dypt inne i øyet irisen ligger
 const [SMALL, OPENS] = [0.5, 0.80]; // hvor mye irisen krymper av redsel, og hvor høy munnen er når den er helt åpen, i halve munnbredder
 // Fargen på øyelokkene. De som er mørke i ansiktet, har mørke lokk.
-const LIDS = { bo: [0.40, 0.275, 0.29], gibbon: [0.165, 0.112, 0.125], orang: [0.50, 0.23, 0.16], brole: [0.20, 0.10, 0.10], tamarin: [0.14, 0.098, 0.13], mandrill: [0.15, 0.10, 0.09], natt: [0.76, 0.58, 0.49] };
+const LIDS = { baby: [0.74, 0.47, 0.34], bo: [0.26, 0.15, 0.165], gibbon: [0.165, 0.112, 0.125], orang: [0.50, 0.23, 0.16], brole: [0.20, 0.10, 0.10], tamarin: [0.14, 0.098, 0.13], mandrill: [0.15, 0.10, 0.09], natt: [0.76, 0.58, 0.49] };
 export const lidOf = (name) => new THREE.Vector3(...(LIDS[name] ?? [0.86, 0.60, 0.46]));
 
 // Øyet er en blank kuppel med irisen innenfor. Glansen er festet i forhold til den som ser, så øynene alltid har liv.
