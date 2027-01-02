@@ -1,6 +1,7 @@
 // Lobbyen der du våkner, etter tegningen til Martin. Bak speilet er det en hemmelig gang med fire fløyer.
 //
 // Alt måles fra speilet: x er mot høyre når du ser i det, z er utover i lobbyen, og bak speilet er z under null.
+import { RICH } from './svake.js';
 import { SEATS as SEATS_IN, placesIn } from './rom.js';
 import * as THREE from 'three';
 import { paint } from '../monstre/smie.js';
@@ -251,7 +252,8 @@ export class Lobby {
     const places = FITTINGS.map(([name, x, z, turn]) => ({ name, ...at(x, z), turn: turn + turned }));
     // Taket: kanalen går på langs av rommet, men ikke der lampene er.
     // Mot hallen er taket fritt, så skiltene i åpningen synes.
-    for (let x = WIDE[0] + 1; x < 1; x += 2) for (let z = 4; z < DEEP; z += 2) {
+    // Med stålbuene og takvinduene fra lobbyformer.js blir det for trangt oppe til kanalene.
+    if (!RICH) for (let x = WIDE[0] + 1; x < 1; x += 2) for (let z = 4; z < DEEP; z += 2) {
       const p = at(x, z);
       const lit = bane.things.some((t) => t.type === 'lampe' && [-0.9, 0.9].some((d) => { const q = at(x, z + d); return t.x === Math.floor(q.x / CELL) && t.y === Math.floor(q.z / CELL); }));
       if (!lit && !(x < -1 && Math.abs(z - STORY.z) < 2)) places.push({ name: x > 0 && x < 2 ? 'tak-a' : 'tak-b', ...p, y: HUNG, turn: turned, out: 0 });
@@ -340,7 +342,8 @@ export class Lobby {
   }
 
   makePipes(kit) {
-    for (const [x, r] of [[WIDE[1] - 0.18, 0.09], [WIDE[1] - 0.4, 0.05], [WIDE[0] + 0.12, 0.07]]) kit.add(this.metal, new THREE.CylinderGeometry(r, r, DEEP, 10), [x, LOFT - 0.1, DEEP / 2], [Math.PI / 2, 0, 0]);
+    const aside = RICH ? 0.16 : 0; // fri av buen i åpningen
+    for (const [x, r] of [[WIDE[1] - 0.18 - aside, 0.09], [WIDE[1] - 0.4 - aside, 0.05], [WIDE[0] + 0.12, 0.07]]) kit.add(this.metal, new THREE.CylinderGeometry(r, r, DEEP, 10), [x, LOFT - 0.1, DEEP / 2], [Math.PI / 2, 0, 0]);
   }
 
   // Garderoben lages ikke før den er åpen. now er når den var det fra før.
