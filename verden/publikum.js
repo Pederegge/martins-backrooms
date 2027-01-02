@@ -154,11 +154,12 @@ function material() {
         vec3 light = warm * level * open * (1.15 * smoothstep(-0.15, 1.0, dot(n, l)) + 0.06);
         light += vec3(0.055, 0.065, 0.08) * vOpen * (0.6 + 0.4 * n.y) * (1.0 - 0.8 * dark); // natta over kuppelen
         float edge = pow(1.0 - max(dot(n, view), 0.0), 3.0) * vOpen;
+        c = mix(vec3(dot(c, vec3(0.33))), c, 0.72) * 0.68; // støvete og slitt, så de ikke ser ut som leker
         c *= light;
         c += (0.5 * warm * level + vec3(0.02, 0.05, 0.05)) * edge * (0.12 + 0.1 * shine); // faklene bak dem tegner en kant
         c += warm * level * open * shine * 0.55 * pow(max(dot(n, normalize(l + view)), 0.0), tight) * mix(vec3(1.0), vec3(1.0, 0.8, 0.5), step(1.0, shine));
         // Svakt lys bakfra fra buegangen: bare hodet og skuldrene får en kant.
-        c += dark * uLevels.w * vec3(0.075, 0.06, 0.05) * vOpen * smoothstep(0.25, 0.95, dot(n, l)) * (0.3 + 0.7 * pow(1.0 - max(dot(n, view), 0.0), 1.5));
+        c += dark * uLevels.w * vec3(0.17, 0.135, 0.11) * vOpen * smoothstep(0.25, 0.95, dot(n, l)) * (0.3 + 0.7 * pow(1.0 - max(dot(n, view), 0.0), 1.5));
         c += glow;
         c = mix(c, vec3(0.0012, 0.0022, 0.003) * (1.0 + 1.6 * smoothstep(2.0, 7.0, d)) + (vec3(0.045, 0.08, 0.095) * edge + warm * 0.03 * open * vFire.w * pow(max(n.y, 0.0), 2.0)) * smoothstep(0.1, 0.9, n.y), uHide);
         // Når illusjonen ryker, er de bare lys, og så er de borte.

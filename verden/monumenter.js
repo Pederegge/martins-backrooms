@@ -213,11 +213,11 @@ export function monuments(shapes, list, { pans, bowls, lamps, stone, uBreak, lig
         if (vLit.w > 9.0) {
           // Steinhellene. Sanden har lagt seg i flekker på dem og langs kanten, og de tar imot de samme skyggene og det samme lyset som den.
           vec3 heap = texture2D(uNoise, vWorld.xz * 0.31 + 0.2).rgb; float drift = heap.r + 0.35 * (texture2D(uNoise, vWorld.xz * 1.9).g - 0.5);
-          if (drift > 0.5 + 0.22 * smoothstep(0.0, 1.0, vLit.z)) discard; // her har sanden blåst over
+          if (drift > 0.38 + 0.34 * smoothstep(0.0, 1.0, vLit.z)) discard; // her har sanden blåst over
           c = texture2D(uStone, vWorld.xz / 2.7 * mat2(0.8, 0.6, -0.6, 0.8)).rgb;
-          c = mix(vec3(dot(c, vec3(0.36))), c, 0.75) * (3.4 + 1.8 * fract(vLit.w)) * mix(0.04, 1.0, smoothstep(0.2, 0.9, vLit.z));
+          c = mix(vec3(dot(c, vec3(0.36))), c, 0.75) * (3.4 + 1.8 * fract(vLit.w)) * mix(0.3, 1.0, smoothstep(0.1, 0.8, vLit.z));
           c *= 1.0 - 0.8 * smoothstep(0.018, 0.004, abs(heap.g - 0.5)) * smoothstep(0.4, 0.5, heap.b);
-          c = mix(c, vec3(0.2, 0.135, 0.078) * 1.9, 0.9 * smoothstep(0.56, 0.7, drift) * smoothstep(0.5, 1.0, vLit.z));
+          c = mix(c, vec3(0.2, 0.135, 0.078) * 1.9, 0.9 * max(smoothstep(0.56, 0.7, drift) * smoothstep(0.5, 1.0, vLit.z), smoothstep(0.75, 0.2, vLit.z + 0.5 * (heap.b - 0.5))));
           vec4 cast_ = uRich > 0.0 ? texture2D(uCast, (vWorld.xz - uTracksAt.xy) * uTracksAt.z) * uRich : vec4(0.0);
           vec3 on = (vec3(1.0, 0.42, 0.1) * vLit.x * uLevels.w + vLit.y) * uGain + uAmbient;
           vec3 ember_ = vec3(0.0);

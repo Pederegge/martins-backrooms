@@ -260,7 +260,7 @@ export function sandstone(map) {
         float which = floor((vUv.x + 8.0) / 16.0);
         vec4 piece = PIECES[int(which + 0.5)];
         vec2 at = vec2(vUv.x - 16.0 * which, vUv.y);
-        vec3 c = rock(at, piece); float h = dot(c, vec3(0.33));
+        vec3 c = mix(rock(at, piece), rock(at.yx * 0.8 + 0.13, piece), 0.5); float h = dot(c, vec3(0.33));
         float near = smoothstep(7.0, 2.0, d) * uFine;
         if (near > 0.0) {
           const float S = 0.008;

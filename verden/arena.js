@@ -251,6 +251,7 @@ export class Arena {
     for (const f of game.quest?.fight?.friends?.left ?? []) if (!f.aloft && dry(f.x, f.z)) tracks.walk(f, f.x, f.z, { size: 0.75 * f.size });
     tracks.render(game.renderer);
     this.cast?.update(delta, game);
+    if (this.cast) for (const { figure } of game.monsters) if (figure?.uniforms?.uRim) figure.uniforms.uRim.value = 1.6 + 3.2 * look.shared.uRich.value; // en lysere kant, så de skiller seg fra den mørke muren
   }
 
   crater(x, z, wide) { this.tracks.stamp(CRATER, x, z, x * 7, wide); }
