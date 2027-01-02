@@ -33,6 +33,7 @@ const MOMENTS = {
   dodge: [3.5, 'Missed by a hair!'], block: [3, 'Blocked it!'], walk: [4, 'Here they come!'], extra: [4, 'One more? Oh no!'], rage: [5, 'Now they are ANGRY!'], card: [5, 'A power card!'],
   combo: [8, 'Combo!'],
   thief: [4, 'Stop, thief!'], rescued: [9, 'They got the coconut back!'], stolen: [5, 'A coconut is gone!'], robbed: [-10, 'Gone again. Too brutal'], lastnut: [19, 'Saved the last coconuts!'], crowned: [9, 'THE BOSS IS DOWN!'], tip: [4, 'More bananas to build with!'], epic: [20, 'THEY MADE IT TO SUNRISE!'],
+  dared: [12, 'They handled WILD!'], broke: [16, 'THEY BROKE THE LEVER!'],
   ads: [-6, 'Nobody likes ads'], cut: [-11, 'Ads in the middle of a chase!'], roar: [3, 'The crowd goes wild!'], canned: [-1, 'Nobody else is cheering'],
 };
 const NEAR = 2.2;                    // så nær må det ha vært for at det var så vidt, i meter
@@ -230,7 +231,7 @@ export class ArenaRatings extends Ratings {
   }
 
   // look har i tillegg state: sverd, pause, slag eller premie, og full når alle bølgene i en kort sending er tatt (tvalene.js). foes har name, swing (det slår nå), open (det mistet balansen) og strain.
-  turns({ state, floor, lives, time, over, boss, full = false }) {
+  turns({ state, floor, lives, time, over, boss, full = false, dared = false }) {
     const { wave, names } = this;
     if (wave && (floor < wave || over) && !this.done) {
       this.done = true;
@@ -248,7 +249,7 @@ export class ArenaRatings extends Ratings {
     }
     if (state === 'slag' && this.state !== 'slag') { Object.assign(this, { fight: 0, hurt: 0 }); this.moment('walk'); }
     if (this.state === 'slag' && state === 'premie') {
-      this.moment(boss ? 'boss' : this.thin(lives) ? names.last : this.hurt > 1 ? 'cruel' : !this.hurt && (this.even < -EVEN.fair || this.fight < EVEN.short) ? 'soft' : 'even');
+      this.moment(boss ? 'boss' : this.thin(lives) ? names.last : this.hurt > 1 ? 'cruel' : !this.hurt && !dared && (this.even < -EVEN.fair || this.fight < EVEN.short) ? 'soft' : 'even');
       this.even *= 0.5;
       this.seen.clear();
     }
@@ -272,6 +273,7 @@ export class ArenaRatings extends Ratings {
     this.seen = here;
     const off = Math.abs(this.even);
     const fair = Math.max(0, 1 - off / EVEN.fair);
+    if (fair && foes.length && !ads) this.book.g = (this.book.g ?? 0) + delta; // sekunder med bra TV
     let gain = -FADES * this.heat;
     if (foes.length && !ads) gain += off > EVEN.fair * 1.6 ? EVEN.off : this.room * (EVEN.gain * fair + (close ? EVEN.close : 0)) * pay * (lives <= 1 ? FLOWS.thrill : 1);
     this.quiet = foes.length ? 0 : this.quiet + delta;

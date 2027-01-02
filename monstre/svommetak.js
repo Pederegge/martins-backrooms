@@ -5,23 +5,30 @@ import * as THREE from 'three';
 const { lerp: mix, clamp } = THREE.MathUtils;
 
 // Hvert steg: når i taket, hvor hånden er (ut til siden, opp og fram fra øynene, i meter), og hvor fingrene peker.
+// Hele taket holder seg der du ser det: hånden legges i foran deg, drar under brystet, og kommer fram igjen med høy albue.
 const CRAWL = [
-  [0.00, [0.15, -0.20, 0.74], [-0.10, -0.25, 1.00]],  // strakt fram, på vei ned i vannet
-  [0.14, [0.16, -0.36, 0.66], [-0.05, -0.75, 0.70]],  // hånden får tak
-  [0.34, [0.13, -0.60, 0.30], [-0.10, -1.00, 0.15]],  // drar under kroppen
-  [0.52, [0.27, -0.66, -0.12], [0.00, -0.80, -0.60]], // skyver ferdig ved hoften
-  [0.66, [0.42, -0.32, -0.08], [0.15, -0.90, -0.10]], // albuen opp av vannet
-  [0.82, [0.36, -0.04, 0.32], [0.00, -0.50, 0.80]],   // over vannet og fram igjen
+  [0.00, [0.15, -0.16, 0.80], [-0.08, -0.20, 1.00]],  // strakt fram, på vei ned i vannet
+  [0.12, [0.17, -0.25, 0.78], [-0.05, -0.45, 0.90]],  // glir og får tak
+  [0.28, [0.20, -0.46, 0.56], [-0.15, -1.00, 0.35]],  // albuen blir høy, og hånden peker ned
+  [0.44, [0.13, -0.56, 0.22], [-0.25, -1.00, 0.00]],  // drar inn under brystet
+  [0.58, [0.26, -0.46, -0.10], [0.05, -0.80, -0.60]], // skyver ferdig ved hoften
+  [0.70, [0.36, -0.16, 0.10], [-0.05, -0.90, 0.35]],  // albuen først opp av vannet
+  [0.85, [0.27, 0.02, 0.50], [-0.15, -0.45, 0.90]],   // slapp hånd over vannet
 ];
 const BREAST = [
-  [0.00, [0.07, -0.22, 0.78], [0.10, -0.05, 1.00]],   // glir med armene strakt fram
-  [0.22, [0.09, -0.23, 0.77], [0.25, -0.10, 1.00]],
-  [0.44, [0.52, -0.30, 0.46], [0.75, -0.35, 0.60]],   // ut til siden
-  [0.60, [0.34, -0.50, 0.20], [0.10, -0.90, 0.50]],   // bakover og inn
-  [0.70, [0.13, -0.44, 0.24], [-0.35, 0.10, 0.90]],   // samlet foran brystet
-  [0.86, [0.07, -0.26, 0.60], [0.00, 0.00, 1.00]],    // skyter fram igjen
+  [0.00, [0.06, -0.25, 0.84], [0.00, -0.05, 1.00]],   // glir med armene strakt og hendene samlet
+  [0.20, [0.08, -0.25, 0.83], [0.15, -0.05, 1.00]],
+  [0.34, [0.33, -0.23, 0.74], [0.55, -0.20, 0.85]],   // håndflatene ut, og armene åpner seg
+  [0.47, [0.50, -0.28, 0.56], [0.45, -0.75, 0.60]],   // helt ut, og hendene peker ned
+  [0.58, [0.34, -0.38, 0.42], [-0.35, -0.70, 0.65]],  // feier inn under brystet
+  [0.68, [0.10, -0.30, 0.42], [-0.35, 0.15, 0.95]],   // samlet under haka
+  [0.84, [0.05, -0.25, 0.66], [0.00, 0.05, 1.00]],    // skyter fram igjen
 ];
-const BEAT = { crawl: 1.25, breast: 1.45, tread: 2.6 }; // sekunder per tak
+const BEAT = { crawl: 1.5, breast: 1.75, tread: 2.6 }; // sekunder per tak
+const FLUTTER = 3;    // så mange spark har beina per armtak i crawl, på hvert bein
+const LIES = { tread: 0.3, crawl: 0.72, breast: 0.95 }; // hvor langt fram kroppen ligger, i radianer. I flaten er øynene over vannet, så der må hoftene ned i det
+const TRAILS = 0.95;  // så langt strekkes lårene bakover når du svømmer
+const ROLLS = 0.2;    // og så mye den ruller fra side til side i crawl
 
 // En myk kurve gjennom stegene.
 function along(steps, t, k, out) {
@@ -46,6 +53,8 @@ export class Strokes {
     this.on = 0;      // glir inn og ut av vanlig stilling
     this.surge = 1;
     this.dips = null; // hånden som nettopp gikk i vannet
+    this.lie = this.roll = 0; // hvor langt fram kroppen ligger, og hvor mye den ruller
+    this.legs = { L: [0, 0], R: [0, 0] }; // lår og kne, i radianer
     this.at = { L: new THREE.Vector3(), R: new THREE.Vector3() };
     this.to = { L: new THREE.Vector3(), R: new THREE.Vector3() };
     this.v = new THREE.Vector3();
@@ -55,7 +64,7 @@ export class Strokes {
   update(delta, { swimming, under, speed, pitch = 0 }) {
     this.dips = null;
     this.on = clamp(this.on + (swimming ? delta * 3.5 : -delta * 5), 0, 1);
-    if (!this.on) { this.surge = 1; return false; }
+    if (!this.on) { this.surge = 1; this.lie = this.roll = 0; for (const l of Object.values(this.legs)) l.fill(0); return false; }
     this.much += ((swimming && speed > 0.3 ? 1 : 0) - this.much) * Math.min(1, delta * 5);
     this.deep += ((under ? 1 : 0) - this.deep) * Math.min(1, delta * 4);
     const beat = mix(BEAT.tread, mix(BEAT.crawl, BEAT.breast, this.deep), this.much);
@@ -68,6 +77,7 @@ export class Strokes {
     // Farten kommer i rykk: mest mens armene drar.
     const pull = mix(0.10 * Math.cos(this.time * 4 * Math.PI - 1.9), 0.38 * Math.cos((this.time - 0.52) * 2 * Math.PI), this.deep);
     this.surge = 1 + this.much * pull;
+    this.kick(pitch);
     for (const [side, m] of [['L', 1], ['R', -1]]) {
       const { v } = this;
       const half = (this.time + (m > 0 ? 0 : 0.5)) % 1;
@@ -86,4 +96,22 @@ export class Strokes {
     }
     return true;
   }
+
+  // Kroppen ligger framover, og beina hjelper så vidt til: små spark i crawl, og ett rolig froskespark i brysttaket mens armene skyter fram.
+  kick(pitch) {
+    const { on, much, deep, time, legs } = this;
+    const ease = on * on * (3 - 2 * on);
+    this.lie = ease * clamp(mix(LIES.tread, mix(LIES.crawl, LIES.breast, deep), much) - pitch * 0.8, 0, 1.5);
+    this.roll = ease * much * (1 - deep) * ROLLS * Math.sin(time * 2 * Math.PI - 0.5);
+    const draws = bump(time, 0.46, 0.70, 0.90); // knærne trekkes opp, og så sparker han
+    for (const [side, m] of [['L', 1], ['R', -1]]) {
+      const w = Math.sin(time * 2 * Math.PI * FLUTTER + (m > 0 ? 0 : Math.PI));
+      const idle = Math.sin(time * 2 * Math.PI + (m > 0 ? 0 : Math.PI));
+      legs[side][0] = ease * mix(0.30 + 0.16 * idle, mix(0.2 * w, 0.95 * draws, deep) - TRAILS, much);
+      legs[side][1] = ease * mix(0.45 - 0.16 * idle, mix(0.16 + 0.14 * w, 0.10 + 1.15 * draws, deep), much);
+    }
+  }
 }
+
+// Fra 0 opp til 1 og ned igjen: når den begynner, er på topp og er ferdig.
+function bump(t, from, top, to) { return THREE.MathUtils.smoothstep(t, from, top) * (1 - THREE.MathUtils.smoothstep(t, top, to)); }

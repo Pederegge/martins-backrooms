@@ -17,7 +17,7 @@ import { Figure, loadFigure } from '../../monstre/figur.js';
 import { apeFile } from '../../monstre/valgt.js';
 import { Disguise } from '../../monstre/forkledning.js';
 import { ARENA } from '../../monstre/kjempekamp.js';
-import { swordMesh } from '../../monstre/klinge.js';
+import { swordMesh } from '../../monstre/storsverd.js';
 import { KINDS } from '../../monstre/monster.js';
 import { Sword } from '../../monstre/sverd.js';
 import { kiteMesh } from '../../monstre/ridderskjold.js';
@@ -146,12 +146,12 @@ async function gear(id) {
   if (id === 'stein') return { root: built([paint(new THREE.DodecahedronGeometry(0.1, 1).scale(1.2, 0.85, 1), '#8f8a80', 0.3)]), turn: 0.4, high: 0.3 };
   if (id === 'ror') return { root: plain(pipeModel().root), tilt: -0.75 };
   if (id === 'klubbe' || id === 'steinspyd') { const root = plain(id === 'klubbe' ? Gathering.prototype.club.call(stub) : Gathering.prototype.spear.call(stub)); root.visible = true; return { root, tilt: -0.75, turn: 0.4 }; }
-  if (id === 'bambusbue') return { root: elvenBow({ spare: 5, endless: true }).root, turn: 1.2, tilt: 0.3 };
+  if (id === 'bambusbue') return { root: elvenBow({ level: 0, endless: true }).root, turn: 1.2, tilt: 0.3 };
   if (id === 'busk') return { root: plain(leafBush(roomPaint())), turn: 0.4, high: 0.3 };
   if (id.startsWith('skjold')) { const root = kiteMesh(Number(id.at(-1))); await waiting(root); return { root, turn: 0.35 }; }
   if (id === 'bue') { const m = bowMesh(); await m.ready; return { root: m.root, turn: 1.2, tilt: 0.3 }; }
   if (id === 'pistol') { const root = blasterMesh(); await new Promise((r) => setTimeout(r, 1200)); return { root: root.isObject3D ? root : root.root, turn: 1.95, tilt: 0.25 }; }
-  if (id === 'sverd' || id === 'snurr' || id === 'lyn') { const m = swordMesh(); const root = m.isObject3D ? m : m.root; await new Promise((r) => setTimeout(r, 800)); return { root, turn: 0.2, tilt: -0.75 }; }
+  if (id === 'sverd' || id === 'snurr' || id === 'lyn') { const m = swordMesh(); m.update(100, { sverd: 1, snurr: 3, lyn: 4 }[id]); const root = m.isObject3D ? m : m.root; await new Promise((r) => setTimeout(r, 800)); return { root, turn: 0.2, tilt: -0.75 }; }
   if (['ild', 'strom', 'syre'].includes(id)) return { root: cellMesh(id), tilt: -0.5, turn: 0.4, high: 0.35 };
   if (id === 'spyd') return { root: spear(), tilt: -0.75 };
   if (id === 'hammer') return { root: crafted(hammerCraft).mesh(smithPaint()), turn: 0.5, tilt: -0.5, high: 0.25 };

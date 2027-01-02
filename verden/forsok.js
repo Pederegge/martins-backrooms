@@ -13,7 +13,7 @@ import { aim } from '../monstre/kropp.js';
 import { Fright } from '../monstre/stemme.js';
 
 // Når ting skjer. Tallene er fra den lange utgaven, og denne begynner ved FROM.
-const [FROM, SCAN, SCANNED, SHOW, RUNS, GONE, PLAN, CRAWLS, ARM, TEST, BURN, TURN, END] = [10.8, 11.0, 14.2, 14.6, 15.4, 17.3, 18.6, 21.2, 22.8, 24.2, 25, 26.3, 28.3];
+const [FROM, SCAN, SCANNED, SHOW, RUNS, GONE, PLAN, CRAWLS, DIMS, ARM, TEST, BURN, TURN, END] = [10.8, 11.0, 14.2, 14.6, 15.4, 17.3, 18.6, 21.2, 23.6, 24.2, 25.6, 26.4, 27.7, 29.7];
 export const LOSES = PLAN + 2 - FROM; // da er beina borte på hologrammet
 export const WORK = END - FROM; // sekunder til det blir svart. Laseren går langs benken, svinger inn mot leggen, og så blir det svart rett før den er framme
 const TOP = -0.612;      // så høyt ligger benken
@@ -97,14 +97,12 @@ export class Experiment {
   project(file) {
     const holo = this.holo = new Figure(file, { at: () => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, { own: true });
     this.legs = [];
-    this.stumps = [];
     for (const m of holo.meshes) {
       const [leg, stump] = [m.name.startsWith('Bein'), m.name.startsWith('Stubber')];
       m.material = ghost(this.ghostly, leg);
-      m.visible = !stump;
+      m.visible = !stump; // stubbene hang bak som to små bein når det krabbet
       m.renderOrder = 4;
       if (leg) this.legs.push(m);
-      if (stump) this.stumps.push(m);
     }
     holo.root.scale.setScalar(0.5);
     holo.root.position.set(...HOLOGRAM);
@@ -294,16 +292,17 @@ export class Experiment {
   showing(delta, t) {
     const { holo, ghostly } = this;
     if (!holo) return;
+    // Når laseren kommer, er det bare den. Hologrammet er sluknet, ellers vet man ikke hvor man skal se (Peder 31.12.2026).
+    const left = 1 - smooth(t, DIMS, DIMS + 0.5);
     const shiver = 0.92 + 0.08 * Math.sin(t * 23) * Math.sin(t * 7);
     const warn = t > PLAN && t < PLAN + 1.2 ? 0.5 + 0.5 * Math.sin((t - PLAN) * 10) : smooth(t, PLAN + 1.1, PLAN + 1.3);
-    this.glows.uShow.value = smooth(t, SHOW, SHOW + 0.9) * shiver; // skiva
-    ghostly.uShow.value = (t < PLAN - 0.6 ? smooth(t, SHOW, SHOW + 0.9) * (1 - smooth(t, GONE - 0.1, GONE + 0.35)) : smooth(t, PLAN - 0.6, PLAN - 0.1)) * shiver;
+    this.glows.uShow.value = smooth(t, SHOW, SHOW + 0.9) * left * shiver; // skiva
+    ghostly.uShow.value = (t < PLAN - 0.6 ? smooth(t, SHOW, SHOW + 0.9) * (1 - smooth(t, GONE - 0.1, GONE + 0.35)) : smooth(t, PLAN - 0.6, PLAN - 0.1)) * left * shiver;
     ghostly.uWarn.value = warn;
     ghostly.uLegs.value = 1 - smooth(t, PLAN + 1.2, PLAN + 2.4);
-    if (t > PLAN + 2.4) this.maimed();
     const [runs, crawls] = [t > RUNS && t < PLAN - 0.6, t > CRAWLS];
     // Det som jager: langt bak når du løper, og helt innpå når du krabber.
-    this.hunts.uShow.value = (runs ? smooth(t, RUNS, RUNS + 0.3) * (1 - smooth(t, GONE + 0.3, GONE + 0.9)) : 0.9 * smooth(t, CRAWLS, CRAWLS + 0.5)) * shiver;
+    this.hunts.uShow.value = (runs ? smooth(t, RUNS, RUNS + 0.3) * (1 - smooth(t, GONE + 0.3, GONE + 0.9)) : 0.9 * smooth(t, CRAWLS, CRAWLS + 0.5)) * left * shiver;
     if (runs) this.race(delta, RUN * (t - RUNS), { behind: 2.1 + 0.4 * (t - RUNS), leap: smooth(t, GONE - 0.35, GONE + 0.35) });
     else if (crawls) this.race(delta, CRAWL * (t - CRAWLS), { behind: 1.25 + 0.22 * Math.sin(t * 2.3), crawl: true });
     else this.turn(delta);
@@ -315,8 +314,6 @@ export class Experiment {
     return 0.5 * smooth(t, FROM, SHOW + 1) - 0.5 * smooth(t, GONE, GONE + 0.9) + 0.35 * smooth(t, PLAN, PLAN + 1.2) + 0.65 * smooth(t, CRAWLS, CRAWLS + 1.1);
   }
 
-  maimed() { for (const m of this.stumps) m.visible = true; }
-
   // Etterpå står det der fortsatt, slik du er nå, og blir jaget.
   after(delta, show) {
     const { holo, ghostly } = this;
@@ -325,7 +322,6 @@ export class Experiment {
     ghostly.uShow.value = this.glows.uShow.value = show;
     this.hunts.uShow.value = 0.9 * show;
     ghostly.uWarn.value = ghostly.uLegs.value = 0;
-    this.maimed();
     this.race(delta, CRAWL * this.lap, { behind: 1.25 + 0.22 * Math.sin(this.lap * 2.3), crawl: true });
   }
 
@@ -370,7 +366,7 @@ export class Experiment {
       aim(holo.bones[`Overarm${side}`], way(0.55 * s, 0.35 + 0.75 * k, 0.5));
       aim(holo.bones[`Underarm${side}`], way(0.1 * s, 0.55 + 0.45 * k, 0.75));
       aim(holo.bones[`Hånd${side}`], way(0, 1, 0.35));
-      if (holo.bones[`Lår${side}`]) aim(holo.bones[`Lår${side}`], way(0.2 * s, -1, 0.1)); // det som er igjen av beina, slepes etter
+      holo.bones[`Lår${side}`]?.scale.setScalar(0.01); // ingenting henger igjen bak
     }
     if (holo.bones.Hode) aim(holo.bones.Hode, way(0, 0.55, -0.8));
   }

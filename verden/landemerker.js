@@ -9,6 +9,28 @@ import { rollB as roll } from './smaatt.js';
 
 const FULL = Math.PI * 2;
 
+// En stein med skarpe brudd og runde flater, så den ikke ser ut som en terning. seed gir formen. 180 trekanter.
+export function crag(seed = 0, detail = 2) {
+  const g = new THREE.IcosahedronGeometry(1, detail), { position: p, uv, normal: n } = g.attributes;
+  const v = new THREE.Vector3(), cuts = Array.from({ length: 9 }, (_, i) => [new THREE.Vector3().setFromSphericalCoords(1, Math.acos(1 - 2 * roll(seed + i * 2.3)), FULL * roll(seed * 1.7 + i * 5.1)), 0.56 + 0.24 * roll(seed + i * 7.9)]);
+  const soft = new Map(), key = () => v.toArray().map((c) => Math.round(c * 400)).join();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    let far = 1 + 0.09 * Math.sin(v.x * 4.1 + seed) * Math.sin(v.y * 3.7 + 1) * Math.sin(v.z * 4.6 + 2);
+    for (const [way, off] of cuts) { const d = v.dot(way); if (d > off) far = Math.min(far, off / d + 0.03 * (d - off)); } // biten som er slått av
+    v.multiplyScalar(far); p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = key(); soft.set(k, (soft.get(k) ?? new THREE.Vector3()).add(new THREE.Vector3().fromBufferAttribute(n, i))); }
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const round = soft.get(key()).clone().normalize(), [ax, ay, az] = round.toArray().map(Math.abs);
+    n.setXYZ(i, ...round.multiplyScalar(0.6).addScaledVector(new THREE.Vector3().fromBufferAttribute(n, i), 0.4).normalize());
+    if (ay > ax && ay > az) uv.setXY(i, v.x * 1.4, v.z * 1.4); else uv.setXY(i, (ax > az ? v.z : v.x) * 1.4, v.y * 1.4);
+  }
+  return g;
+}
+
 // --- Øya: vulkanen på den andre siden av sundet ---
 // Den ligger lenger ute enn brillene tegner, så dybden settes helt bakerst. Røyken er en flate i samme form.
 const PEAK = { x: 98, z: -205, high: 66, foot: 128, rim: 13 };
@@ -158,11 +180,34 @@ export function saucer({ hull, glow, rocks, ground }, [x, y, z], r, { turn = 0, 
     edge.set(Math.sin(a) * r * 1.02, 0, Math.cos(a) * r * 1.02).applyMatrix4(lean);
     const low = ground(edge.x, edge.z);
     if (edge.y > low + 1.2) continue;
-    const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
-    for (let v = 0; v < p.count; v++) { const k = 0.8 + 0.4 * roll(Math.round(p.getX(v) * 9) + Math.round(p.getY(v) * 9) * 7 + Math.round(p.getZ(v) * 9) * 3 + i); p.setXYZ(v, p.getX(v) * k, p.getY(v) * k, p.getZ(v) * k); }
-    g.computeVertexNormals();
+    const g = crag(i);
     rocks.add(g, new THREE.Matrix4().makeRotationY(i * 1.3).scale(new THREE.Vector3(big * 1.4, big, big * 1.2)).setPosition(edge.x, low + big * 0.25, edge.z), new Array(3).fill(0.7 + 0.25 * roll(i)), 0.24);
   }
+}
+
+// Det av skipet du kan støte mot der du kan gå, sør for from: skroget i ruter, og steinene langs kanten.
+export function wreckage(ground, [x, y, z], r, { turn = 0, tilt = 0.5, roll: side = 0 } = {}, from = 0) {
+  const lean = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tilt, turn, side, 'YXZ')).setPosition(x, y, z);
+  const back = lean.clone().invert(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0).transformDirection(lean).y;
+  const [hull, stones, wide] = [[], [], 0.6];
+  for (let a = x - r; a < x + r; a += wide) for (let b = from; b < z + r; b += wide) {
+    const [cx, cz] = [a + wide / 2, b + wide / 2], low = ground(cx, cz);
+    // Skiva gjennom ruta: hvor den er, og hvor tykk den er så langt fra midten.
+    const flat = p.set(0, 1, 0).applyMatrix4(back).y - p.set(0, 0, 0).applyMatrix4(back).y;
+    p.set(cx, 0, cz).applyMatrix4(back);
+    const at = -p.y / flat, far = p.set(cx, at, cz).applyMatrix4(back).length() / r;
+    if (far > 1.01) continue;
+    const top = at + (0.03 + 0.22 * Math.max(0, 1 - far)) * r / up, under = at - (0.03 + 0.2 * Math.max(0, 1 - far)) * r / up;
+    if (under > low + 3.5 || top < low + 0.1) continue;
+    hull.push({ x0: a, x1: a + wide, z0: b, z1: b + wide, h0: top, h1: top, along: 'x', solid: true, thick: top - under });
+  }
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * FULL, big = r * (0.07 + 0.1 * roll(i * 3.1));
+    p.set(Math.sin(a) * r * 1.02, 0, Math.cos(a) * r * 1.02).applyMatrix4(lean);
+    const low = ground(p.x, p.z);
+    if (p.y <= low + 1.2 && p.z > from - 3) stones.push({ x: p.x, z: p.z, r: big * 1.2, top: low + big * 1.1, stand: true });
+  }
+  return { hull, stones };
 }
 
 // En klynge med krystaller. Hver side har sin egen styrke, og spissen er lysest.

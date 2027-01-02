@@ -1,5 +1,6 @@
 // Ett monster i rommet: figuren, hjernen og stemmen hører sammen her.
 import * as THREE from 'three';
+import { beast } from './dotter.js';
 import { Figure } from './figur.js';
 import { CHOICES, Hunter } from './jeger.js';
 import { Shield } from './skjold.js';
@@ -13,7 +14,10 @@ import { GroundShadow } from './bakkeskygge.js';
 import { poiseOf, spotOf, weaponOf } from './duell.js';
 import { Shed } from './svevestov.js';
 import { formOf } from './livsform.js';
+import { hide, whole } from './lemmer.js';
+import { LAST, rushOf } from './rasende.js';
 import { rules } from '../verden/nivaa.js';
+import { CELL } from '../verden/bane.js';
 
 // Slagene av monstre. De er bygget av samme figur, men er ulike å møte.
 // Hvert slag har sin egen figur fra Blender, med samme skjelett og bevegelser.
@@ -51,8 +55,10 @@ export const KINDS = {
   // Skytterne i arenaen, se skyttere.js. De holder avstand og er svake når du kommer bort til dem.
   bueskytter: { health: 1, figure: 'skjelett', size: 1.04, pitch: 1.35, upright: true, throws: 'bue', wet: 0, glow: { Glød: [0.9, 2.2, 3.6] }, stride: { Gå: 0.9, Løp: 2.1 }, choices: { walk: 1.5, chase: 1.9, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
   pistolvakt: { health: 2, figure: 'vakt', size: 1.06, pitch: 1.0, upright: true, throws: 'plasma', wet: 0.12, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.3, chase: 1.6, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
-  rakettbamse: { health: 3, figure: 'bamse', own: true, size: 1.75, loom: 0.95, pitch: 0.8, throws: 'rakett', tint: { Kropp: [1.25, 0.62, 0.22], Råtten: [1.35, 1.15, 0.95] }, glow: { RåttenØyne: [1.6, 0.12, 0.05] }, rots: { wait: 0.6, long: 2.5 }, stride: { Gå: 0.5, Løp: 0.6 }, choices: { walk: 0.9, chase: 1.1, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
+  rakettbamse: { health: 3, figure: 'bamse', own: true, size: 1.75, loom: 0.95, pitch: 0.8, throws: 'rakett', tint: { Kropp: [1.25, 0.62, 0.22], Råtten: [1.35, 1.15, 0.95] }, rots: { wait: 0.6, long: 2.5 }, stride: { Gå: 0.5, Løp: 0.6 }, choices: { walk: 0.9, chase: 1.1, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
   lavakaster: { health: 3, figure: 'golem', own: true, size: 1.0, loom: 0.72, pitch: 0.75, throws: 'stein', glow: { Glød: [1, 0.42, 0.07] }, molten: [2.6, 0.95, 0.16], stride: { Gå: 0.7, Løp: 1.8 }, choices: { walk: 1.0, chase: 1.3, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
+  // The Fire Maker, tegnet av Martin. Den venstre armen er en flammekaster, og tanken under den er det svake punktet.
+  ildmaker: { health: 3, figure: 'ildmaker', size: 1.1, pitch: 0.7, upright: true, throws: 'flamme', wet: 0, glow: { Glød: [2.4, 0.85, 0.14] }, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.25, chase: 1.7, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
   kjempe: { health: 4, moves: ['kjempe', 'kjempesveip'], size: 1.75, head: 0.8, skull: [1.1, 0.8, 1], jaw: [1.2, 1.08, 1.2], pitch: 0.5, choices: { walk: 1.2, chase: 1.4, sight: 20, memory: 8, reach: 1.45 } },
 };
 const PLAIN = [1, 1, 1];
@@ -118,6 +124,7 @@ export class Monster {
   learn(name, file, own = false) {
     if (this.figures[name]) return;
     const figure = new Figure(file, this.light, { own: true, wet: 1, form: formOf(name) });
+    beast(figure, name);
     figure.uniforms.uRim.value = 1.6; // så det synes mot mørket
     figure.uniforms.uWet.value = KINDS[name]?.wet ?? 1;
     figure.uniforms.uDried.value *= KINDS[name]?.dried ?? 1;
@@ -162,6 +169,7 @@ export class Monster {
 
   heal() {
     this.gather();
+    whole(this);
     this.full = this.kind.health * rules().tough * (this.kind.title ? this.bulk ?? 1 : 1); // så mye den tåler på graden du spiller på
     this.health = this.full * (this.kind.health < BIG ? this.grit : 1);
     this.whole = this.kind.health >= BIG && this.full !== this.kind.health ? this.full : null; // hvor mye en boss begynte med, når det ikke er det vanlige
@@ -169,7 +177,7 @@ export class Monster {
     this.poise = poiseOf(this.kind); // hvor mye som skal til før det mister balansen
     this.opened = this.roar = 0;
     this.friendly = this.kind.lures ? LURES : 0;
-    this.fury = this.due = false;
+    this.fury = this.due = this.wild = this.raged = false; // wild er når den har en firedel igjen, se rasende.js
     this.trick = null;
     this.pressed = this.steel = this.heaved = 0; // slag på rad mot en boss, se brace i flokk.js
     this.shown = false;
@@ -228,6 +236,7 @@ export class Monster {
     const { hunter, slip } = this;
     const [was, wasZ] = [hunter.x, hunter.z];
     hunter.knock(x, z, far);
+    if (this.kind.dry) this.stayDry(was, wasZ);
     slip.x += was - hunter.x;
     slip.z += wasZ - hunter.z;
     this.stall = STALL;
@@ -326,6 +335,11 @@ export class Monster {
     if (boss && !this.fury && this.health < HALF * this.full) {
       this.health = Math.max(this.health, Math.min(had, 0.8 * HALF * this.full));
       this.fury = this.due = true;
+      this.wild = Boolean(this.kind.title) && had < LAST * this.full; // den var nesten slått da den kom igjen
+    } else if (boss && this.kind.title && this.fury && !this.wild && this.health < LAST * this.full) {
+      // Og den blir alltid rasende på ordentlig før den faller.
+      this.health = Math.max(this.health, Math.min(had, 0.8 * LAST * this.full));
+      this.wild = this.due = true;
     }
     this.shove(x, z, (0.75 + 0.12 * power) * dizzy); // ikke lenger enn at du kan slå en gang til
     this.hunter.stun = Math.max(this.hunter.stun, (0.42 + 0.06 * power) * dizzy);
@@ -436,6 +450,22 @@ export class Monster {
 
   // Arenaen er rund, og rutene på kartet stopper først helt inne ved steinen. Her holdes fienden på sanden, også etter et dytt eller et hopp,
   // og når en venn sier at den er et annet sted. Den som likevel er kommet inn i muren, står på sanden igjen med en gang.
+  // Han lar seg ikke dytte ut i vannet fra sanden. Han kan fortsatt vasse uti selv når han er etter deg.
+  stayDry(x, z) {
+    const { hunter } = this;
+    const { bane } = hunter;
+    const wet = (a, b) => bane.waterAt(Math.floor(a / CELL), Math.floor(b / CELL));
+    if (!bane.fence || wet(x, z)) return;
+    const [dx, dz] = [hunter.x - x, hunter.z - z];
+    const far = Math.hypot(dx, dz);
+    for (let d = 0; d < far; d += 0.2) {
+      const [s, out] = [d / far, (d + 0.2 + 0.4) / far]; // foten skal også stå på sand
+      if (!wet(x + dx * out, z + dz * out)) continue;
+      [hunter.x, hunter.z] = [x + dx * s, z + dz * s];
+      return;
+    }
+  }
+
   keepOut() {
     const { hunter, slip } = this;
     if (!hunter.bane.fence) return;
@@ -472,7 +502,7 @@ export class Monster {
     const { shadow, hunter } = this;
     const { x, z } = this.root.position;
     const { bane } = hunter;
-    const much = hunter.swimming || !this.figure.meshes[0]?.visible ? 0 : 1 - Math.min(1, (this.entry ? 0 : this.sunk) * 1.6);
+    const much = hunter.swimming || !this.figure.shown ? 0 : 1 - Math.min(1, (this.entry ? 0 : this.sunk) * 1.6);
     const wide = much > 0.05 ? 0.88 * this.kind.size * (0.6 + 0.4 * much) * (this.tip === null ? 1 : 1.35) : 0;
     const at = bane.groundAt?.(x, z) ?? 0;
     shadow.lay(x, Math.min(at, hunter.y + 0.02), z, wide, this.figure, bane.hills?.length ? (a, b) => bane.groundAt(a, b) : null);
@@ -534,6 +564,7 @@ export class Monster {
     const { hunter, figure } = this;
     this.time += delta;
     if (this.friendly > 0 && this.lure(delta, player)) { this.show(); this.draw(eye, look); figure.play('Vink'); this.pose(delta, eye); return false; }
+    hunter.haste = rushOf(this);
     const caught = hunter.update(delta, player);
     // I et hopp eller under sanden. Blir det avbrutt, faller den på plass igjen.
     this.high = this.attack?.lift || this.high * Math.exp(-9 * delta);
@@ -584,12 +615,12 @@ export class Monster {
     const away = Math.hypot(x - eye.x, z - eye.z);
     const ahead = ((x - eye.x) * look.x + (y + 1 - eye.y) * look.y + (z - eye.z) * look.z) / (away || 1);
     const seen = away < 4 || (ahead > 0.2 && away < FAR);
-    for (const m of this.figure.meshes) m.visible = seen && away < (SMALL[m.name] ?? FAR) * Math.max(1, this.kind.size);
+    for (const m of this.figure.meshes) m.visible = seen && !m.userData.off && away < (SMALL[m.name] ?? FAR) * Math.max(1, this.kind.size);
   }
 
   // Skjoldet følger med.
   bear(delta) {
-    this.guard?.update(delta, { root: this.root, bones: this.figure.bones, open: Boolean(this.attack?.locked) || this.opened > 0, shown: this.shield > 0 && this.tip === null && Boolean(this.figure.meshes[0]?.visible) });
+    this.guard?.update(delta, { root: this.root, bones: this.figure.bones, open: Boolean(this.attack?.locked) || this.opened > 0, shown: this.shield > 0 && this.tip === null && this.figure.shown });
   }
 
   // Står det åpent, siger det bakover med brystet fram og hodet til side.
@@ -625,6 +656,7 @@ export class Monster {
   pose(delta, eye) {
     this.move(delta, eye);
     this.features();
+    hide(this);
     const { figure, root, kind, hunter } = this;
     this.shed.update(delta, { figure, root, eye, size: kind.size, turn: hunter.turn, busy: Boolean(this.attack) || hunter.state === 'jager', digging: this.sunk > 0.05 && this.sunk < 0.95 && this.tip === null && !this.entry && !hunter.swimming });
   }

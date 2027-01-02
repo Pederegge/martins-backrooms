@@ -57,6 +57,79 @@ export const lit = () => new THREE.ShaderMaterial({
   fragmentShader: 'varying vec3 vTint; void main() { gl_FragColor = vec4(vTint, 1.0); \n#include <colorspace_fragment>\n }',
 });
 
+// Basen til apene på fjellet mot sør: kupler med lys i vinduene, solceller, og en rakett klar i utskytningstårnet. Utenfor det du når.
+// Gir radaren tilbake, for den svinger rundt.
+export function base({ kit, gold, glow }, ground, material) {
+  const WARM = [1.25, 0.72, 0.26], low = (x, z, r) => Math.max(...[-1, 0, 1].flatMap((i) => [-1, 0, 1].map((k) => ground(x + i * r, z + k * r))));
+  const rod = (a, b, w, tint = STEEL) => kit.tube(a, b, w, tint, 7);
+  // Kuplene står på hver sin sokkel, med ribber, to rader vinduer og en sluse mot dalen.
+  const domes = [[14, 101, 6.2], [26, 104, 4.2], [4.5, 104, 3.8]].map(([x, z, r]) => {
+    const y = low(x, z, r * 0.6) - 0.4, m = at(x, y, z);
+    kit.add(lathe([[r * 1.12, -9], [r * 1.12, 0], [r * 1.02, 0.35], [r, 0.4], [r, 1.5], [r * 1.04, 1.55], [r * 1.04, 1.8], [r * 0.98, 1.85]], 36), m, [0.5, 0.5, 0.53]);
+    kit.add(lathe(Array.from({ length: 9 }, (_, i) => [Math.max(0.001, r * 0.98 * Math.cos(i * 0.1963)), 1.85 + r * 0.8 * Math.sin(i * 0.1963)]), 36), m, WHITE);
+    for (let k = 0; k < 12; k++) kit.add(new THREE.TorusGeometry(r * 0.985, 0.09, 4, 9, Math.PI / 2).scale(1, 0.81, 1).translate(0, 1.85, 0), m.clone().multiply(turnY(k * 0.5236)), k % 3 ? STEEL : ORANGE);
+    for (let k = 0; k < 24; k++) if (roll(k * 3.1 + x) > 0.22) glow.add(new THREE.PlaneGeometry(r * 0.13, 0.62), m.clone().multiply(turnY(k * 0.2618)).multiply(at(0, 0.98, r + 0.03)), WARM.map((c) => c * (0.6 + 0.5 * roll(k + z))));
+    for (let k = 0; k < 12; k++) if (roll(k * 5.3 + z) > 0.4) glow.add(new THREE.CircleGeometry(r * 0.075, 12), m.clone().multiply(turnY(k * 0.5236 + 0.26)).multiply(at(0, 1.85 + r * 0.8 * 0.5 + 0.02, r * 0.86)).multiply(turnX(-0.62)), WARM);
+    kit.add(lathe([[r * 0.24, 0], [r * 0.24, 0.3], [r * 0.12, 0.6], [0.001, 0.65]], 16), m.clone().multiply(at(0, 1.8 + r * 0.8, 0)), ORANGE);
+    return [x, y, z, r];
+  });
+  // Gangene mellom kuplene.
+  for (const [a, b] of [[0, 1], [0, 2]]) {
+    const [p, q] = [domes[a], domes[b]].map(([x, y, z]) => new THREE.Vector3(x, y + 1.2, z));
+    kit.tube(p.toArray(), q.toArray(), 0.95, [0.78, 0.79, 0.83], 14);
+    for (let k = 0.42; k < 0.8; k += 0.09) { const c = p.clone().lerp(q, k), d = p.clone().lerp(q, k + 0.025); kit.tube(c.toArray(), d.toArray(), 1.08, STEEL, 14); }
+  }
+  // Solcellene, i tre rekker på skrå mot sola.
+  for (let k = 0; k < 6; k++) {
+    const [x, z] = [34 + (k % 3) * 4.4, 99.5 + (k > 2 ? 4 : 0)], y = low(x, z, 1.2), m = at(x, y + 1.7, z).multiply(turnY(1.1)).multiply(turnX(0.75));
+    rod([x, y - 3, z], [x, y + 1.7, z], 0.12);
+    kit.add(rounded(3.5, 0.12, 2.4, { round: 0.04 }), m, STEEL);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) gold.add(new THREE.PlaneGeometry(0.78, 1.08).rotateX(-Math.PI / 2), m.clone().multiply(at(-1.26 + i * 0.84, 0.075, -0.57 + j * 1.14)), [0.1, 0.2, 0.6]);
+  }
+  // Raketten på plattformen. Hvit og oransje, med banan på siden, fire finner og tre dyser.
+  const [x, z] = [58, 102], y = low(x, z, 4) + 0.6, m = at(x, y, z);
+  kit.add(lathe([[6.4, -10], [6.4, -0.3], [6.1, 0], [2.4, 0], [2.2, -0.6], [0.001, -0.6]], 28), m, [0.46, 0.46, 0.49]);
+  for (let k = 0; k < 16; k++) glow.add(new THREE.SphereGeometry(0.13, 8, 6), m.clone().multiply(turnY(k * 0.3927)).multiply(at(0, 0.12, 5.7)), k % 2 ? WARM : [1.2, 0.3, 0.08]);
+  const hull = [[1.55, 2.1], [2.0, 3.4], [2.2, 6], [2.2, 14], [2.05, 16.5], [1.65, 19], [1.05, 21.2], [0.4, 22.8], [0.001, 23.3]];
+  for (const [from, to, tint] of [[0, 2, ORANGE], [2, 3, WHITE], [3, 5, [0.9, 0.9, 0.92]], [5, 8, ORANGE]]) kit.add(lathe(hull.slice(from, to + 1), 30), m, tint);
+  for (const h of [6, 9, 12, 14]) kit.add(new THREE.TorusGeometry(2.21, 0.07, 5, 30).rotateX(Math.PI / 2), m.clone().multiply(at(0, h, 0)), h === 9 ? GOLD : [0.3, 0.3, 0.34]);
+  for (let k = 0; k < 4; k++) {
+    const fin = new THREE.ExtrudeGeometry(new THREE.Shape([[1.8, 2.6], [4.1, 0.2], [4.3, 0.2], [4.3, 3], [2.1, 7.4]].map(([a, b]) => new THREE.Vector2(a, b))), { depth: 0.26, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 });
+    kit.add(fin.translate(0, 0, -0.13), m.clone().multiply(turnY(k * 1.5708 + 0.78)), k % 2 ? ORANGE : WHITE);
+  }
+  for (let k = 0; k < 3; k++) kit.add(lathe([[0.3, 2.3], [0.42, 1.8], [0.78, 0.9], [0.7, 0.9], [0.3, 1.9]], 16), m.clone().multiply(turnY(k * 2.094)).multiply(at(0, 0, 0.85)), DARK);
+  const face = m.clone().multiply(turnY(Math.PI + 0.5)); // siden som vender mot deg
+  for (const [h, r] of [[16.2, 0.62], [12.9, 0.4], [11.4, 0.4]]) {
+    const out = h > 14 ? 2.06 : 2.18;
+    glow.add(new THREE.CircleGeometry(r, 20), face.clone().multiply(at(0, h, out + 0.06)), WARM);
+    kit.add(new THREE.TorusGeometry(r + 0.05, 0.12, 7, 22), face.clone().multiply(at(0, h, out + 0.02)), STEEL);
+  }
+  // Tårnet ved siden av, med trapp av stag, to broer inn til raketten og en kran øverst.
+  const [tx, tz, half] = [x - 6.2, z + 0.6, 1.25], tall = 24, corner = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [tx + a * half, tz + b * half]);
+  for (const [a, b] of corner) rod([a, y - 9, b], [a, y + tall, b], 0.16, ORANGE);
+  for (let h = 0; h < tall; h += 3) for (let k = 0; k < 4; k++) {
+    const [[a, b], [c, d]] = [corner[k], corner[(k + 1) % 4]];
+    rod([a, y + h, b], [c, y + h + 3, d], 0.075); rod([a, y + h + 3, b], [c, y + h + 3, d], 0.1);
+    if (k === 0 && h % 6 === 0) glow.add(new THREE.SphereGeometry(0.2, 8, 6), at(tx, y + h + 2.6, tz - half), WARM);
+  }
+  for (const h of [9.2, 17.6]) { kit.add(rounded(3.6, 0.3, 1.3, { round: 0.06 }), at(x - 3.7, y + h, z + 0.4), STEEL); for (const s of [-0.62, 0.62]) rod([x - 5.4, y + h + 1.1, z + 0.4 + s], [x - 2, y + h + 1.1, z + 0.4 + s], 0.05, ORANGE); }
+  rod([tx - 3, y + tall + 0.6, tz], [x + 0.6, y + tall + 0.6, tz - 0.4], 0.2, ORANGE); rod([tx, y + tall, tz], [tx, y + tall + 3, tz], 0.14, ORANGE);
+  for (const end of [tx - 3, x + 0.6]) rod([tx, y + tall + 3, tz], [end, y + tall + 0.7, tz - (end > tx ? 0.4 : 0)], 0.05);
+  glow.add(new THREE.SphereGeometry(0.3, 10, 8), at(tx, y + tall + 3.2, tz), [1.4, 0.16, 0.06]);
+  // Radaren på den største kuplen.
+  const pile = new Pile(), [dx, dy, dz, dr] = domes[0];
+  pile.tube([0, 0, 0], [0, 2, 0], 0.2, STEEL, 10);
+  const tip = at(0, 2.6, 0).multiply(turnX(1.05)), bowl = [[0.001, 0], [1.2, 0.18], [2.2, 0.62], [2.9, 1.25]];
+  pile.add(lathe(bowl, 30), tip, [0.8, 0.8, 0.84]);
+  pile.add(lathe([...bowl].reverse().map(([r, h]) => [r, h + 0.09]), 30), tip, WHITE);
+  pile.add(new THREE.TorusGeometry(2.92, 0.09, 6, 34).rotateX(Math.PI / 2), tip.clone().multiply(at(0, 1.29, 0)), ORANGE);
+  for (let k = 0; k < 3; k++) pile.add(new THREE.CylinderGeometry(0.035, 0.035, 3, 5), tip.clone().multiply(turnY(k * 2.094)).multiply(at(0, 1.7, 1)).multiply(turnX(-0.72)), STEEL);
+  pile.add(new THREE.SphereGeometry(0.2, 12, 8), tip.clone().multiply(at(0, 2.75, 0)), ORANGE);
+  const radar = pile.mesh(material);
+  radar.position.set(dx, dy + 1.9 + dr * 0.8, dz);
+  return radar;
+}
+
 // Månelanderen. dekket er 5,2 bredt med toppen i 3,4, og kapselen går opp til 6,4. ground gir høyden på bakken.
 export function lander({ kit, gold, glow }, { x: lx, z: lz }, ground, signs) {
   const deck = rounded(5.2, 1.36, 5.2, { round: 0.5 });

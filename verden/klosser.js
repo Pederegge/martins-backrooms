@@ -2,6 +2,7 @@
 // Noen klosser kommer og går, noen smuldrer når du står på dem, og noen har noe inni seg hvis du dunker hodet eller hånden i dem.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { blockLand } from './langtned.js';
 import { Height, Secret, finish, fling } from './hemmelig.js';
 import { sign } from './skilt.js';
 import { MOODS, Pile, grit, gritMany, picture } from './ruinlys.js';
@@ -14,7 +15,7 @@ import { rollB as roll } from './smaatt.js';
 const [WIDE, LONG] = [60, 70];
 const START = { x: 14, y: 29, turn: 0 };
 
-MOODS.klosser = { low: [0.4, 0.62, 0.9], glow: [0.95, 0.88, 0.78], high: [0.07, 0.25, 0.68], sun: [1.75, 1.5, 1.12], soft: [0.52, 0.6, 0.72], way: [-0.5, 0.72, 0.48], thick: 0.0055 };
+MOODS.klosser = { low: [0.4, 0.62, 0.9], glow: [0.95, 0.88, 0.78], high: [0.07, 0.25, 0.68], sun: [1.75, 1.5, 1.12], soft: [0.52, 0.6, 0.72], way: [-0.5, 0.72, 0.48], thick: 0.0034 };
 
 // Klossene: x0, x1, y0, y1, z0, z1 og hva de er laget av. Alt er i hele meter, og du kan stå på alt.
 const BLOCKS = [
@@ -42,6 +43,10 @@ const BLOCKS = [
 const KING = { at: [50, 8, 13.5], size: 0.6 };
 // Beina og føttene til klossapen, som du møter foran magen.
 const LEGS = [45.8, 51.8].flatMap((x) => [[x, x + 2.4, 8, 9.8, 16, 18.4], [x, x + 2.4, 8, 10.4, 18.3, 18.9]]);
+// Armene til den store apen når de henger: x0, x1, y0, y1, z0, z1. Først den med bananen, så den som vinker.
+const ARMS = [[[44.2, 46.6, 9.2, 16.6, 17.6, 19.2], [43.8, 46.4, 10, 15.4, 11.6, 14.2], [44, 46.4, 9.6, 11.6, 14.2, 17.6]], [[53.6, 56.4, 10, 15.4, 11.6, 14.2], [53.6, 56, 9.6, 11.6, 14.2, 17.6]]];
+// Lysene på kaken: midten, bunnen og toppen.
+const CANDLES = [[5.6, 31.6, 10], [13.4, 31.6, 10], [5.6, 39.4, 10], [13.4, 39.4, 10], [7.5, 33.5, 12], [11.5, 33.5, 12], [7.5, 37.5, 12], [11.5, 37.5, 12]];
 const POOL = [8, 10, 7, 8, 40, 42, 'vann']; // dammen i vest, som renner utfor kanten
 // Der de små klossdyrene hopper: x0, x1, høyden, z0, z1.
 const MEADOWS = [[25, 32, 8, 58, 65], [23, 29, 8, 38, 43], [46, 50, 9, 40.5, 42.5], [5, 13, 8, 28.6, 30.4], [25, 35, 14, 11, 16.4], [43, 57, 8, 20.6, 23.4], [27, 37, 8, 33.5, 36]];
@@ -77,12 +82,16 @@ export function map() {
   const crumbles = CRUMBLES.map((b) => ({ ...flat(b), worn: 0, rest: 0 }));
   const bonks = BONKS.map(({ at: [x, z], what }) => ({ ...box([x - 0.5, x + 0.5, 8 + UNDER, 9 + UNDER, z - 0.5, z + 0.5]), what, hop: 9 }));
   const door = box(DOOR);
+  // Den store apen: hodet som snur seg, og armene. De er borte mens den løfter dem.
+  const head = [[47.4, 52.6, 15, 20.6, 11.6, 16.2], [48, 52, 15, 20.6, 16.2, 17], [48, 52, 15, 20.6, 10.8, 11.6], [48.2, 51.8, 20.6, 21.2, 12.3, 14.1], [48.2, 51.8, 20.6, 21.9, 14.1, 14.7], [48.2, 51.8, 20.6, 21.9, 11.7, 12.3]].map(box);
+  const arms = ARMS.map((arm) => arm.map(box));
   const bane = new Height({
-    name: 'Block world', key: 'klosser', wide: WIDE / 2, long: LONG / 2, kill: 0.5, roof: 26, open: [[2, 2, WIDE - 2, LONG - 2]], start: START,
-    pieces: [...BLOCKS.map(box), box([46, 54, 8, 15, 11, 16]), ...LEGS.map(box), ...beats, ...crumbles, ...bonks, door],
+    name: 'Block world', key: 'klosser', wide: WIDE / 2, long: LONG / 2, kill: 0.5, roof: 26, open: [[0, 0, WIDE, LONG]], start: START,
+    pieces: [...BLOCKS.map(box), box([46, 54, 8, 15, 11, 16]), ...LEGS.map(box), ...head, ...arms.flat(), ...beats, ...crumbles, ...bonks, door],
+    trunks: CANDLES.map(([x, z, y]) => ({ x, z, r: 0.1, low: y, top: y + 1 })),
     things: [{ type: 'portal', x: 14, y: 31, turn: 0, colour: 'varm', to: 'martins-kart' }, { type: 'portal', x: 15, y: 3, turn: 2, colour: 'varm', to: 'martins-kart' }],
   });
-  Object.assign(bane, { beats, crumbles, bonks, door, air: 'lek', pressed: 0 });
+  Object.assign(bane, { beats, crumbles, bonks, door, kingArms: arms, air: 'lek', pressed: 0 });
   bane.build = (renderer) => build(bane, renderer);
   bane.chapter = (quest) => new Secret(quest, { hello: 'Everything is blocks!', nuggets: NUGGETS, chest: { at: [26.9, 55.2], turn: 0.5 }, slings: { list: VINES, ...bane.vines }, tick, setup: (secret) => { bane.clock = () => secret.time; } });
   return bane;
@@ -172,16 +181,16 @@ async function build(bane, renderer) {
     }
     if (i % 2) {
       lay(away, new THREE.CylinderGeometry(0.45, 0.5, 3, 10), [cx + 0.5, cy + 2.5, cz + 0.5], '#a87446');
-      ['#4f9a63', '#e9b444', '#e3764f'].forEach((colour, k) => lay(away, new THREE.ConeGeometry(2.6 - 0.6 * k, 2.4, 16), [cx + 0.5, cy + 4.6 + 1.5 * k, cz + 0.5], colour));
+      ['#4f9a63', '#e9b444', '#e3764f'].forEach((colour, k) => lay(away, new THREE.ConeGeometry(2.6 - 0.6 * k, 2.4, 10), [cx + 0.5, cy + 4.6 + 1.5 * k, cz + 0.5], colour));
     }
   }
   const pile = all.into(new Pile());
   // Blomster av tre: en pinne, en skive og en knott.
   const flower = (x, y, z, seed) => {
     const high = 0.22 + 0.22 * roll(seed * 3);
-    lay(round, new THREE.CylinderGeometry(0.022, 0.022, high, 5, 1, true), [x, y + high / 2, z], '#4f8a4a');
-    lay(round, new THREE.CylinderGeometry(0.1, 0.1, 0.045, 9), [x, y + high, z], ['#e2607c', '#f0f0ea', '#5f8fd0', '#e8794a'][Math.floor(roll(seed * 7) * 4)], { turn: [0.3 * (roll(seed) - 0.5), 0, 0.3 * (roll(seed * 5) - 0.5)] });
-    lay(round, new THREE.SphereGeometry(0.042, 6, 4), [x, y + high + 0.03, z], '#f2c13c');
+    lay(round, new THREE.CylinderGeometry(0.022, 0.022, high, 4, 1, true), [x, y + high / 2, z], '#4f8a4a');
+    lay(round, new THREE.CylinderGeometry(0.1, 0.1, 0.045, 7), [x, y + high, z], ['#e2607c', '#f0f0ea', '#5f8fd0', '#e8794a'][Math.floor(roll(seed * 7) * 4)], { turn: [0.3 * (roll(seed) - 0.5), 0, 0.3 * (roll(seed * 5) - 0.5)] });
+    lay(round, new THREE.SphereGeometry(0.042, 5, 3), [x, y + high + 0.03, z], '#f2c13c');
   };
   for (const [n, [x0, x1, , y1, z0, z1, kind]] of BLOCKS.entries()) if (kind === 'gress') for (let i = 0; i < (x1 - x0) * (z1 - z0) * 0.17; i++) {
     const [x, z] = [x0 + (x1 - x0) * roll(i * 1.3 + n), z0 + (z1 - z0) * roll(i * 2.9 + n)];
@@ -193,6 +202,7 @@ async function build(bane, renderer) {
   // Skyene har flat bunn og hauger oppå, store i midten og små ytterst.
   const clouds = new Pile();
   for (let i = 0; i < 24; i++) {
+    if (i > 3 && i < 15) continue; // bare noen få under deg, så du ser landet helt der nede
     const [cx, cy, cz] = [-50 + 160 * roll(i * 1.9), i < 15 ? -9 - 6 * roll(i) : 30 + 9 * roll(i), -50 + 170 * roll(i * 2.7)];
     const big = 0.85 + 0.6 * roll(i * 4.1);
     for (const [k, [x, z, r]] of [[0, 0, 4.4], [-4.3, 0.8, 3.1], [4.1, -0.6, 3.4], [-7.4, -0.3, 1.9], [7.3, 0.7, 2.1], [1.4, 3, 2.8], [-1.8, -2.9, 2.9]].entries()) {
@@ -222,7 +232,7 @@ async function build(bane, renderer) {
   const toy = (kind, x, y, z, n) => {
     const [c, s] = [Math.cos(n), Math.sin(n)], put = (g, a, up, b, colour, turn = [0, n, 0]) => lay(round, g, [x + a * c + b * s, y + up, z - a * s + b * c], colour, { turn });
     if (kind === 0) { for (const [k, r] of [0.3, 0.2].entries()) put(new THREE.TorusGeometry(r, 0.047, 4, 7, Math.PI), 0, 0.02, 0, hue(n + k)); }
-    else if (kind === 1) { for (let k = 0; k < 4; k++) put(new THREE.CylinderGeometry(0.17 - 0.035 * k, 0.185 - 0.035 * k, 0.075, 9), 0, 0.04 + 0.08 * k, 0, hue(n * 3 + k)); put(new THREE.SphereGeometry(0.05, 7, 5), 0, 0.37, 0, '#f3ead6'); }
+    else if (kind === 1) { for (let k = 0; k < 4; k++) put(new THREE.CylinderGeometry(0.17 - 0.035 * k, 0.185 - 0.035 * k, 0.075, 8), 0, 0.04 + 0.08 * k, 0, hue(n * 3 + k)); put(new THREE.SphereGeometry(0.05, 7, 5), 0, 0.37, 0, '#f3ead6'); }
     else if (kind === 2) { put(new THREE.LatheGeometry([[0, 0], [0.16, 0.16], [0.17, 0.2], [0.03, 0.23], [0.025, 0.34], [0, 0.35]].map((q) => new THREE.Vector2(...q)), 12), 0, 0.03, 0, hue(n), [0.42, n, 0]); }
     else if (kind === 3) { for (let k = 0; k < 6; k++) put(new THREE.BoxGeometry(0.035, 0.22, 0.11), k * 0.13 - 0.33, 0.105 - (k > 3 ? 0.025 : 0), 0, k % 2 ? '#f3ead6' : hue(n), [0, n, k > 3 ? -0.55 : 0]); }
     else { put(new THREE.BoxGeometry(0.26, 0.22, 0.22), 0, 0.11, 0, '#f3ead6'); put(new THREE.CylinderGeometry(0.0, 0.22, 0.16, 4), 0, 0.3, 0, hue(n), [0, n + 0.785, 0]); put(new THREE.BoxGeometry(0.07, 0.12, 0.01), 0, 0.06, 0.113, '#7a5230'); }
@@ -235,7 +245,7 @@ async function build(bane, renderer) {
   }
   const ground = pile.mesh(mat);
   const sky = clouds.mesh(airy(1.15));
-  group.add(ground, far.into(away, 0).mesh(airy(0.95)), sky);
+  group.add(ground, far.into(away, 0).mesh(airy(0.95)), sky, blockLand());
   const king = new BlockKing(KING, mat, Blocks);
   const hoppers = new Hoppers(MEADOWS, [cu, cv], map);
   const fallsAt = [9, 7.96, 42.02];
@@ -270,7 +280,7 @@ async function build(bane, renderer) {
 
   // Lysene på kaken, og sola.
   const flames = [];
-  for (const [x, z, y] of [[5.6, 31.6, 10], [13.4, 31.6, 10], [5.6, 39.4, 10], [13.4, 39.4, 10], [7.5, 33.5, 12], [11.5, 33.5, 12], [7.5, 37.5, 12], [11.5, 37.5, 12]]) {
+  for (const [x, z, y] of CANDLES) {
     for (let k = 0; k < 5; k++) lay(round, new THREE.CylinderGeometry(0.1, 0.1, 0.2, 12), [x, y + 0.1 + k * 0.2, z], k % 2 ? '#fbf6ea' : '#4f9aa6');
     flames.push({ place: [x, y + 1.02, z, roll(x + z)], size: [0.4, 0.6] });
   }
