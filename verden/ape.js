@@ -2,11 +2,13 @@
 // Kroppen er en lett utgave av spiller.glb, laget med verktoy/fange.mjs, så fire av dem kan stå ved siden av hverandre.
 import * as THREE from 'three';
 import { Figure, loadFigure } from '../monstre/figur.js';
+import { fuzz } from '../monstre/dotter.js';
 import { aim, bendArm, fistAt, gripWith, handsOf } from '../monstre/kropp.js';
 import { mark } from '../monstre/kjennetegn.js';
 import { Alive, faceOf } from '../monstre/liv.js';
 import { apeFile, chosenApe, smallApeFile } from '../monstre/valgt.js';
 import { Bearing } from './apekropp.js';
+import { RICH } from './svake.js';
 import { wrap } from './smaatt.js';
 
 const STRIDE = 0.42;     // så langt kan hånda henge etter før den flyttes, i meter
@@ -135,6 +137,7 @@ export class Chimp {
     const { meshes } = this.figure;
     for (const m of meshes.filter((m) => m.name.startsWith(legs ? 'Stubb' : 'Bein'))) { m.removeFromParent(); meshes.splice(meshes.indexOf(m), 1); }
     mark(this.figure, file.ape, legs);
+    if (RICH) fuzz(this.figure);
     this.alive = new Alive(this.figure);
     this.root = this.figure.root;
     group.add(this.root);

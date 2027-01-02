@@ -4,6 +4,8 @@ import { Figure } from './figur.js';
 import { MARKS, mark } from './kjennetegn.js';
 import { Alive, faceOf } from './liv.js';
 import { grow } from './pels.js';
+import { fuzz } from './dotter.js';
+import { RICH } from '../verden/svake.js';
 import { Strokes } from './svommetak.js';
 import { chosenApe } from './valgt.js';
 
@@ -228,6 +230,7 @@ export class PlayerBody {
     faceOf(this.figure, ape);
     mark(this.figure, ape, legs);
     grow(this.figure);
+    if (RICH) fuzz(this.figure, guest ? {} : { many: 4200, size: 0.55 });
     this.alive = new Alive(this.figure); // ansiktet ser du bare i speil
     this.root = this.figure.root;
     const { meshes } = this.figure;
