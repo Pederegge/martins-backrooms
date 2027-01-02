@@ -18,14 +18,24 @@ export const PLACES = [
 // Det stedet trenger, hentes fra man har valgt det, så det ligger klart når rammene spør. Lista lages av verden/verktoy/tvfiler.cjs. Mangler noe der, hentes det som før.
 const AT_ONCE = 16;
 // Først det den skjulte kampen må ha for å begynne, og så det bildet trenger.
+const list = () => (list.is ??= fetch(new URL('./filer.json', import.meta.url)).then((r) => r.json()));
+async function gets(files, goes, tell = () => {}) {
+  const left = [...files];
+  const next = async () => { for (let f = left.shift(); f && goes(); f = left.shift()) { try { await (await fetch(new URL(`../${f[0]}`, import.meta.url))).arrayBuffer(); } catch { /* da henter rammen den selv */ } tell(f[1]); } };
+  await Promise.all(Array.from({ length: AT_ONCE }, next));
+}
 async function warms(place, tells, goes) {
-  const lists = await (await fetch(new URL('./filer.json', import.meta.url))).json();
-  const mine = lists[place];
+  const mine = (await list())[place];
   const all = mine.kamp.reduce((n, [, size]) => n + size, 0);
   let got = 0;
-  const gets = async (files, tell) => { const left = [...files]; const next = async () => { for (let f = left.shift(); f && goes(); f = left.shift()) { try { await (await fetch(new URL(`../${f[0]}`, import.meta.url))).arrayBuffer(); } catch { /* da henter rammen den selv */ } if (tell) tells((got += f[1]) / all); } }; await Promise.all(Array.from({ length: AT_ONCE }, next)); };
-  await gets(mine.kamp, true);
-  await gets(mine.bilde, false);
+  await gets(mine.kamp, goes, (size) => tells((got += size) / all));
+  await gets(mine.bilde, goes);
+}
+// Det begge stedene trenger, begynner å komme mens man leser forsiden. Den som skal til en venn, trenger det meste av det samme.
+export async function early(goes) {
+  const { gladiator, overlev } = await list();
+  const both = new Set(overlev.kamp.map(([f]) => f));
+  await gets(gladiator.kamp.filter(([f]) => both.has(f)), goes);
 }
 
 // Rammen begynner med en gang stedet er valgt. Hvem som spiller, får den vite i cast().
