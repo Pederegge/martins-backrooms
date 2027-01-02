@@ -104,7 +104,9 @@ export function litMaterial(from, common, extra = null, kin = null) {
   m.userData.glow = uniforms.uGlow.value;
   // spot og along er stedet og retningen på selve tingen. Samles flere i ett kall, følger de med ved siden av, se sammekall.js.
   m.onBeforeCompile = (shader) => {
+    const acts = Boolean(common.uFaceBrow); // ansiktet tegnes av mimikk.js
     Object.assign(shader.uniforms, uniforms);
+    if (acts) for (const k in common) if (k.startsWith('uFace')) shader.uniforms[k] = common[k];
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n#ifdef USE_BATCHING\nattribute vec3 spot, along;\n#else\n#define spot position\n#define along normal\n#endif\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform float uMine;\nuniform vec3 uNeck;\nattribute float head;\nattribute float arm;\nattribute float dott;\nvarying float vDott;\nvarying float vHead;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
       // Er hodet borte, samles alt i det i halsen, og den lukker seg.
@@ -237,12 +239,12 @@ export function litMaterial(from, common, extra = null, kin = null) {
           outgoingLight = mix(outgoingLight, vec3(0.75, 1.0, 0.95), smoothstep(0.22, 0.0, bit - uFade) * 0.95) + vec3(0.1, 0.2, 0.19) * uFade;
         }
         #include <opaque_fragment>`);
-    if (from.name === EYE && from.map) livingEye(shader);
-    if (from.name === FACE) livingMouth(shader);
+    if (from.name === EYE && from.map) livingEye(shader, acts);
+    if (from.name === FACE) livingMouth(shader, acts);
     if (kin) embody(shader, kin, common.body);
     extra?.(shader);
   };
-  m.customProgramCacheKey = () => `figur ${from.name === EYE && Boolean(from.map)} ${from.name === FACE} ${extra?.name ?? ''} ${kin ?? ''}`;
+  m.customProgramCacheKey = () => `figur ${from.name === EYE && Boolean(from.map)} ${from.name === FACE} ${(from.name === EYE || from.name === FACE) && Boolean(common.uFaceBrow)} ${extra?.name ?? ''} ${kin ?? ''}`;
   return m;
 }
 

@@ -20,7 +20,8 @@ import { HIGH, Ufo } from './ufo.js';
 import { Cuddle } from './kos.js';
 import { loadApes } from './ape.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
-import { apeFile } from '../monstre/valgt.js';
+import { faceOf } from '../monstre/liv.js';
+import { apeFile, chosenApe } from '../monstre/valgt.js';
 import { aim } from '../monstre/kropp.js';
 
 export const SEEN = 'chimps.intro-3'; // introen kan hoppes over når den er sett én gang. Får den nye scener, skal alle se dem
@@ -183,6 +184,7 @@ export class Intro extends Film {
     loadFigure(apeFile()).then((file) => {
       if (this.over) return;
       this.ape = new Figure(file, light, { own: true });
+      faceOf(this.ape, chosenApe());
       for (const m of this.ape.meshes) {
         m.visible = !m.name.startsWith('Stubb');
         m.material.transparent = true; // tegnes etter strålen, så den ikke drukner i lyset

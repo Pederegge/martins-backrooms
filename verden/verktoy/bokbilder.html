@@ -75,7 +75,7 @@ async function monster(kind) {
     return { root: k.root, turn: 0.25, top: 0.92 };
   }
   if (kind === 'kopi') {
-    const file = await loadFigure('./figurer/spiller-natt.glb');
+    const file = await loadFigure('./figurer/spiller-natt-2.glb');
     const group = new THREE.Group();
     const ape = new Chimp(file, lit(0.8), group, { x: 0, z: 0, heading: 0.35, extra: 'armer', legs: true, whole: true });
     for (let i = 0; i < 40; i++) ape.update(0.05, new THREE.Vector3(0, 0.7, 3), { look: new THREE.Vector3(0.4, 0.7, 3), hands: null, mood: 'happy' });

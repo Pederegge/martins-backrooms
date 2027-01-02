@@ -30,6 +30,7 @@
 - `strek.js`: tegneseriestilen på apen, med skygge i to trinn og mørk strek rundt. Gjelder figurer med `_STREK` på punktene.
 - `drakt.js`: draktene og hanskene fra butikken, malt på apen i skyggekoden. De følger kroppen fordi de regnes ut fra formen i hvilestilling, så alle apene kan bruke dem.
 - `liv.js`: øynene til apen, blunking, blikk og ører som rykker til.
+- `mimikk.js`: ansiktsuttrykkene. Hodet er bygget uten munn og bryn (`verktoy/lag_spiller.py`), og de tegnes her. Uttrykkene står i `LOOKS`, målene per ape i `FACES`, med `rest` for det som er eget når apen er i ro. Endres et hode, skriv ut målene på nytt med `MAAL=1 APE=<navn>` og bytt linja i `FACES`. En film uten egen klokke bruker `pose(figure, { fierce: 0.7, hurt: 0.3 })`.
 - `pels.js`: tykk pels i lag for figurer med `_PELS` på punktene. Den valgte apen har glatte flater og bruker den ikke.
 - `svommetak.js`: crawl og brysttak for apen når du spiller på skjerm.
 - `figur.js`: gir figurene lys og tåke fra rommet.
@@ -103,7 +104,7 @@ python3.13 lyder.py ../lyd
 
 `liten` kan byttes med `stor`, `kriger`, `kjempe`, `kryper`, `hornet` eller `spytter`. Alle slagene har samme skjelett og bevegelser.
 
-Apene man kan velge ved speilet, står i `valgt.js`. Hver av dem har `figurer/spiller-<navn>.glb` (bygget med `APE=<navn>`), `figurer/fange-<navn>.glb` og en rute i `figurer/aper-2.webp`. Endres kroppen i `lag_spiller.py`, må alle bygges på nytt, og filen må få nytt navn (`EDITION` i `valgt.js`). `kjennetegn.js` er teipen til Bo, armbåndene og plasteret til Kiki og beltet til Pip. Vennene Kiki, Bo og Pip kan bare velges til modusene. De står i `PALS`, og ansiktene lages av `verden/verktoy/venneaper.cjs`.
+Apene man kan velge ved speilet, står i `valgt.js`. Hver av dem har `figurer/spiller-<navn>.glb` (bygget med `APE=<navn>`, og den blå heter `valgt` og Kiki `kiki3`), `figurer/fange-<navn>.glb` og en rute i `figurer/aper-2.webp`. Endres kroppen i `lag_spiller.py`, må alle bygges på nytt, og filen må få nytt navn (`EDITION` i `valgt.js`). `kjennetegn.js` er teipen til Bo, armbåndene og plasteret til Kiki og beltet til Pip. Vennene Kiki, Bo og Pip kan bare velges til modusene. De står i `PALS`, og ansiktene lages av `verden/verktoy/venneaper.cjs`.
 
 `lag_monster.py`, `lag_monster2.py`, `lag_romvesen.py`, `lag_spiller.py`, `lag_aal.py`, `lag_bamse.py`, `lag_vakt.py`, `lag_titan.py` og `lag_blekksprut.py` bygger figurene fra bunnen av. Er en .blend-fil endret for hånd, skal bare `eksporter.py` kjøres, ellers forsvinner endringene.
 

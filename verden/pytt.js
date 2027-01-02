@@ -10,7 +10,8 @@ import { START } from './jungel.js';
 import { CELL } from './bane.js';
 import { solid } from './kosmos.js';
 import { Figure, loadFigure } from '../monstre/figur.js';
-import { apeFile } from '../monstre/valgt.js';
+import { faceOf } from '../monstre/liv.js';
+import { apeFile, chosenApe } from '../monstre/valgt.js';
 import { grow } from '../monstre/pels.js';
 
 const AHEAD = 0.72;        // så langt foran føttene ligger pytten
@@ -142,6 +143,7 @@ export class Puddle {
     loadFigure(apeFile()).then((file) => {
       if (this.gone) return;
       this.twin = new Figure(file, mirrored, { own: true });
+      faceOf(this.twin, chosenApe());
       for (const m of this.twin.meshes) { m.renderOrder = -2; m.visible = !m.name.startsWith('Stubb'); }
       grow(this.twin);
       this.twin.root.visible = false;
@@ -325,7 +327,7 @@ export class Puddle {
       bone.quaternion.copy(from.quaternion);
       bone.scale.copy(from.scale);
     }
-    for (const name of ['uBlink', 'uGaze']) twin.uniforms[name].value = mine.uniforms[name].value;
+    for (const name of ['uBlink', 'uGaze', ...Object.keys(mine.uniforms).filter((k) => k.startsWith('uFace') && k in twin.uniforms)]) twin.uniforms[name].value = mine.uniforms[name].value;
     // Hodet ser dit du ser, og nikker litt når det tygger.
     const { Hode } = mine.bones;
     if (!Hode) return;
