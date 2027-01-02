@@ -6,6 +6,7 @@ import { Shade, rich, shafts } from './dagslys.js';
 import { Bits } from './dyr.js';
 import { finish } from './hemmelig.js';
 import { BAGS, BENCH, BOWL, CAKE, DUCK, HOOD, JAR, JARS, MUG, PLACES, PLATES, SHAKERS, SHELF, SPOON, TABLE, TAP, TEA, TOAST, WATER, YOLK } from './kjokken.js';
+import { BIG, bigWindow, outside } from './kjempevindu.js';
 import { glazes } from './kjokkenflater.js';
 import { outdoors, prints, spotOf } from './kjokkentrykk.js';
 import { painted } from './maling.js';
@@ -13,11 +14,12 @@ import { Ants } from './maur.js';
 import { MOODS, Pile, falling, grit, gritMany, picture } from './ruinlys.js';
 import { sign } from './skilt.js';
 import { rollB as roll } from './smaatt.js';
+import { RICH } from './svake.js';
 import { rounded } from './treklosser.js';
 import { grounded } from './underskygge.js';
 
 const [X0, X1, Z0, Z1, TOP] = [1.5, 58.5, 3.6, 62, 36]; // rommet
-const PANE = [22, 46, 14, 31];                          // vinduet: z0, z1, y0, y1
+const PANE = RICH ? BIG : [22, 46, 14, 31];             // vinduet: z0, z1, y0, y1
 const TRAIL = [[36.2, 47.3], [38.4, 46.9], [41, 47.6], [42.2, 50], [41.6, 53.2], [39.4, 54.6], [37.7, 53], [37.3, 50.6], [35.7, 49]]; // maurene på bordet
 
 const M = () => new THREE.Matrix4();
@@ -115,9 +117,12 @@ export async function build(bane, renderer) {
   // Veggen med vinduet er delt i fire, så sola kommer gjennom hullet.
   const [wz0, wz1, wy0, wy1] = PANE;
   const west = (z0, z1, y0, y1) => wall.quad([X0, y0, z1], [X0, y0, z0], [X0, y1, z0], [X0, y1, z1], [1, 1, 1], [[z1 / 11, y0 / 11], [z0 / 11, y0 / 11], [z0 / 11, y1 / 11], [z1 / 11, y1 / 11]]);
-  west(Z0, wz0, 0, TOP); west(wz1, Z1, 0, TOP); west(wz0, wz1, 0, wy0); west(wz0, wz1, wy1, TOP);
-  for (const [y, z, h, d] of [[wy0, 34, 0.8, 26], [wy1, 34, 0.8, 26], [22.5, wz0, 17.8, 0.8], [22.5, wz1, 17.8, 0.8], [22.5, 34, 17, 0.45], [22.5, 34, 0.45, 24]]) soft(gloss, [X0, y, z], [1.1, h, d], white);
-  soft(gloss, [X0 + 0.8, wy0 - 0.2, 34], [2.6, 0.5, 27], white, { round: 0.2 });
+  if (RICH) bigWindow({ wall, gloss, matt, wood, soft, at, x: X0, walls: [Z0, Z1, TOP], tints: { white, oak, gold } });
+  else {
+    west(Z0, wz0, 0, TOP); west(wz1, Z1, 0, TOP); west(wz0, wz1, 0, wy0); west(wz0, wz1, wy1, TOP);
+    for (const [y, z, h, d] of [[wy0, 34, 0.8, 26], [wy1, 34, 0.8, 26], [22.5, wz0, 17.8, 0.8], [22.5, wz1, 17.8, 0.8], [22.5, 34, 17, 0.45], [22.5, 34, 0.45, 24]]) soft(gloss, [X0, y, z], [1.1, h, d], white);
+    soft(gloss, [X0 + 0.8, wy0 - 0.2, 34], [2.6, 0.5, 27], white, { round: 0.2 });
+  }
   for (const [x, z, w, d] of [[30, Z0 + 0.15, 57, 0.4], [X1 - 0.15, 33, 0.4, 59], [X0 + 0.15, 33, 0.4, 59], [30, Z1 - 0.15, 57, 0.4]]) { soft(gloss, [x, 1.1, z], [w, 2.2, d], white); soft(gloss, [x, TOP - 0.5, z], [w + 0.4, 1, d + 0.4], white, { round: 0.3 }); }
   matt.quad([X0, TOP, Z0], [X1, TOP, Z0], [X1, TOP, Z1], [X0, TOP, Z1], [0.92, 0.88, 0.8]);
   // Hvite fliser bak benken, opp til hylla.
@@ -128,9 +133,9 @@ export async function build(bane, renderer) {
   }
   soft(wood, [30, SHELF - 1.25, Z0 + 0.2], [57, 0.3, 0.4], oak);
   // Gardinene henger i folder på hver side.
-  for (const z of [wz0 - 1.2, wz1 + 1.2]) for (let i = 0; i < 7; i++) matt.add(new THREE.CylinderGeometry(0.42, 0.55, 19, 12), at(X0 + 1.5 + 0.25 * (i % 2), 21.8, z + (i - 3) * 0.62), i % 2 ? [0.95, 0.52, 0.3] : [1, 0.62, 0.36]);
-  wood.tube([X0 + 1.6, 31.6, 18], [X0 + 1.6, 31.6, 50], 0.28, oak);
-  for (const z of [18, 50]) gloss.add(new THREE.SphereGeometry(0.5, 16, 12), at(X0 + 1.6, 31.6, z), gold);
+  if (!RICH) for (const z of [wz0 - 1.2, wz1 + 1.2]) for (let i = 0; i < 7; i++) matt.add(new THREE.CylinderGeometry(0.42, 0.55, 19, 12), at(X0 + 1.5 + 0.25 * (i % 2), 21.8, z + (i - 3) * 0.62), i % 2 ? [0.95, 0.52, 0.3] : [1, 0.62, 0.36]);
+  if (!RICH) wood.tube([X0 + 1.6, 31.6, 18], [X0 + 1.6, 31.6, 50], 0.28, oak);
+  if (!RICH) for (const z of [18, 50]) gloss.add(new THREE.SphereGeometry(0.5, 16, 12), at(X0 + 1.6, 31.6, z), gold);
 
   // Et skap eller en skuff: en ramme med et felt inni, og en knott.
   const front = (x, y, z, w, h, knob) => {
@@ -392,7 +397,7 @@ export async function build(bane, renderer) {
     for (const k of [-1, 1]) { gloss.add(new THREE.SphereGeometry(0.34, 14, 10), at(s.x + k * 3, s.y + 0.15, s.z), red); matt.rod([s.x + k * 2.6, s.y + 0.2, s.z], [s.x + k * 2.6, TOP, s.z], 0.05, white, 5); }
   }
   // Hagen utenfor vinduet.
-  const garden = new THREE.Mesh(new THREE.PlaneGeometry(90, 45).rotateY(Math.PI / 2).translate(-14, 22, 34), new THREE.MeshBasicMaterial({ map: outdoors() }));
+  const garden = RICH ? outside() : new THREE.Mesh(new THREE.PlaneGeometry(90, 45).rotateY(Math.PI / 2).translate(-14, 22, 34), new THREE.MeshBasicMaterial({ map: outdoors() }));
   // Kjøleskapet i øst, med magneter og en tegning. Klokka henger ved siden av.
   soft(gloss, [55.8, 9.6, 34], [5.4, 18.8, 15], [0.9, 0.84, 0.68], { round: 0.9 });
   soft(gloss, [55.8, 23.7, 34], [5.4, 9, 15], [0.9, 0.84, 0.68], { round: 0.9 });
