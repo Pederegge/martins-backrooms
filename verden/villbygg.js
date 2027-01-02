@@ -24,6 +24,7 @@ import { buildTop } from './toppbygg.js';
 import { shared } from './flater.js';
 import { RICH } from './svake.js';
 import { jungleGrass } from './jungelgress.js';
+import { footing } from './jungelbunn.js';
 import { beams, garlands } from './jungelheng.js';
 import { Thicket, buildTown, crown } from './lyktebyen.js';
 import { Around, Rests, parted } from './naert.js';
@@ -772,6 +773,7 @@ export async function build(bane, renderer) {
     leaf: leafy(leaves, { bright: 1.6, more: leafier }),
   };
   mats.rock = rich(grit(cliff, { pale: 0.25, bright: 1.35, side: THREE.FrontSide }), { relief: 0.12, worn: 0.35, more: jungly({ creep: 0.12, cap: 0.9, wet: true }) });
+  if (RICH) mats.root = rich(grit(bark, { pale: 0.25, bright: 3.6, side: THREE.FrontSide }), { relief: 0.05, worn: 0.6, more: jungly({ creep: 0.02, sparse: 0.07 }) });
   const chunks = new Chunks();
   posts.length = boards.length = 0;
   const { of } = chunks;
@@ -808,7 +810,7 @@ export async function build(bane, renderer) {
   const ferd = bane.race ? buildFerd(chunks) : null; // soppene langs veiene i trærne
   const town = buildTown(chunks, bane.race);
   await breathe();
-  if (RICH) garlands(chunks);
+  if (RICH) { garlands(chunks); footing(chunks); }
   const meshes = chunks.meshes(mats);
   await breathe();
   const palms = [palmBark.mesh(mats.bark), fronds.mesh(cards(palm, { sway: 1, pale: 0.05, bright: 2.1 }))];

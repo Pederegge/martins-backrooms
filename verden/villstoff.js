@@ -1,4 +1,5 @@
 // Materialene i den store jungelen: bakken, vannet i lagunen, soppene, plantene rundt deg og alt som lyser om natten.
+import { RICH } from './svake.js';
 import * as THREE from 'three';
 import { SHADE, shading } from './dagslys.js';
 import { PUSH, shared } from './flater.js';
@@ -40,13 +41,24 @@ export function soil({ grass, litter, sand }) {
         grass = mix(grass, mix(vec3(0.05, 0.12, 0.02), vec3(0.24, 0.36, 0.05), texture2D(uNoise, p * 1.3).r), cushion * 0.8);
         vec3 litter = mix(earth, leaf.rgb * vec3(0.95, 0.88, 0.7), smoothstep(0.35, 0.7, leaf.a));
         vec3 trod = mix(earth * 1.7 + 0.03, leaf.rgb, smoothstep(0.6, 0.9, leaf.a) * 0.4);
+        ${RICH ? `// Jorda på stiene: små humper, grus som stikker opp, og mørkt inn under gresset i kanten.
+        float soiled = worn * (1.0 - sandy) * uRich, close = smoothstep(14.0, 5.0, distance(vP, cameraPosition));
+        float h0 = texture2D(uNoise, p * 0.47).b, hx = texture2D(uNoise, (p + vec2(0.14, 0.0)) * 0.47).b, hz = texture2D(uNoise, (p + vec2(0.0, 0.14)) * 0.47).b;
+        vec2 cell_ = floor(p * 8.0), luck = fract(sin(vec2(dot(cell_, vec2(127.1, 311.7)), dot(cell_, vec2(269.5, 183.3)))) * 437.585);
+        vec2 off_ = (fract(p * 8.0) - 0.3 - 0.4 * luck) * vec2(1.0, 0.75 + 0.6 * luck.x);
+        float wide_ = 0.08 + 0.2 * fract(luck.y * 7.3), stone_ = step(0.66, fract(luck.x * 5.7)) * close * smoothstep(wide_, wide_ * 0.75, length(off_)); // små steiner i jorda
+        vec3 lumpy = vec3(h0 - hx, 0.0, h0 - hz) * 2.6 + vec3(off_.x, 0.0, off_.y) / wide_ * 0.75 * stone_;
+        trod *= mix(1.0, 0.62 + 0.75 * h0, uRich);
+        trod = mix(trod, vec3(0.27, 0.225, 0.175) * (0.6 + 0.8 * luck.y), stone_ * 0.85 * uRich);
+        trod *= 1.0 - 0.4 * uRich * smoothstep(0.95, 0.4, worn);` : ''}
         vec3 beach = texture2D(uSand, p * 0.23).rgb * vec3(1.55, 1.5, 1.35);
         vec3 c = mix(mix(mix(grass, litter, bare), trod, worn), beach, sandy);
         // Våt og mørk der vannet når opp, og bølgende lys på bunnen.
         float wet = smoothstep(0.16, 0.02, vP.y + (small.b - 0.5) * 0.1) * sandy;
         c *= mix(1.0, 0.5, wet);
         float grey = dot(c, vec3(0.35, 0.5, 0.15));
-        n = rough(uSand, p * 0.23, greyOf(texture2D(uSand, p * 0.23).rgb), vP, n, 0.03 * sandy + 0.0001);
+        n = rough(uSand, p * 0.23, greyOf(texture2D(uSand, p * 0.23).rgb), vP, n, 0.03 * sandy${RICH ? ' + 0.03 * soiled' : ''} + 0.0001);
+        ${RICH ? 'n = normalize(n + lumpy * soiled);' : ''}
         float open = mix(0.12, 1.0, reaches(vP, flat_)) * fleck(uNoise, vP, land.b);
         vec3 light = (uSoft * (0.72 + 0.4 * n.y) + uSunny * vec3(0.03, 0.045, 0.012)) * mix(0.42, 1.0, land.g) + uSunny * max(dot(n, uWay), 0.0) * open;
         if (vP.y < -0.05) {
