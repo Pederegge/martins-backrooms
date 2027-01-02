@@ -19,7 +19,7 @@ export function buildShip(parts, bane, set) {
       for (const [vertical, into] of [[true, 1], [true, -1], [false, 1], [false, -1]]) {
         const [cx, cy] = vertical ? [into > 0 ? x : x - 1, y] : [x, into > 0 ? y : y - 1];
         // Hemmelige vegger får ingen ribber.
-        if (bane.airy?.(cx, cy) || bane.floorAt(cx, cy) !== SHIP || bane.edge(vertical, x, y) % 2 !== 1 || (vertical ? y : x) % SPAN) continue;
+        if (bane.airy?.(cx, cy) || (!vertical && into < 0 && bane.glazed?.(x, y)) || bane.floorAt(cx, cy) !== SHIP || bane.edge(vertical, x, y) % 2 !== 1 || (vertical ? y : x) % SPAN) continue;
         rib(parts, bane, vertical, x, y, into, [cx, cy]);
       }
     }
@@ -55,7 +55,7 @@ function rib(parts, bane, vertical, x, y, into, cell) {
   const line = (vertical ? x : y) * CELL + into * 0.06;
   const middle = ((vertical ? y : x) + 0.5) * CELL;
   const wide = 0.15;
-  const curve = bane.airy?.(...cell) ? CURVE.slice(0, 5) : CURVE; // er det åpent over veggen, slutter ribba der, se jaktvei.js
+  const curve = bane.airy?.(...cell) || bane.tallRoom?.(...cell) ? CURVE.slice(0, 5) : CURVE; // er det åpent over veggen, slutter ribba der, se jaktvei.js
   const at = (side, out, h) => (vertical ? [line + into * out, h, middle + side] : [middle + side, h, line + into * out]);
   const turn = (side, out, up = 0) => (vertical ? [into * out, up, side] : [side, up, into * out]);
   // Tre flater: venstre side, forkant og høyre side.

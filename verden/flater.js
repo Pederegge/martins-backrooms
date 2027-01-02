@@ -1,6 +1,7 @@
 // Utseendet på alt i verdenen: vegger, vann, ild, røyk og lamper.
 // Lyset ligger ferdig i hvert hjørne av hver flate (se lys.js), så skjermkortet har lite å regne på.
 import * as THREE from 'three';
+import { RICH } from './svake.js';
 import { HEIGHT, SIZE, CELL } from './bane.js';
 
 const WORLD = SIZE * CELL;
@@ -66,7 +67,7 @@ export const shared = {
   uPunch: { value: 0 },                     // hvor mye mørkere det blir mellom lampene
   uToneLow: { value: new THREE.Vector3() }, // det mørke og det lyse i bildet på banene ute, i tillegg til 1
   uToneHigh: { value: new THREE.Vector3() },
-  uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
+  uHouses: { value: Array.from({ length: RICH ? 10 : 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
 };
 
 // Mykt støybilde uten skjøter. Brukes til skitt, bølger, flammer og røyk.
@@ -297,7 +298,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       #endif
       #if PAINT > 0
         varying vec3 vPaint;
-        uniform vec4 uHouses[8]; // midten og halve bredden
+        uniform vec4 uHouses[${RICH ? 10 : 8}]; // midten og halve bredden
       #endif
       #ifdef DUNES
         uniform sampler2D uTracks; uniform vec3 uTracksAt, uBowls[8]; uniform vec4 uSpots[2];
@@ -374,7 +375,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           vec2 at = (floor((vWorld.xz - 0.4 * normalize(n + vec3(1e-9)).xz * sign(dot(n, cameraPosition - vWorld))) / 2.0) + 0.5) * 2.0; // hele ruta får samme farge
           float best = 1e6;
           int k = 0;
-          for (int i = 0; i < 8; i++) {
+          for (int i = 0; i < ${RICH ? 10 : 8}; i++) {
             float d = length(max(abs(at - uHouses[i].xy) - uHouses[i].zw, 0.0));
             if (d < best) { best = d; k = i - (i / 4) * 4; }
           }

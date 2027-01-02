@@ -28,6 +28,7 @@ import { isMade, madeRooms } from './gulerom.js';
 import { overhead } from './labyrintformer.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 import { sealed } from './laaser.js';
+import { TOWER } from './kjempehus.js';
 import { clamp } from './smaatt.js';
 
 const THICK = 0.1;      // halve tykkelsen på veggene inne i rommet
@@ -648,6 +649,8 @@ export async function buildWorld(bane, renderer, behind = false) {
   const fittings = bane.fittings ? await buildFittings(bane, light, renderer) : null;
   if (fittings) group.add(fittings.group);
   if (bane.dressed) group.add(...await bane.dressed.build({ parts: new Parts(light, 99), into: parts, set, renderer })); // se gangrom.js
+  const above = RICH && bane.above ? bane.above() : [];
+  if (above.length) group.add(...above); // det store som henger over banen, se kopihall.js og duelltak.js
   if (RICH && bane.things.some((t) => t.gate)) group.add(...lobbyForms(parts)); // buene og takvinduene i lobbyen
   if (arena) [set.crowd, set.monuments] = await Promise.all([loadCrowd(), loadMonuments()]);
   if (arena) group.add(...arena.build(parts, set, flames));
@@ -765,6 +768,7 @@ export async function buildWorld(bane, renderer, behind = false) {
       set.water.depthWrite = !bane.sea; // ellers kutter havflaten skinnet fra ålen og manetene i en rett strek
       const houses = bane.things.filter((t) => t.type === 'hus');
       look.shared.uHouses.value.forEach((v, i) => (houses[i] ? v.set((houses[i].x + houses[i].w / 2) * CELL, (houses[i].y + houses[i].h / 2) * CELL, houses[i].w * CELL / 2, houses[i].h * CELL / 2) : v.set(-1000, -1000, 0, 0)));
+      if (RICH && bane.key === 'bum') look.shared.uHouses.value[9].set(TOWER.x, TOWER.z, TOWER.half, TOWER.half); // kjempehuset er rødt
     },
     // Klokka på himmelen begynner forfra.
     morning() { sun.reset(); },
@@ -773,7 +777,7 @@ export async function buildWorld(bane, renderer, behind = false) {
       if (!safe) arena?.update(delta, head);
       sun.update(safe ? 0 : delta); // lyset er pause for sola også
       shine?.update(sun.low);
-      if (head) look.shared.uHead.value.copy(head);
+      if (head) { look.shared.uHead.value.copy(head); for (const m of above) m.userData.hall?.(head); }
       if (head) fittings?.update(time, delta, head);
       if (head) watchers.update(delta, head, 1 - dim, sun.night);
       if (head) motes.update(delta, head, sun.night, !safe && dim < 0.5 && power.level > 0.3);

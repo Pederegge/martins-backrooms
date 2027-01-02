@@ -15,8 +15,9 @@ const DOOR = 2.2;                             // hvor høy døråpningen ser ut
 
 // Et hus med rom inni, eller et spøkelseshus man går rett gjennom, halvveis nede i bakken.
 export class House {
-  constructor(parts, bane, t, number, panes) {
+  constructor(parts, bane, t, number, panes, own) {
     Object.assign(this, { parts, bane, t, number, panes });
+    if (own) { this.set(own); this.build(); return; } // kjempehuset setter målene selv, se kjempehus.js
     this.ghost = !bane.floorAt(t.x, t.y) || bane.outdoorsAt(t.x, t.y);
     const [w, d] = [t.w * CELL, t.h * CELL];
     const [cx, cz] = [t.x * CELL + w / 2, t.y * CELL + d / 2];

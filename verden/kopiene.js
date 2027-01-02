@@ -25,6 +25,8 @@ import { Hunter, CHOICES } from '../monstre/jeger.js';
 import { Voice } from '../monstre/stemme.js';
 import { keepApart } from '../monstre/avstand.js';
 import { shuffled } from './smaatt.js';
+import { RICH } from './svake.js';
+import { cloneHall } from './kopihall.js';
 import { Grapple } from './brytetak.js';
 import { Blackout } from './kopimorke.js';
 import { CopyClock } from './kopiklokke.js';
@@ -34,6 +36,7 @@ import { HandMarks, along, trail } from './haandmerker.js';
 import { route } from './etterlatt.js';
 import { BoFilm } from './gjensyn.js';
 
+const HALLS = [[1, 17, 8, 7, 3], [22, 5, 8, 9, 3], [11, 3, 9, 6, 3]]; // de tre rommene med kopier: ruter, og etasjer med tanker
 const GATE = { x: 16, y: 21 };
 const START = { x: 16, y: 27, turn: 0 };
 // Rommene. cells er rutene apene sitter i, face er veien de ser, og door er strekene som er stengt til rommet før er løst.
@@ -122,7 +125,11 @@ export async function map() {
   bane.settings = { ...bane.settings, darkness: 0.1, fog: 0.14, fogColour: 'bla', music: 'romskip', surprises: 1, danger: 0 };
   // Foran cellene, i dørene og ved porten står det ingenting.
   const front = ROOMS.flatMap(({ cells, face }) => cells.flatMap(([x, y]) => (face === 's' ? [[x, y], [x - 1, y], [x + 1, y], [x, y + 1], [x - 1, y + 1], [x + 1, y + 1]] : [[x, y], [x, y - 1], [x, y + 1], [x - 1, y], [x - 1, y - 1], [x - 1, y + 1]])));
-  dressShip(bane, { keep: [...front, [19, 19], [19, 18], [18, 19], [17, 18], [17, 19], [16, 18], [16, 19] /* låsene på dørene */, ...inside(3, 3, 6, 7), ...inside(9, 5, 4, 3), ...NOOKS, [16, 13], [16, 14], [16, 15], [16, 16], [16, 17], [16, 9], [25, 14], [26, 14], [3, 23], [3, 24], [3, 25], [GATE.x, GATE.y], [15, 27], [17, 27]], watched: 0.85 });
+  // To av rommene er høye, med tanker i etasjer over deg. Der er det ingen bjelker i taket.
+  const tall = (x, y) => RICH && HALLS.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h);
+  bane.tallRoom = tall;
+  bane.above = () => HALLS.flatMap(([x, y, w, h, floors]) => cloneHall({ x0: x * CELL, x1: (x + w) * CELL, z0: y * CELL, z1: (y + h) * CELL, floors }));
+  dressShip(bane, { open: tall, keep: [...front, [19, 19], [19, 18], [18, 19], [17, 18], [17, 19], [16, 18], [16, 19] /* låsene på dørene */, ...inside(3, 3, 6, 7), ...inside(9, 5, 4, 3), ...NOOKS, [16, 13], [16, 14], [16, 15], [16, 16], [16, 17], [16, 9], [25, 14], [26, 14], [3, 23], [3, 24], [3, 25], [GATE.x, GATE.y], [15, 27], [17, 27]], watched: 0.85 });
   bane.furniture.add([-1.18, 1.18].map((s) => ({ x: (GATE.x + 0.5) * CELL + s, z: (GATE.y + 0.5) * CELL, turn: 0, wide: 0.13, deep: 0.13, high: 3, slim: true }))); // stolpene rundt porten, se bar()
   bane.chapter = (quest) => new Copies(quest);
   return bane;

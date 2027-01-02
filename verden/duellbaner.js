@@ -11,6 +11,7 @@ import { legsOf, swings } from './duelltau.js';
 import { halls } from './ganger.js';
 import { Furniture } from './moebler.js';
 import { sameJson } from './samme.js';
+import { RICH } from './svake.js';
 import { between, pick } from './smaatt.js';
 
 const at = ([x, y]) => ({ x: (x + 0.5) * CELL, z: (y + 0.5) * CELL });
@@ -430,6 +431,7 @@ export async function build(which, { onward = false } = {}) {
     bane.filled = true; // gresset fortsetter helt bort til åsene
     bane.extra = () => buildVillage(bane);
   }
+  if (RICH && ['betong', 'bunker'].includes(key)) { const { vault } = await import('./duelltak.js'); bane.above = vault; }
   const covers = g.dressed ? coverBoxes((x, z) => stage(x, z)) : [];
   if (g.from === 'arena') (await import('./arena.js')).furnishArena(bane);
   const clear = ([x, y]) => ![[0, 0], [-1, 0], [0, -1], [-1, -1]].some(([a, b]) => up.ramped.has(cellIndex(Math.floor(x + 0.01) + a, Math.floor(y + 0.01) + b))) && !up.posts.some((p) => Math.hypot(p.x - x * CELL, p.z - y * CELL) < 0.85);
