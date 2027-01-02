@@ -1,4 +1,4 @@
-// Ansiktsuttrykkene til apene. Hodet er bygget uten munn og bryn (BLANK=1 i verktoy/lag_spiller.py), og begge deler tegnes her.
+// Ansiktsuttrykkene til apene. Hodet er bygget uten munn og bryn (verktoy/lag_spiller.py), og begge deler tegnes her.
 // Slik har apen bare én munn, og streken er like skarp uansett hvor nær du er. I ro ser ansiktet ut som det Peder valgte.
 // Vil du ha et uttrykk: sett alive.mood til et navn i LOOKS, eller alive.mix til en blanding, for eksempel { fierce: 0.7, pain: 0.3 }.
 // I en film der klokka kan gå begge veier: pose(figure, blanding), som setter ansiktet rett dit uten å gli.

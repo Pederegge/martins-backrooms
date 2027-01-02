@@ -500,8 +500,8 @@ def lip(p):
     return WAY['mouth'][0] + WAY['mouth'][1] * p[:, 0] ** 2 + WAY['skew'] * p[:, 0] + WAY['smirk'] * np.maximum(p[:, 0], 0) ** 2
 
 
-# Med BLANK=1 bygges hodet uten munn, bryn og den mørke kanten rundt øynene. MAAL=1 skriver bare ut tallene. Da tegner spillet dem selv, se monstre/mimikk.js, og tallene det trenger, skrives ut til slutt.
-BLANK = bool(os.environ.get('BLANK'))
+# Hodet bygges uten munn, bryn og den mørke kanten rundt øynene. Med MALT=1 males de på, som før. MAAL=1 skriver bare ut tallene. Da tegner spillet dem selv, se monstre/mimikk.js, og tallene det trenger, skrives ut til slutt.
+BLANK = not os.environ.get('MALT')
 
 
 def smile(p):
