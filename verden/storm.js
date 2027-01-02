@@ -23,6 +23,8 @@ import { LAMP, Pile, Puffs, air, setMood } from './ruinlys.js';
 import { Drench } from './blekkvann.js';
 import { Lightning } from './uvaer.js';
 import { Gale } from './blaast.js';
+import { halos } from './skyvegg.js';
+import { RICH } from './svake.js';
 import { pillar } from './strom.js';
 import { HOLE, LEVEL, SOOTHE, boat, heightAt, hull, wet, wild } from './sjo.js';
 import { Breaker } from './brott.js';
@@ -220,6 +222,7 @@ export class Ride {
     this.group.add(this.spray.mesh);
     this.gale = new Gale(this.group, this.sound, this.spray);
     this.bolts = new Lightning(this.group, this.sound);
+    if (RICH) this.group.add(this.halos = halos());
     this.breaker = new Breaker(shared.uNoise);
     this.group.add(this.breaker.group);
     this.near = game.camera.far;
@@ -1357,6 +1360,7 @@ export class Ride {
     this.high = this.y;
     game.carried = this.stage === 'start' || this.stage === 'om bord' ? 0 : clamp(Math.max(Math.abs(this.turn) * 0.6, smooth(lift, 1, 6), Math.abs(this.knock ?? 0), on ? 0.8 : 0), 0, 1);
     v.set(LANTERN[0], LANTERN[1] + 0.2, LANTERN[2]).applyMatrix4(model.body.matrixWorld).toArray(this.lantern.at);
+    this.halos?.userData.follow(this.lantern.at, this.kraken.root.visible && this.attack?.up > 0.3 && !this.dead ? this.kraken : null, this.time);
   }
 
   // Båten går ned. Du mister et liv, og prøver stormen en gang til. Bazookaen beholder du, og armene du har skutt av, er borte.

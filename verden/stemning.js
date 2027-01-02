@@ -46,6 +46,7 @@ export class Atmosphere {
     if (PART && bane.floor) this.dress(recipe);
     recipe.extra?.({ bane, world, group: this.group, roll: this.roll, part: PART, parts: this.parts });
     world.group.add(this.group);
+    if (RICH && ['bossjakt', 'gladiator'].includes(bane.key)) import('./maaner.js').then(({ omens }) => this.parts.push(omens(this)));
   }
 
   reset() {
@@ -63,7 +64,7 @@ export class Atmosphere {
     this.update(0, this.game.head);
   }
 
-  zoneAt(head) { return this.recipe.zones?.find((z) => z.on(this.bane, head)) ?? this.recipe; }
+  zoneAt(head) { return this.omen ?? this.recipe.zones?.find((z) => z.on(this.bane, head)) ?? this.recipe; }
 
   // Lyset, disen og fargene glir over på et par sekunder når du går fra en del av banen til en annen.
   blend(delta, head) {

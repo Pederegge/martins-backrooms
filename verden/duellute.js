@@ -6,6 +6,7 @@ import * as look from './flater.js';
 import { Terrain } from './terreng.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 import { Puffs, picture } from './ruinlys.js';
+import { RICH } from './svake.js';
 
 const WALL = 0.34;   // så tykke er murene på øya
 const OPEN = 1.5;    // øynene må være under dette for at tak og dekk over deg ikke skal bli gulv
@@ -98,6 +99,7 @@ async function city() {
       const world = await land.build(renderer);
       world.sea.mesh.removeFromParent(); // stranden er bak muren, og sjøen ville ellers ligget som et lokk over kanalen
       world.group.add(...buildWalls(world.mats, earth));
+      if (RICH) world.group.add((await import('./banemerker.js')).fallen());
       portal(bane, world.group);
       return world;
     },
@@ -120,7 +122,9 @@ async function jungle({ range }) {
     posts: [...all.trunks.map((t) => post({ ...t, top: t.top + (t.log ? earthAt(t.x, t.z) : 0) })), ...rootsIn(all), ...all.stubs.map((t) => post({ ...t, top: earthAt(t.x, t.z) + t.high }))],
     async build(renderer, bane) {
       await Promise.all([loadJungle(renderer), picture('sand', { renderer })]);
+      if (RICH && all.stubs.length) all.head = await import('./banemerker.js');
       const jungle = new Jungle(all);
+      if (RICH && range) { const { fair } = await import('./tivoli.js'); fair(jungle); } // kveldstivoliet på skytebanen og i mesterskapet
       // Himmelen er laget for filmene, som ser lenger enn spillet gjør. Den er like fin når den er nærmere.
       const sky = jungle.group.children.find((m) => m.geometry.type === 'SphereGeometry' && m.geometry.parameters.radius > 200);
       sky?.geometry.translate(-31, 0, -35).scale(SKY / 260, SKY / 260, SKY / 260).translate(31, 0, 35);

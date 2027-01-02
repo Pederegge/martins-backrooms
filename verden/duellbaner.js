@@ -29,6 +29,7 @@ const CHOSEN = 'chimps.duellbane';
 // lofts: dekk man kan gå både oppå og under { rects: [[x, y, w, h]], ramps: [[x, y, veien opp]] }. En rampe er to ruter lang, og stedet er der den begynner. Se duellhoyder.js.
 // Et våpen eller en ammokasse med et tredje tall ligger oppe på loftet.
 // start og home er der du kommer inn og portalen hjem, sign er skiltet. lamps kommer i tillegg til dem som er der fra før.
+const TANKS = [[13, 18, 7, 7], [22, 7, 7, 7]]; // de to høye hallene i COPY LAB
 const GROUNDS = {
   betong: {
     name: 'BUNKER', from: 'martins-kart', style: 3, keep: (x, y) => x >= 15 && y <= 14,
@@ -422,7 +423,8 @@ export async function build(which, { onward = false } = {}) {
   const busy = [g.start, g.home, ...Object.values(g.pickups).flat(), ...g.doors, ...g.places, ...g.golden, ...decks.flatMap((d) => d.ramps), ...[...up.ramped, ...up.list.flatMap((l) => [...l.cells])].map((i) => [i % SIZE, Math.floor(i / SIZE)])];
   if (g.ship) {
     const { dressShip } = await import('./innredning.js');
-    dressShip(bane, { keep: [...busy, ...decks.flatMap((d) => Array.from({ length: d.w * d.h }, (_, i) => [d.x + i % d.w, d.y + Math.floor(i / d.w)]))], watched: 0 });
+    if (RICH) bane.tallRoom = key === 'romskip' ? (await import('./banemerker.js')).underGlass : (x, y) => TANKS.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h);
+    dressShip(bane, { open: bane.tallRoom, keep: [...busy, ...decks.flatMap((d) => Array.from({ length: d.w * d.h }, (_, i) => [d.x + i % d.w, d.y + Math.floor(i / d.w)]))], watched: 0 });
     for (const w of bane.fittings.windows) w.view = 0; // ingen som banker på ruta mens du spiller
   }
   if (g.dressed) {
@@ -431,6 +433,9 @@ export async function build(which, { onward = false } = {}) {
     bane.filled = true; // gresset fortsetter helt bort til åsene
     bane.extra = () => buildVillage(bane);
   }
+  if (RICH && key === 'gule') { const { crown } = await import('./banemerker.js'); bane.above = () => [crown()]; bane.tallRoom = () => true; }
+  if (RICH && key === 'romskip') { const { glassRoof } = await import('./banemerker.js'); bane.above = () => [glassRoof()]; }
+  if (RICH && key === 'kopiene') { const { cloneHall } = await import('./kopihall.js'); bane.above = () => TANKS.flatMap(([x, y, w, h]) => cloneHall({ x0: x * CELL, x1: (x + w) * CELL, z0: y * CELL, z1: (y + h) * CELL })); }
   if (RICH && ['betong', 'bunker'].includes(key)) { const { vault } = await import('./duelltak.js'); bane.above = vault; bane.tallRoom = (x) => x > 14; }
   const covers = g.dressed ? coverBoxes((x, z) => stage(x, z)) : [];
   if (g.from === 'arena') (await import('./arena.js')).furnishArena(bane);

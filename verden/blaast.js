@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { wash } from './baat.js';
 import { FOAM, SWELL } from './bolger.js';
 import { shared } from './flater.js';
+import { RICH } from './svake.js';
+import { CloudWall } from './skyvegg.js';
 import { DUSTY, air, falling } from './ruinlys.js';
 import { LEVEL, SOOTHE, blow, boat as calm, heightAt, wild } from './sjo.js';
 
@@ -126,6 +128,7 @@ export class Gale {
     this.drift = drift(150);
     this.spouts = spouts();
     group.add(this.drift, this.spouts);
+    if (RICH) this.wall = new CloudWall(group);
   }
 
   // much er hvor langt ut i uværet du er, p hvor ille det er, still når alt legger seg, og boat er båten.
@@ -150,6 +153,7 @@ export class Gale {
     const { uAt } = this.spouts.material.uniforms;
     SPOUTS.forEach(([x, z], i) => uAt.value[i].set(boat.x + x + 24 * Math.sin(t * 0.05 + i * 2), boat.z + z));
     set(this.spouts, smooth(p, 0, 0.12) * much * calm);
+    this.wall?.update(delta, air.uRainy.value, this.blown);
     this.deck(delta);
     this.noise(much, hard, boat);
     if (!out || !much) return;

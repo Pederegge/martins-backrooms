@@ -315,7 +315,7 @@ const chunk = (z) => Math.min(4, Math.max(0, Math.floor(z / 31)));
 export async function build(bane, renderer) {
   const rest = () => new Promise((done) => setTimeout(done));
   const names = ['puss', 'betong', 'grus', 'asfalt', 'rust'].flatMap((n) => [`by-${n}`, `by-${n}-r`]);
-  const foam = loadFoam(renderer);
+  const foam = loadFoam(renderer), wall = RICH ? import('./skyvegg.js').then((m) => m.loadWall()).catch((error) => console.error(error)) : null; // skyene i stormen
   const leaves = picture('jungel-blader', { repeat: false, renderer });
   const props = loadThings(renderer);
   const beasts = loadBeasts();
@@ -453,7 +453,7 @@ export async function build(bane, renderer) {
   };
 
   for (const t of bane.things) if (t.type === 'portal') group.add(standing([(t.x + 0.5) * CELL, bane.topAt((t.x + 0.5) * CELL, (t.y + 0.5) * CELL), (t.y + 0.5) * CELL], LAMP_COLOURS[t.colour].rgb.map((c) => c * 0.4), t.to));
-  await foam;
+  await Promise.all([foam, wall]);
   const sky = skyDome(shared.uNoise);
   const sea = new Sea(shared.uNoise, { depth: '(11.4 - vP.z) * 0.17', shore: 1, ends: 30 });
   group.add(sea.mesh);

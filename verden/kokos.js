@@ -11,7 +11,8 @@ import { COCONUTS as C } from './lett.js';
 import { rules } from './nivaa.js';
 import { NutSight, landing } from './nottesikte.js';
 import { beat, giveBack, recordOf, setAside } from './moduser.js';
-import { MOODS, Pile, falling, grit, picture } from './ruinlys.js';
+import { DUSTY, MOODS, Pile, air, falling, grit, picture } from './ruinlys.js';
+import { RICH } from './svake.js';
 import * as style from './tavlestil.js';
 import { enter, leaderOf, openList } from './toppliste.js';
 import { pick as choice } from './valg.js';
@@ -136,6 +137,7 @@ async function build(bane, renderer) {
   const parrots = new Parrots(beasts, [[28.1, 11.05, 43], [37.9, 11.05, 43.4], [28.1, 11.05, 52], [37.9, 11.05, 51], [30.6, 16.79, 36.4], [35.4, 16.79, 36.4], [23.7, 11.4, 30.4], [42.3, 11.4, 30.4]], 6);
   group.add(parrots.group, butterflies([[28.6, 10, 44], [37.4, 10, 46], [28.6, 10, 50]], 2));
   group.add(shafts([[33, 10, 47], [29, 10, 38], [38, 10, 36], [25, 11, 30], [42, 11, 29], [31, 10, 26], [36, 12, 20], [22, 12, 22]].map((at, i) => ({ at, wide: 0.8 + 1.3 * roll(i * 3), long: 34 })), MOODS.kokos.way, [1, 0.66, 0.34], 0.11));
+  if (RICH) { const { lanterns } = await import('./tivoli.js'); group.add(...lanterns({ ...air, uNoise: look.shared.uNoise }, DUSTY)); } // lyskjedene over dekket og blinkene
   const pollen = falling(180, { speed: 0.12, wide: 15, size: 0.022, tint: [1, 0.8, 0.45], alpha: 0.8, wind: [0.9, 0.3] });
   const bits = new Bits([[0.85, 0.12, 0.06], [0.9, 0.82, 0.66], [0.5, 0.3, 0.14]], { count: 70, size: 0.1, fall: 2.4 });
   group.add(pollen, bits.mesh);

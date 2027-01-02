@@ -16,7 +16,7 @@ const eye = (x, y, s) => Math.hypot((x - s * 6.6) / 3.6, (y - 25.5 + Math.abs(x)
 const mouth = (x, y) => Math.hypot(x / 7.6, (y - 9.3) / 4.2);
 
 // Hvor langt ansiktet stikker ut fra veggen. Dette er et apeansikt: lave, tunge bryn, bred nese og en stor snute rundt munnen.
-function relief(x, y) {
+export function relief(x, y) {
   const head = Math.hypot(x / 17, (y - 19) / (y > 19 ? 17.5 : 24)), wide = Math.abs(x);
   let z = 11 * Math.sqrt(Math.max(0, 1 - head * head * 0.92));
   z += 3.6 * bell((y - 29.5 - wide * 0.16) / 1.9) * (1 - smooth(11, 16, wide));       // brynene

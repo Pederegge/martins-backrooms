@@ -5,6 +5,7 @@
 // En omgang er fire runder. Tallene står som CATCH i lett.js.
 import * as THREE from 'three';
 import * as look from './flater.js';
+import { cellIndex } from './bane.js';
 import { Marks } from './duellting.js';
 import { dress } from './gangrom.js';
 import { Curtains, Gate, halls, shuffled } from './ganger.js';
@@ -25,6 +26,8 @@ import { heldOut } from '../monstre/forkledning.js';
 import { KINDS } from '../monstre/monster.js';
 import { powerOf } from '../monstre/monsterevner.js';
 import { Standing } from './stilling.js';
+import { mood as gaze } from './monsterhull.js';
+import { RICH } from './svake.js';
 import { enter, openList } from './toppliste.js';
 import { pick } from './valg.js';
 
@@ -73,6 +76,10 @@ export async function map(portal = null) {
   if (portal?.ground ? portal.ground.startsWith('romning:') : pick('monsteret', 'play') === 'escape') return (await import('./romning.js')).map(portal);
   const seed = /^monsteret:\d{1,6}$/.test(portal?.ground) ? Number(portal.ground.split(':')[1]) : newSeed();
   const bane = same(seed, () => make(`monsteret:${seed}`));
+  if (RICH) { // hullet over hallen
+    const { gather, hallOf, nest } = await import('./monsterhull.js'), got = await gather();
+    if (got) { const tall = hallOf(bane); bane.dressed.tall = tall; Object.assign(bane, { tallRoom: (x, y) => tall.has(cellIndex(x, y)), above: () => nest(bane, got) }); }
+  }
   const start = bane.things.find((t) => t.type === 'start');
   if (ASIDE[portal?.seat]) bane.arrival = { ...start, x: start.x + ASIDE[portal.seat] };
   return bane;
@@ -605,6 +612,7 @@ export class BeTheMonster {
     const calm = ['velger', 'hjem', 'slutt'].includes(this.state) ? BRIGHT : 1.12;
     this.light += (calm - this.light) * Math.min(1, delta * 2);
     game.world.setPower(1 - 0.94 * this.dark * (2 - this.dark));
+    if (RICH) gaze.uHunt.value += ((this.state === 'jakt' ? 1 : 0) - gaze.uHunt.value) * Math.min(1, delta * 1.5);
     game.world.setDim(1 - lerp(this.light, DARK, this.dark));
     this.curtains.shade(lerp(1.15, 0.3, this.dark));
     if (this.beast) this.tint.set(1.1, 0.96, 0.88); // slik ser et monster

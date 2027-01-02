@@ -41,6 +41,8 @@ export const shared = {
   uRich: { value: 0 }, // 1 når det ekstra til Quest 3 er på, se svake.js og skarphet.js
   uCast: { value: null }, // skyggene på sanden i arenaen, se kastskygge.js: ilden, de to lyskasterne og contact shadows
   uHearth: { value: null }, // lyset fra ilden på sanden i arenaen med faste skygger, se ildskygger.js
+  uOmen: { value: new THREE.Vector4(1, 1, 1, 0) }, // fargen på månen over The Colosseum når en boss er løs, og hvor mye av den, se maaner.js
+  uOmenMoon: { value: new THREE.Vector4(1, 0, 0, 0) }, // hvor stor månen er, hvor formørket, og glimtet når bossen kommer
   uMoonlight: { value: new THREE.Vector4(0, 1, 0, 0) }, // veien mot månen og hvor sterkt den lyser på figurene, se figur.js
   uBlaze: { value: new THREE.Vector4(0, 0, 0, 0) }, // ilden i munnen på masken, og hvor sterk den er
   uMouth: { value: 0 }, // hvor høyt gitteret i munnen på masken er heist
@@ -1223,7 +1225,7 @@ export function sky({ ribs = true } = {}) {
       }`,
     fragmentShader: /* glsl */`
       uniform sampler2D uNoise;
-      uniform float uDay, uLow;
+      uniform float uDay, uLow; uniform vec4 uOmen, uOmenMoon;
       varying vec3 vWay;
       ${FINISH}
       vec3 darkSky(vec3 w, float up) {
@@ -1240,17 +1242,24 @@ export function sky({ ribs = true } = {}) {
         // Arenaen har ikke noe tak: en stor, arrete måne lavt over den store porten, og svarte, revne skyer som driver forbi den.
         {
           const vec3 MOON = vec3(0.052, 0.398, -0.916);
-          float off = acos(clamp(dot(w, MOON), -1.0, 1.0)) / 0.135;
-          vec2 q = vec2(dot(w, normalize(cross(MOON, vec3(0.0, 1.0, 0.0)))), w.y - MOON.y * dot(w, MOON)) / 0.135;
+          float wide = 0.135 * uOmenMoon.x, off = acos(clamp(dot(w, MOON), -1.0, 1.0)) / wide;
+          vec2 q = vec2(dot(w, normalize(cross(MOON, vec3(0.0, 1.0, 0.0)))), w.y - MOON.y * dot(w, MOON)) / wide;
           vec2 drift = vec2(atan(w.x, -w.z) * 0.42 + uTime * 0.0022, up * 1.5);
           float torn = texture2D(uNoise, drift).r * 0.62 + texture2D(uNoise, drift * vec2(2.3, 3.1) + 0.3).g * 0.38;
           float veil = smoothstep(0.47, 0.6, torn - 0.03 * smoothstep(1.3, 0.8, off)), lip = smoothstep(0.36, 0.5, torn) * (1.0 - smoothstep(0.5, 0.66, torn));
           float disc = smoothstep(1.0, 0.965, off), seas = texture2D(uNoise, q * 0.19 + 0.37).r, pits = texture2D(uNoise, q * 0.7).g;
           vec3 pale = vec3(1.0, 1.0, 0.9) * (0.34 + 0.9 * smoothstep(0.34, 0.66, seas)) * (0.8 + 0.4 * pits) * (1.0 - 0.35 * off * off) * smoothstep(-1.25, 0.35, q.x + 0.5 * q.y);
           float halo = exp(-1.5 * max(off - 1.0, 0.0)) + 0.16 * exp(-0.35 * max(off - 1.0, 0.0));
-          c = mix(c * 0.8 + vec3(0.05, 0.062, 0.075) * halo * (1.0 - disc), pale, disc);
-          c = mix(c, vec3(0.006, 0.008, 0.012) + vec3(0.03, 0.037, 0.045) * halo * (1.0 - 0.6 * veil), veil * 0.94);
-          c += vec3(0.1, 0.113, 0.125) * lip * halo * (1.0 - 0.7 * disc);
+          // Når en boss er løs, skifter månen farge, vokser og farger skyene. Noen ganger er den formørket: svart, med en brennende ring.
+          vec3 dye = mix(vec3(1.0), mix(uOmen.rgb, vec3(1.0), 0.12), uOmen.a); float dark = uOmenMoon.y;
+          float ring = (exp(-14.0 * abs(off - 1.0)) + 0.32 * exp(-3.4 * max(off - 1.0, 0.0)) * (0.3 + 0.8 * texture2D(uNoise, vec2(atan(q.y, q.x) * 0.9, uTime * 0.02)).r * 1.3)) * smoothstep(0.965, 1.0, off);
+          pale = mix(pale * dye * (1.0 + 0.25 * uOmen.a), vec3(0.004), dark);
+          c = mix(c * 0.8 + vec3(0.05, 0.062, 0.075) * dye * (1.0 + 0.7 * uOmen.a) * halo * (1.0 - disc), pale, disc);
+          c += uOmen.rgb * dark * ring * 1.5;
+          c += uOmen.rgb * uOmen.a * (1.0 - disc) * (0.006 + 0.022 * smoothstep(0.3, 0.6, torn)) * exp(-0.5 * max(off - 1.0, 0.0));
+          c = mix(c, vec3(0.006, 0.008, 0.012) + vec3(0.03, 0.037, 0.045) * dye * (1.0 + 0.3 * uOmen.a) * halo * (1.0 - 0.6 * veil), veil * 0.94 * (1.0 - 0.45 * dark * smoothstep(1.6, 1.0, off)));
+          c += vec3(0.1, 0.113, 0.125) * dye * lip * halo * (1.0 - 0.7 * disc);
+          c += uOmen.rgb * uOmenMoon.z * (0.25 * halo + 0.3 * lip);
           return c * mix(0.25, 1.0, smoothstep(0.1, 0.34, up)) + uFogColour * 0.13 * smoothstep(0.42, 0.02, up);
         }
         #endif

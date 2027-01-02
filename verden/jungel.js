@@ -690,12 +690,23 @@ export class Jungle {
       gl_FragColor = vec4(haze(c), 1.0);
       #include <colorspace_fragment>
     }`, { fade: 0.72, side: THREE.DoubleSide })));
+    const head = this.bane.stubs?.length ? this.bane.head : null; // i Gun Ape renner den ut av en steinmunn, se stoneHead() i banemerker.js
+    if (head) this.add(new THREE.Mesh(head.stoneHead(MIDDLE, FALLS - 4.2), this.make('void main() { vUv = uv; vN = normal; vP = position; vSeed = 0.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', `void main() {
+      vec2 q = vec2(vP.x + vP.z * 0.7, vP.y); vec4 t = texture2D(uBark, q.yx * 0.09), f = texture2D(uBark, q * 0.21); float big = texture2D(uNoise, q * 0.06).r;
+      vec3 rock = mix(vec3(0.3, 0.29, 0.23), vec3(0.6, 0.57, 0.45), t.a) * (0.55 + 0.7 * f.a);
+      rock = mix(rock, texture2D(uGround, q * 0.2).rgb * vec3(0.55, 1.0, 0.4), smoothstep(0.52, 0.68, big + 0.42 * vN.y));
+      float wet = exp(-abs(vP.x - ${MIDDLE.toFixed(1)}) * 0.5) * smoothstep(9.0, 5.0, vP.y); rock *= (1.0 - 0.5 * wet) * vUv.x * (0.72 + 0.6 * max(vN.y, -0.4));
+      vec3 c = lit(rock * 1.3, vP, normalize(vN + 0.5 * vec3(t.a - 0.5, f.a - 0.3, 0.0)), 0.25, 0.25 * wet, vec2(0.75, 1.0), 0.9);
+      c = mix(c, vec3(1.15, 0.66, 0.12) * (0.75 + 0.5 * f.a), smoothstep(1.0, 0.85, vUv.y));
+      gl_FragColor = vec4(haze(c), 1.0);
+      #include <colorspace_fragment>
+    }`, { fade: 0.5, side: THREE.DoubleSide })));
     const water = this.make('void main() { vUv = uv; vN = normal; vP = (modelMatrix * vec4(position, 1.0)).xyz; vSeed = position.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', `void main() {
       float fall = vP.y * 0.055 + uTime * 0.42 + 0.05 * vP.y * vP.y * 0.05;
       float a = texture2D(uNoise, vec2(vUv.x * 1.7, fall)).r, b = texture2D(uNoise, vec2(vUv.x * 4.3 + 0.3, fall * 1.7)).g, d = texture2D(uNoise, vec2(vUv.x * 9.0, fall * 0.8)).b;
       float side = 1.0 - pow(abs(vUv.x * 2.0 - 1.0), 2.5);
       float body = smoothstep(0.25, 0.75, 0.55 * a + 0.45 * b + 0.25 * side);
-      float alpha = clamp(side * 1.6, 0.0, 1.0) * smoothstep(0.18, 0.55, body + 0.3 * d) * smoothstep(16.5, 15.6, vP.y + 0.8 * a);
+      float alpha = clamp(side * 1.6, 0.0, 1.0) * smoothstep(0.18, 0.55, body + 0.3 * d) * ${head ? `smoothstep(${head.SPOUT.toFixed(1)}, ${(head.SPOUT - 0.7).toFixed(1)}, vP.y + 0.5 * a)` : 'smoothstep(16.5, 15.6, vP.y + 0.8 * a)'};
       vec3 c = mix(vec3(0.24, 0.42, 0.42), vec3(1.25, 1.22, 1.08), body * (0.6 + 0.6 * d));
       c *= mix(vec3(1.0), vec3(0.05, 0.085, 0.1) + vec3(0.1, 0.4, 0.28) * (uGlow * 0.5 + 0.2 * uBeam), uDusk);
       gl_FragColor = vec4(haze(c), alpha);
@@ -705,7 +716,7 @@ export class Jungle {
     const c = curtain.attributes.position;
     for (let i = 0; i < c.count; i++) c.setZ(i, 1.9 * (1 - (c.getY(i) + 0.9) / 17.4) ** 2);
     const m = this.add(new THREE.Mesh(curtain, water), 1);
-    m.position.set(MIDDLE, 0, FALLS - 3.6);
+    m.position.set(MIDDLE, 0, FALLS - (head ? -1.3 : 3.6));
     // Bassenget under, og vanndampen som driver ut over stien.
     this.add(new THREE.Mesh(new THREE.CircleGeometry(6.5, 32).rotateX(-Math.PI / 2).scale(1.25, 1, 0.8).translate(MIDDLE, 0.14, FALLS + 2.2), this.make('void main() { vUv = uv; vN = vec3(0.0, 1.0, 0.0); vP = position; vSeed = 0.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', `void main() {
       vec2 w = vP.xz; vec3 v = normalize(vP - cameraPosition);
