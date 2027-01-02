@@ -3,7 +3,7 @@ import { load, play } from './lyd.js';
 import { within as between } from './smaatt.js';
 
 // Hvor høyt teppene ligger når de er helt framme. Vinden på toppen er der om natten også, bare lavere.
-const BEDS = { 'jun-bakke': 0.55, 'jun-krone': 0.65, 'jun-topp': 0.9, 'jun-natt': 0.8, 'jun-lagune': 0.9 };
+const BEDS = { 'jun-bakke': 0.42, 'jun-krone': 0.52, 'jun-topp': 0.9, 'jun-natt': 0.8, 'jun-lagune': 0.7 };
 const [LOW, MIDDLE, OPEN, TOP] = [3, 9, 15, 22]; // meter over vannet: insektene slutter å råde, fuglene er framme, løvet åpner seg, og bare vinden er igjen
 const SHORE = 15;          // så langt fra vannkanten hører du lagunen, i meter
 const HUSH = 4.5;          // sekunder insektene er stille etter at noe tungt landet

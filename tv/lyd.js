@@ -11,11 +11,14 @@ const GAP = { publikum_gisper: 2.5, publikum_jubler: 2.5, monster_ut: .4, hyl1: 
 const made = {}, last = {}; let ctx = null, out = null, on = true;
 try { on = localStorage.getItem(KEEP) !== 'av'; } catch { /* da er den på */ }
 
+// Lydene fra kampen og ringene hentes først når de skal brukes. Ellers tar de nettet fra banen som holder på å komme.
+const asked = new Set();
+function load(list) { for (const [n, from] of list) if (!asked.has(n)) { asked.add(n); fetch(new URL(from, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(n)))).then((b) => ctx.decodeAudioData(b)).then((b) => { made[n] = b; if (RINGS[n]) blend(); }).catch(() => { /* uten lyd går alt som før */ }); } }
 function wake() {
   if (!on || !globalThis.AudioContext) return;
   if (!ctx) {
     ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = LEVEL; out.connect(ctx.destination);
-    for (const [n, from] of [...FILES.map((o) => [o, `./lyd/${o}.mp3`]), ...Object.entries(GAME).map(([o, f]) => [o, `../${f}.mp3`]), ...Object.entries(RINGS).map(([o, [f]]) => [o, f])]) fetch(new URL(from, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(n)))).then((b) => ctx.decodeAudioData(b)).then((b) => { made[n] = b; if (RINGS[n]) blend(); }).catch(() => { /* uten lyd går alt som før */ });
+    load([...FILES.map((o) => [o, `./lyd/${o}.mp3`])]);
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => { /* prøver igjen ved neste trykk */ });
 }
@@ -28,7 +31,7 @@ function blend() {
   if (!ctx) return; const t = ctx.currentTime;
   for (const [n, [, long]] of Object.entries(RINGS)) {
     const to = (wants[n] ?? 0) * (n === 'salen' ? 1 : MUSIC); let r = rings[n];
-    if (!r) { if (!to || !made[n]) continue; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = made[n]; s.loop = true; if (long) { s.loopStart = EDGE; s.loopEnd = EDGE + long; } g.gain.value = 0; s.connect(g).connect(out); s.start(t, long ? EDGE : 0); r = rings[n] = { s, g, to: 0 }; }
+    if (!r) { if (to) { load([[n, RINGS[n][0]]]); if (n !== 'rolig') load(Object.entries(GAME).map(([o, f]) => [o, `../${f}.mp3`])); } if (!to || !made[n]) continue; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = made[n]; s.loop = true; if (long) { s.loopStart = EDGE; s.loopEnd = EDGE + long; } g.gain.value = 0; s.connect(g).connect(out); s.start(t, long ? EDGE : 0); r = rings[n] = { s, g, to: 0 }; }
     if (r.to === to) continue; r.to = to; r.g.gain.cancelScheduledValues(t); r.g.gain.setTargetAtTime(to, t, .5);
     clearTimeout(r.off); if (!to) r.off = setTimeout(() => { r.s.stop(); if (rings[n] === r) delete rings[n]; }, 4000); // begynner forfra neste gang
   }
