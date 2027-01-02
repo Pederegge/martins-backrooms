@@ -558,10 +558,10 @@ export class Companion {
       const first = Math.max(context.currentTime, from);
       const end = Math.max(...said.map((s) => s.at + s.last));
       if (!soft) sound.give(first - context.currentTime + end, ...(sound.crowd ? [0.8, 0.6] : [])); // alt annet viker når den sier noe, men ikke når den plystrer for seg selv
-      const gain = new GainNode(context, { gain: (sound.crowd ? 1.3 : 0.7 * LOUD) * (soft || 1) });
+      const gain = new GainNode(context, { gain: (sound.crowd ? 1.3 : LOUD) * (soft || 1) });
       this.voice = gain;
-      // Stemmen kommer ofte, så det skarpeste dempes. I The Colosseum ligger varslene akkurat der.
-      const mild = new BiquadFilterNode(context, sound.crowd ? { type: 'peaking', frequency: 4200, Q: 0.8, gain: -8 } : { type: 'highshelf', frequency: 3200, gain: -8 });
+      // I The Colosseum ligger varslene der stemmen ellers er skarpest.
+      const mild = new BiquadFilterNode(context, { type: 'peaking', frequency: 4200, Q: 0.8, gain: sound.crowd ? -8 : 0 });
       // Stemmen kommer derfra Mango er, og litt av den kastes tilbake av rommet. Den blir ikke svakere av avstanden.
       const panner = new PannerNode(context, { panningModel: 'HRTF', rolloffFactor: 0 });
       const room = new GainNode(context, { gain: ROOM });

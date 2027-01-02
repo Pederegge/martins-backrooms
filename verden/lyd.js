@@ -38,7 +38,6 @@ export function load(context, name) {
   return buffers.get(name);
 }
 
-const UP = { x: 0, y: 1, z: 0 };
 const BRIEF = 2.6;      // så lenge varer en lyd som ellers går i ring, når den bare skal høres én gang
 const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || name.startsWith('sted-') || ['publikum-sorl', 'pub-murr', 'pub-varm', 'pub-vill', 'pub-stamp', 'jun-bakke', 'jun-krone', 'jun-topp', 'jun-natt', 'jun-lagune', 'orevind', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor', 'energi', 'regn', 'skurr', 'nottsveiv', 'flammekaster'].includes(name);
 
@@ -286,7 +285,7 @@ export class Soundscape {
   from(name, at, { level = 1, rate = 1, reach = 3, to } = {}) {
     if ((this.crowd || this.atmos.wild) && name === 'steg') { // skrittene til vennene skal ikke fylle hele arenaen eller jungelen
       const now = this.context.currentTime;
-      if (now - (this.stepped ?? -9) < (this.atmos.wild ? 0.4 : 0.2) || this.master.warned?.()) return Promise.resolve(null);
+      if (now - (this.stepped ?? -9) < 0.2 || this.master.warned?.()) return Promise.resolve(null);
       this.stepped = now;
       level *= 0.5;
     }
@@ -450,8 +449,8 @@ export class Soundscape {
     }
   }
 
-  // position er hodet, forward er dit du ser, og up er issen, så retningene stemmer også når hodet vippes.
-  update(delta, position, forward, mood, up = UP) {
+  // position er hodet, forward er dit du ser.
+  update(delta, position, forward, mood) {
     this.day = mood?.day ?? 0;
     this.ear = position;
     if (this.score.update(delta, mood)) this.once('stot');
@@ -467,12 +466,9 @@ export class Soundscape {
       ear.forwardX.value = forward.x;
       ear.forwardY.value = forward.y;
       ear.forwardZ.value = forward.z;
-      ear.upX.value = up.x;
-      ear.upY.value = up.y;
-      ear.upZ.value = up.z;
     } else { // eldre Safari
       ear.setPosition(position.x, position.y, position.z);
-      ear.setOrientation(forward.x, forward.y, forward.z, up.x, up.y, up.z);
+      ear.setOrientation(forward.x, forward.y, forward.z, 0, 1, 0);
     }
 
     this.check -= delta;

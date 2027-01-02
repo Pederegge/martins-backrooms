@@ -27,9 +27,9 @@ export function cloneHall({ x0, x1, z0, z1, floors = 3, tint = [0.07, 0.5, 0.5] 
     for (let i = 0; i < many; i++) { const q = first + i * 2; I.push(q, q + 1, q + 3, q, q + 3, q + 2); }
   });
   const top = LOW + floors * STOREY + 0.9;
-  // Veggene bak og over tankene, to centimeter foran veggen nede, ellers blinker de om hverandre der de overlapper
+  // Veggene bak og over tankene
   const [mx, mz] = [(x0 + x1) / 2, (z0 + z1) / 2];
-  const wall = (a, b, n) => { const u = (p) => p[0] + p[1]; const q = [[a, LOW - 0.1], [b, LOW - 0.1], [b, top + 1.6], [a, top + 1.6]].map(([p, y]) => add([p[0] + n[0] * 0.02, y, p[1] + n[2] * 0.02], n, [u(p), y, 0])); I.push(q[0], q[1], q[2], q[0], q[2], q[3]); };
+  const wall = (a, b, n) => { const u = (p) => p[0] + p[1]; const q = [[a, LOW - 0.1], [b, LOW - 0.1], [b, top + 1.6], [a, top + 1.6]].map(([p, y]) => add([p[0], y, p[1]], n, [u(p), y, 0])); I.push(q[0], q[1], q[2], q[0], q[2], q[3]); };
   wall([x0, z0], [x1, z0], [0, 0, 1]); wall([x1, z0], [x1, z1], [-1, 0, 0]); wall([x1, z1], [x0, z1], [0, 0, -1]); wall([x0, z1], [x0, z0], [1, 0, 0]);
   const DEEP = 1.95; // gangbroa
   for (let f = 0; f < floors; f++) {

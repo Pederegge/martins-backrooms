@@ -297,8 +297,7 @@
     ],
     "filer": {
       "monstre/figurer": "skjold.glb",
-      "verden/bilder": "betong-gulv-foto.webp betong-vegg-foto.webp by-asfalt-r.webp by-asfalt.webp by-betong-r.webp by-betong.webp by-grus-r.webp by-grus.webp by-puss-r.webp by-puss.webp by-rust-r.webp by-rust.webp eng-gress.webp fjell.webp hus-kledning.webp hus-list.webp hus-tak.webp metall-vegg-foto.webp tinghus-murstein.webp tinghus-parkett.webp tinghus-tre.webp",
-      "verden/tynne": "skjold.glb"
+      "verden/bilder": "betong-gulv-foto.webp betong-vegg-foto.webp by-asfalt-r.webp by-asfalt.webp by-betong-r.webp by-betong.webp by-grus-r.webp by-grus.webp by-puss-r.webp by-puss.webp by-rust-r.webp by-rust.webp eng-gress.webp fjell.webp hus-kledning.webp hus-list.webp hus-tak.webp metall-vegg-foto.webp tinghus-murstein.webp tinghus-parkett.webp tinghus-tre.webp"
     }
   },
   {
@@ -338,8 +337,7 @@
     ],
     "filer": {
       "verden/bilder": "kontrollere.webp",
-      "verden/modeller": "touchplus.glb",
-      "verden/tynne": "touchplus.glb"
+      "verden/modeller": "touchplus.glb"
     }
   },
   {
@@ -382,8 +380,7 @@
     "lisens": "vår egen",
     "bevis": "monstre/verktoy/",
     "filer": {
-      "monstre/figurer": "aal.glb angrep-sag.glb angrep.glb aper-2.webp bamse-3.glb bamse.glb blaster.glb blekksprut-lett.glb boddel.glb boss-bukk.glb boss-edderkopp.glb boss-flaggermus.glb boss-golem.glb boss-krabbe.glb boss-orm.glb dypaal.glb dyr-blekk-trinn2.glb dyr-blekk-trinn3.glb dyr-blekk-trinn4.glb dyr-blekk.glb dyr-frosk-trinn2.glb dyr-frosk-trinn3.glb dyr-frosk-trinn4.glb dyr-frosk.glb dyr-jaguar-trinn2.glb dyr-jaguar-trinn3.glb dyr-jaguar-trinn4-2.glb dyr-jaguar.glb dyr-katt-2.glb dyr-katt-trinn2.glb dyr-katt-trinn3.glb dyr-katt-trinn4.glb dyr-oegle-trinn2.glb dyr-oegle-trinn3.glb dyr-oegle-trinn4.glb dyr-oegle.glb dyr-panda-trinn2.glb dyr-panda-trinn3.glb dyr-panda-trinn4.glb dyr-panda.glb dyr-tapir-trinn2.glb dyr-tapir-trinn3.glb dyr-tapir-trinn4.glb dyr-tapir.glb fange-2.glb fange-anime.glb fange-baby.glb fange-bo-2.glb fange-brole.glb fange-gibbon.glb fange-kiki-4.glb fange-loeve.glb fange-mandrill.glb fange-natt.glb fange-orang.glb fange-pip-2.glb fange-r3.glb fange-r4.glb fange-saki.glb fange-stjerne.glb fange-tamarin.glb max.glb mester.glb monster-hornet.glb monster-kjempe.glb monster-kriger.glb monster-kryper.glb monster-liten.glb monster-sag.glb monster-spytter.glb monster-stor.glb monster.glb motaper.webp mutant-2.glb mutant.glb produsent.glb produsentstol.glb ridderskjold-tre.glb ridderskjold.glb romvesen-2.glb romvesen-arm.glb romvesen.glb sagmann.glb ildmaker.glb skjelett.glb spiller-2.glb spiller-anime.glb spiller-baby.glb spiller-bo-2.glb spiller-brole.glb spiller-gibbon.glb spiller-kiki-4.glb spiller-loeve.glb spiller-mandrill.glb spiller-natt.glb spiller-orang.glb spiller-pip-2.glb spiller-r3.glb spiller-r4.glb spiller-saki.glb spiller-stjerne.glb spiller-tamarin.glb titan-lett-2.glb titan.glb vakt-2-fjern.bin vakt-2.glb vakt-lett.glb vakt.glb venneaper-2.webp",
-      "verden/tynne": "angrep-sag.glb angrep.glb bamse-3.glb blaster.glb blekksprut-lett.glb boss-bukk.glb boss-edderkopp.glb boss-flaggermus.glb boss-golem.glb boss-krabbe.glb boss-orm.glb fange-2.glb fange-anime.glb fange-baby.glb fange-bo-2.glb fange-brole.glb fange-gibbon.glb fange-kiki-4.glb fange-loeve.glb fange-mandrill.glb fange-natt.glb fange-orang.glb fange-pip-2.glb fange-r3.glb fange-r4.glb fange-saki.glb fange-stjerne.glb fange-tamarin.glb ildmaker.glb monster-hornet.glb monster-kjempe.glb monster-kriger.glb monster-kryper.glb monster-liten.glb monster-sag.glb monster-spytter.glb monster-stor.glb monster.glb mutant-2.glb mutant.glb ridderskjold-tre.glb ridderskjold.glb romvesen-2.glb romvesen-arm.glb romvesen.glb sagmann.glb skjelett.glb spiller-2.glb spiller-anime.glb spiller-baby.glb spiller-bo-2.glb spiller-brole.glb spiller-gibbon.glb spiller-kiki-4.glb spiller-loeve.glb spiller-mandrill.glb spiller-natt.glb spiller-orang.glb spiller-pip-2.glb spiller-r3.glb spiller-r4.glb spiller-saki.glb spiller-stjerne.glb spiller-tamarin.glb titan-lett-2.glb vakt-2.glb vakt-lett.glb vakt.glb"
+      "monstre/figurer": "aal.glb angrep-sag.glb angrep.glb aper-2.webp bamse-3.glb bamse.glb blaster.glb blekksprut-lett.glb boddel.glb boss-bukk.glb boss-edderkopp.glb boss-flaggermus.glb boss-golem.glb boss-krabbe.glb boss-orm.glb dypaal.glb dyr-blekk-trinn2.glb dyr-blekk-trinn3.glb dyr-blekk-trinn4.glb dyr-blekk.glb dyr-frosk-trinn2.glb dyr-frosk-trinn3.glb dyr-frosk-trinn4.glb dyr-frosk.glb dyr-jaguar-trinn2.glb dyr-jaguar-trinn3.glb dyr-jaguar-trinn4-2.glb dyr-jaguar.glb dyr-katt-2.glb dyr-katt-trinn2.glb dyr-katt-trinn3.glb dyr-katt-trinn4.glb dyr-oegle-trinn2.glb dyr-oegle-trinn3.glb dyr-oegle-trinn4.glb dyr-oegle.glb dyr-panda-trinn2.glb dyr-panda-trinn3.glb dyr-panda-trinn4.glb dyr-panda.glb dyr-tapir-trinn2.glb dyr-tapir-trinn3.glb dyr-tapir-trinn4.glb dyr-tapir.glb fange-2.glb fange-anime.glb fange-baby.glb fange-bo-2.glb fange-brole.glb fange-gibbon.glb fange-kiki-4.glb fange-loeve.glb fange-mandrill.glb fange-natt.glb fange-orang.glb fange-pip-2.glb fange-r3.glb fange-r4.glb fange-saki.glb fange-stjerne.glb fange-tamarin.glb max.glb mester.glb monster-hornet.glb monster-kjempe.glb monster-kriger.glb monster-kryper.glb monster-liten.glb monster-sag.glb monster-spytter.glb monster-stor.glb monster.glb motaper.webp mutant-2.glb mutant.glb produsent.glb produsentstol.glb ridderskjold-tre.glb ridderskjold.glb romvesen-2.glb romvesen-arm.glb romvesen.glb sagmann.glb ildmaker.glb skjelett.glb spiller-2.glb spiller-anime.glb spiller-baby.glb spiller-bo-2.glb spiller-brole.glb spiller-gibbon.glb spiller-kiki-4.glb spiller-loeve.glb spiller-mandrill.glb spiller-natt.glb spiller-orang.glb spiller-pip-2.glb spiller-r3.glb spiller-r4.glb spiller-saki.glb spiller-stjerne.glb spiller-tamarin.glb titan-lett-2.glb titan.glb vakt-2-fjern.bin vakt-2.glb vakt-lett.glb vakt.glb venneaper-2.webp"
     }
   },
   {
@@ -392,8 +389,7 @@
     "lisens": "vår egen",
     "bevis": "verden/verktoy/",
     "filer": {
-      "verden/modeller": "cockpit.glb dypet.glb hemmelig.glb kontroll.glb lobby.glb maskin.glb moderskip.glb monumenter-2.glb mylder-3.bin ombord2.glb papegoye-venn.glb publikum.glb skiprom.glb statuehall.glb stealthjet.glb teknikk.glb tinghus.glb ufo.glb",
-      "verden/tynne": "hemmelig.glb monumenter-2.glb papegoye-venn.glb publikum.glb teknikk.glb"
+      "verden/modeller": "cockpit.glb dypet.glb hemmelig.glb kontroll.glb lobby.glb maskin.glb moderskip.glb monumenter-2.glb mylder-3.bin ombord2.glb papegoye-venn.glb publikum.glb skiprom.glb statuehall.glb stealthjet.glb teknikk.glb tinghus.glb ufo.glb"
     }
   },
   {

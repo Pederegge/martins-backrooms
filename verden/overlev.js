@@ -40,8 +40,6 @@ import { Plank } from './villskilt.js';
 import { night } from './villstoff.js';
 import { livesOf } from './nivaa.js';
 import { livesIn, pick } from './valg.js';
-import { TREE, giantTree } from './kjempetre.js';
-import { RICH } from './svake.js';
 
 const KEY = 'overlev';
 const UP = new THREE.Vector3(0, 1, 0);
@@ -115,7 +113,6 @@ export class Survival extends Secret {
     this.gathering = new Gathering(this, this.stuff, { idle: true });
     this.core = { ...CORE, h: bane.earth(CORE.x, CORE.z) };
     this.group.add(castle(bane.scenery, fort));
-    if (RICH) { this.group.add(giantTree()); bane.plant({ x: TREE.x, z: TREE.z, r: TREE.r }); }
     for (const t of POLES) bane.plant(t);
     for (const w of [...RAILS, ...DENS]) bane.raise(w);
     this.clear();

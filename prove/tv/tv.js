@@ -3,7 +3,7 @@
 import { play } from './lyd.js';
 import { app } from './app.js';
 import { spill } from './spill.js';
-import { APES, Alone, PLACES } from './alene.js';
+import { APES, Alone, PLACES, early as ahead } from './alene.js';
 import { nameOfCard } from './kortet.js';
 import { canFilm, Reel } from './filmen.js';
 
@@ -753,5 +753,6 @@ $('leave').onclick = () => stop();
 $('quit').onclick = () => stop();
 $('mine').onclick = () => { page('spill'); spill.cards(); };
 step(asked.has('kode') ? 'kode' : location.hash === '#alene' ? 'sted' : 'hjem');
+if (!navigator.connection?.saveData) addEventListener('load', () => setTimeout(() => ahead(() => document.body.dataset.page === 'kode' && !early.line && !document.hidden).catch(() => { /* da hentes det når stedet er valgt */ }), 300));
 if (asked.has('kode')) $('code').value = digits(asked.get('kode')); // lenken i en melding eller en QR-kode kan ha koden med
 ready();

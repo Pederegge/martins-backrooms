@@ -160,7 +160,7 @@ function sees(syn) {
   now = syn;
   if (first) { eye.copy(vector(syn.h)); turn.fromArray(syn.h, 3).normalize(); }
   onward();
-  if (first) { hears('her', { g: game.quest.chapter.net.ground, c: true, z: 0, n: 1e5, o: 1e5, b: true, r: true }); say('klar'); setTimeout(() => globalThis.tvlett?.free(), 3000); }
+  if (first) { hears('her', { g: game.quest.chapter.net.ground, c: true, z: 0, n: 1e5, o: 1e5, b: true, r: true }); say('klar'); }
   for (const [a, more] of syn.e ?? []) hears(a, more);
   if (syn.o) room.take(JSON.stringify({ t: 'jeg', f: HOST, me: syn.o }));
   room.take(JSON.stringify({ t: 'p', f: HOST, h: syn.h, l: syn.l, r: syn.r, v: syn.l || syn.r ? 1 : 0, g: syn.f, k: game.bane.key, n: Math.round(performance.now()) })); // apen din, sett ovenfra
@@ -373,7 +373,6 @@ function frames(u) {
 try {
   if (!['gladiator', 'overlev', 'bossjakt'].includes(place)) throw new Error(`ukjent sted ${place}`);
   await game.open(await loadMap(place));
-  globalThis.tvlett?.hold();
   say('bygget');
 } catch (error) {
   console.error(error);

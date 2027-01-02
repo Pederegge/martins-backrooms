@@ -34,6 +34,8 @@ async function latest(request) {
       for (const page of await clients.matchAll()) page.postMessage('old');
       return old;
     });
+  // En videresending må nettleseren følge selv. Den kan ikke lages på nytt her, og da åpner ikke siden.
+  if (answer.type === 'opaqueredirect') return answer;
   // Nettleseren har også et minne foran oss. Uten dette bruker den kodefiler derfra uten å spørre.
   const headers = new Headers(answer.headers);
   headers.set('Cache-Control', 'no-cache');

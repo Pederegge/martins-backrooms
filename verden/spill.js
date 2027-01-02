@@ -146,7 +146,6 @@ function makeNote() {
   return { note, notePen: canvas.getContext('2d') };
 }
 
-const crowned = new THREE.Vector3(); // veien issen din peker, til lyden
 export class Game {
   constructor(container) {
     this.container = container;
@@ -928,7 +927,7 @@ export class Game {
     if (this.cold && !aside) this.warm();
     this.screening.update(delta, this.head, this.trip?.kind === 'slutt' && !this.quest.finale?.indoors, this.quest.group);
     if (!aside && (!this.behind || this.behind.near)) this.arrivals.update(now);
-    this.sound?.update(delta, this.head, this.forward, { ...(this.feeling = this.quest.mood()), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm }, crowned.set(0, 1, 0).transformDirection(this.camera.matrixWorld));
+    this.sound?.update(delta, this.head, this.forward, { ...(this.feeling = this.quest.mood()), day: this.world.sun.day, low: this.world.sun.low, alarm: this.light || this.trip?.kind === 'slutt' ? 0 : this.world.alarm });
     this.voicing?.(delta);
     if (!early && (!this.trip || this.quest.finale?.mirrored)) {
       // Du ser aldri inn i to på én gang, for de henger i hvert sitt rom.

@@ -33,6 +33,10 @@
     const url = new URL(what?.url ?? what, location.href);
     if (SOUND.test(url.pathname)) return new Response(still.slice(0), { headers: { 'content-type': 'audio/wav' } });
     if (held && LATER.test(url.pathname)) await held;
+    if (blind && url.pathname.endsWith('.glb')) { // de små utgavene, se verktoy/tvtynn.cjs. Er det ingen, hentes den store
+      const small = await fetches(new URL(`tynne/${url.pathname.split('/').pop()}`, document.baseURI)).catch(() => null);
+      if (small?.ok) return small;
+    }
     return fetches(what, how);
   };
   const { get, set } = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');

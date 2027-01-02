@@ -23,8 +23,6 @@ import { Race } from './rekordjakt.js';
 import { Pipe } from './ror.js';
 import { enter, openList } from './toppliste.js';
 import { livesIn } from './valg.js';
-import { RICH } from './svake.js';
-import { around, shaft, site } from './heissjakt.js';
 
 // Slik kan en etasje se ut. other er det andre slaget rom på den samme etasjen. Rekkefølgen er ny hver runde, og ingen kommer igjen før alle er brukt. Her er det skummelt, så lampene er matte. Sterke farger hører til på glade steder.
 const LOOKS = [
@@ -90,10 +88,8 @@ function dig(floor, seed, look, shape) {
   bane.pipe = near[Math.floor(Math.random() * near.length)] ?? null;
   // Et område har mange like ting på rekke, og et annet er så høyt at taket blir borte i mørket.
   const [here, high] = [pick(free[Math.floor(Math.random() * free.length)] ?? exit), pick(free[Math.floor(Math.random() * free.length)] ?? exit)];
-  const shafted = RICH ? site(bane, high) : null;
-  const tall = shafted ? around(bane, shafted) : new Set(bane.inside.concat(bane.cut).filter((c) => Math.max(Math.abs(c.x - high.x), Math.abs(c.y - high.y)) <= 2).map((c) => cellIndex(c.x, c.y)));
+  const tall = new Set(bane.inside.concat(bane.cut).filter((c) => Math.max(Math.abs(c.x - high.x), Math.abs(c.y - high.y)) <= 2).map((c) => cellIndex(c.x, c.y)));
   dress(bane, { goal: exit, arrows: DEEPER.arrows(floor), outer: 0.2, rows: { ...here, r: 3 }, tall });
-  if (shafted) Object.assign(bane, { tallRoom: (x, y) => tall.has(cellIndex(x, y)), above: () => shaft(bane, shafted) });
   // Ett til for hver venn, av de samme slagene.
   const lairs = shuffled(unseen.filter((c) => free.includes(c)));
   bane.spare = lairs.slice(0, TEAM.extra).map((c, i) => ({ type: 'monster', kind: DEEPER.floors[Math.min(floor, DEEPER.floors.length) - 1][i], ...pick(c) }));

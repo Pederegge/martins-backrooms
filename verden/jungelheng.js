@@ -27,9 +27,8 @@ function pairs() {
 }
 
 // Legges i de samme haugene som resten av skogen, så de ikke koster egne tegnekall.
-export function garlands(chunks, gone = () => false) {
+export function garlands(chunks) {
   for (const [n, { a, b, long }] of pairs().entries()) {
-    if (gone(a) || gone(b)) continue;
     const [rope, leaves] = ['bark', 'leaf'].map((kind) => chunks.of(kind, (a.x + b.x) / 2, (a.z + b.z) / 2));
     const low = max(ground.at(a.x, a.z), ground.at(b.x, b.z));
     const [ha, hb] = [low + 8.5 + 4 * roll(n * 3 + 1), low + 8.5 + 4 * roll(n * 5 + 2)];
