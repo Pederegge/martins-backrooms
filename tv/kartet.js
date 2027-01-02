@@ -12,7 +12,8 @@ export const DYE = { rask: '#3aa0ff', lyser: '#7dff3a', kjempe: '#b06af0', gull:
 // Pynten: fargen på monstrene, og drysset når de kommer.
 const COAT = { is: '#8fd0ff', godteri: '#ff8fd0', lava: '#ff5a1e', gress: '#6fc04a', gresskar: '#ff9a1e' };
 const ENTER = { konfetti: '#ff6ac0', bananer: '#ffd83a', sno: '#eaf6ff', gnister: '#ffa02e' };
-const ALIAS = { sagboss: 'miniboss', smaastein: 'golemboss', bueskytter: 'vanlig', pistolvakt: 'vakt', rakettbamse: 'bamseboss', lavakaster: 'golemboss' }; // de som ikke har eget ark
+const ALIAS = { sagboss: 'miniboss', smaastein: 'golemboss', bueskytter: 'vanlig', pistolvakt: 'vakt', rakettbamse: 'bamseboss', lavakaster: 'golemboss', ildmaker: 'vakt' }; // de som ikke har eget ark
+const NEW = ['water', 'storm', 'bigbow', 'mill', 'drum', 'camp', 'forge']; // bortover i bygg.webp
 const KINDS = { spikes: 0, honey: 1, wall: 2, coconuts: 3, darts: 4 };
 const pictures = new Map();
 export const picture = (name) => { if (!pictures.has(name)) { const i = new Image(); i.src = new URL(`./bilder/${name}`, import.meta.url).href; pictures.set(name, i); } return pictures.get(name); };
@@ -44,7 +45,9 @@ export class Field {
   fit() {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement; if (!w || !h) return;
     const dpr = Math.min(2.5, devicePixelRatio || 1); Object.assign(this.canvas, { width: Math.round(w * dpr), height: Math.round(h * dpr) });
-    const [l, t, r, b] = this.safe; this.k = Math.min(w / (r - l), h / (b - t)); this.ox = w / 2 - ((l + r) / 2) * this.k; this.oy = this.place === 'build' && h - (b - t) * this.k > 8 ? h - 6 - b * this.k - Math.max(0, h - (b - t) * this.k - 60) / 2 : h / 2 - ((t + b) / 2) * this.k;
+    // room er plassen som er fri til kartet: venstre, topp, høyre og bunn i punkter. Resten ligger under det spilleren ser og måleren.
+    const [x0, y0, x1, y1] = this.room?.(w, h) ?? [0, 0, w, h], wide = x1 - x0, high = y1 - y0;
+    const [l, t, r, b] = this.safe; this.k = Math.min(wide / (r - l), high / (b - t)); this.ox = (x0 + x1) / 2 - ((l + r) / 2) * this.k; this.oy = (y0 + y1) / 2 - ((t + b) / 2) * this.k;
     Object.assign(this, { w, h, dpr, unit: this.k * (this.place === 'arena' ? 84 : 48) }); this.fitted?.();
   }
 
@@ -130,18 +133,20 @@ export class Field {
 
   thing([x, z, k]) {
     const { pen, unit } = this; const [px, py] = this.spot(x, z), bob = Math.sin(this.time * 4 + x) * 2;
-    if (k === 'bananer') { pen.save(); pen.translate(px, py - 4 + bob); pen.rotate(-.5); for (const [w, c] of [[6.5, '#4a2405'], [4, '#ffd83a']]) { pen.lineWidth = w; pen.strokeStyle = c; pen.lineCap = 'round'; pen.beginPath(); pen.arc(0, -5, 7, .5, 2.6); pen.stroke(); } pen.restore(); return; }
+    if (k === 'bananer') { const hex = (r) => { pen.beginPath(); for (let n = 0; n < 6; n++) pen.lineTo(r * Math.cos(n * 1.0472), r * Math.sin(n * 1.0472)); pen.closePath(); }; pen.save(); pen.translate(px, py - 6 + bob); pen.rotate(px * .3); hex(9); pen.fillStyle = '#c9d2d6'; pen.fill(); pen.lineWidth = 2.5; pen.strokeStyle = '#2a1a10'; pen.stroke(); hex(3.4); pen.fillStyle = '#2a1a10'; pen.fill(); pen.restore(); return; } // skrapjern, tegnet som en mutter
     const i = picture({ liv: 'k-liv.webp', evne: 'x-evne.webp' }[k] ?? `m-${k}.webp`), s = unit * .8;
     if (['liv', 'evne'].includes(k)) { pen.fillStyle = '#ffd06a55'; pen.beginPath(); pen.ellipse(px, py, s * .7, s * .4, 0, 0, 7); pen.fill(); if (ready(i)) pen.drawImage(i, px - s / 2, py - s * .8 + bob, s, s); return; }
-    // Et monster som venter under sanden til porten åpnes.
-    pen.strokeStyle = '#ff8d5c'; pen.setLineDash([5, 5]); pen.lineWidth = 2.5; pen.beginPath(); pen.ellipse(px, py, s * .75, s * .42, 0, 0, 7); pen.stroke(); pen.setLineDash([]); if (ready(i)) { pen.globalAlpha = .75; pen.drawImage(i, px - s * .65, py - s * 1.05, s * 1.3, s * 1.3); pen.globalAlpha = 1; }
+    // Et monster som er satt ut, og venter på at bølgen skal begynne. Det står på en lysende plate, og kan flyttes.
+    const f = picture(`h-${k}.webp`), q = unit * 2.5 * this.scale(k), beat = still ? 1 : .75 + .25 * Math.sin(this.time * 3 + x);
+    pen.fillStyle = `rgba(90,240,225,${.2 * beat})`; pen.strokeStyle = '#7ff5e6'; pen.lineWidth = 2.5; pen.beginPath(); pen.ellipse(px, py, unit * .95, unit * .55, 0, 0, 7); pen.fill(); pen.stroke();
+    if (ready(f)) { const r = f.naturalWidth / f.naturalHeight; pen.drawImage(f, px - (q * r) / 2, py - q * .93, q * r, q); } else if (ready(i)) pen.drawImage(i, px - s * .65, py - s * 1.05, s * 1.3, s * 1.3);
   }
 
   // Det som er bygd. Rekka i taarn.webp er slaget, og bortover er nivå 1, 2 og de to utgavene av nivå 3.
   tower([x, z, kind, level, hp, i]) {
     const end = this.ends[i] ?? 0;
-    const { pen, unit } = this; const [px, py] = this.spot(x, z), t = picture('taarn.webp'); if (!this.live && !ready(t)) return; const path = kind !== 'coconuts' && kind !== 'darts'; const s = unit * (path ? 2.5 : 4.4), born = this.fresh?.[i] ?? -9, grown = Math.min(1, .4 + (this.time - born) * 3) + Math.max(0, .25 - Math.abs(this.time - born - .22));
-    if (!this.live) { pen.save(); pen.translate(px, py - (path ? 0 : unit * .3)); if (path) pen.rotate(this.lean?.(x, z) ?? 0); if (!path) { pen.fillStyle = '#ffe9a838'; pen.beginPath(); pen.ellipse(0, unit * .2, unit * 1.25, unit * .95, 0, 0, 7); pen.fill(); pen.fillStyle = '#0006'; pen.beginPath(); pen.ellipse(0, unit * .45, unit * .7, unit * .36, 0, 0, 7); pen.fill(); } const q = s * grown; pen.drawImage(t, Math.min(3, level - 1 + (level === 3 ? end : 0)) * 160, KINDS[kind] * 160, 160, 160, -q / 2, -q / 2, q, q); pen.restore(); }
+    const { pen, unit } = this; const [px, py] = this.spot(x, z), t = picture('taarn.webp'); if (!this.live && !ready(t)) return; const path = ['spikes', 'honey', 'wall'].includes(kind), n7 = NEW.indexOf(kind), pic7 = n7 < 0 ? t : picture('bygg.webp'); const s = unit * (path ? 2.5 : 4.4), born = this.fresh?.[i] ?? -9, grown = Math.min(1, .4 + (this.time - born) * 3) + Math.max(0, .25 - Math.abs(this.time - born - .22));
+    if (!this.live) { pen.save(); pen.translate(px, py - (path ? 0 : unit * .3)); if (path) pen.rotate(this.lean?.(x, z) ?? 0); if (!path) { pen.fillStyle = '#ffe9a838'; pen.beginPath(); pen.ellipse(0, unit * .2, unit * 1.25, unit * .95, 0, 0, 7); pen.fill(); pen.fillStyle = '#0006'; pen.beginPath(); pen.ellipse(0, unit * .45, unit * .7, unit * .36, 0, 0, 7); pen.fill(); } const q = s * grown; if (n7 < 0) pen.drawImage(t, Math.min(3, level - 1 + (level === 3 ? end : 0)) * 160, KINDS[kind] * 160, 160, 160, -q / 2, -q / 2, q, q); else if (ready(pic7)) pen.drawImage(pic7, n7 * 200, 0, 200, 200, -q * .6, -q * .75, q * 1.2, q * 1.2); pen.restore(); }
     for (let n = 0; n < level; n++) { pen.fillStyle = '#1b0f07'; pen.beginPath(); pen.arc(px + (n - (level - 1) / 2) * 8, py + unit * .8, 4, 0, 7); pen.fill(); pen.fillStyle = '#ffd06a'; pen.beginPath(); pen.arc(px + (n - (level - 1) / 2) * 8, py + unit * .8, 2.6, 0, 7); pen.fill(); }
     if (kind === 'wall' && hp < 100) { pen.fillStyle = '#1b0f07'; pen.fillRect(px - 15, py - unit * 1.1, 30, 6); pen.fillStyle = '#9be05a'; pen.fillRect(px - 14, py - unit * 1.1 + 1, .28 * hp, 4); }
   }

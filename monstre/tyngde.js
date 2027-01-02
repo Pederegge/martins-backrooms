@@ -151,7 +151,7 @@ export class Weight {
     this.weak = lerp(this.weak ?? 0, loose && part < 0.4 && !m.fury ? 1 : 0, ease);
     this.rage = lerp(this.rage ?? 0, loose && m.fury && !m.roar ? 1 : 0, ease);
     const limp = this.weak * 0.13 * Math.sin((m.figure.now ? m.figure.now.time / m.figure.now.getClip().duration : 0) * 2 * Math.PI);
-    const shake = this.rage * 0.02 * Math.sin(m.time * 37);
+    const shake = this.rage * (m.wild ? 0.035 : 0.02) * Math.sin(m.time * 37);
     const breath = Math.sin(this.air) * lerp(0.022, 0.05, worn);
 
     // Hodet finner deg først. Lusker det, ser det seg rundt i rykk, som et dyr som lytter.
@@ -201,7 +201,7 @@ export class Weight {
     const { m, feet } = this;
     const { bones } = m.figure;
     const { root, hunter } = m;
-    if (!m.figure.meshes[0]?.visible || Math.hypot(root.position.x - eye.x, root.position.z - eye.z) > 14) { for (const f of Object.values(feet)) { f.at = null; f.hold = 0; } return; }
+    if (!m.figure.shown || Math.hypot(root.position.x - eye.x, root.position.z - eye.z) > 14) { for (const f of Object.values(feet)) { f.at = null; f.hold = 0; } return; }
     root.updateWorldMatrix(true, true);
     const { size, low = 1 } = m.kind;
     const floor = root.position.y;
@@ -239,7 +239,7 @@ export class Weight {
     const { m, feet } = this;
     const { root, hunter, room } = m;
     const { bones } = m.figure;
-    const calm = !m.attack && m.tip === null && m.sunk < 0.3 && !hunter.swimming && m.figure.meshes[0]?.visible && Math.hypot(root.position.x - eye.x, root.position.z - eye.z) < TUCKS;
+    const calm = !m.attack && m.tip === null && m.sunk < 0.3 && !hunter.swimming && m.figure.shown && Math.hypot(root.position.x - eye.x, root.position.z - eye.z) < TUCKS;
     if (!calm) { for (const f of Object.values(feet)) f.pull = f.fold = 0; return; }
     root.updateWorldMatrix(true, true);
     const { x, z } = hunter; // der den går, er det alltid gulv

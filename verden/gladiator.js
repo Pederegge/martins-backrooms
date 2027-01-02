@@ -19,6 +19,9 @@ import { Deep } from '../monstre/blekkampen.js';
 import { KINDS } from '../monstre/monster.js';
 import { number } from './fellesskap.js';
 import { counts, livesIn } from './valg.js';
+import { LightBand } from './lysbaand.js';
+import { Entrance } from './entre.js';
+import { Favour } from './gunst.js';
 
 const FULL = 5;          // har du så mange, får du en evne i stedet for et liv
 const FIRST = 4;         // sekunder fra sverdet er ditt til den første bølgen
@@ -48,15 +51,16 @@ export const FOES = {
   vanlig: { cost: 1, from: 1 }, liten: { cost: 1, from: 1 }, kryper: { cost: 1, from: 2 }, stor: { cost: 1.5, from: 2 }, sag: { cost: 2, from: 3 },
   spytter: { cost: 1.5, from: 3 }, kriger: { cost: 2, from: 4 }, hornet: { cost: 2.5, from: 4 }, skjold: { cost: 2.5, from: 6 }, kjempe: { cost: 3.5, from: 7 },
   bueskytter: { cost: 2, from: 6 }, pistolvakt: { cost: 2, from: 7 }, lavakaster: { cost: 2.5, from: 8 }, rakettbamse: { cost: 3, from: 9 }, // skytterne, se monstre/skyttere.js
+  ildmaker: { cost: 3, from: 7 }, // The Fire Maker
   vakt: { cost: 2, from: Infinity }, // kommer bare når Produsenten har den, se tvarena.js
 };
-const ALONE = { mutant: 5, sagmann: 8, bueskytter: 8, pistolvakt: 9, lavakaster: 11, rakettbamse: 12 }; // bare én av hver om gangen fram til denne bølgen
+const ALONE = { mutant: 5, sagmann: 8, bueskytter: 8, pistolvakt: 9, lavakaster: 11, rakettbamse: 12, ildmaker: 12 }; // bare én av hver om gangen fram til denne bølgen
 // Disse er med fra start, resten hentes mens du spiller. Da går det fort å komme inn, også på tregt nett.
 const SHOOTS = { skjelett: 'bueskytter', vakt: 'pistolvakt', bamse: 'rakettbamse', golem: 'lavakaster' }; // kroppen hver av skytterne trenger
 const OFF = new Set([]); // skriv inn navnet på en skytter her for å ta den ut. Da kommer den ikke i bølgene, og kortet sier «On the way»
 const afar = (k) => k === 'spytter' || Boolean(KINDS[k]?.throws); // aldri mer enn to som holder avstand i samme bølge, for da må noen andre gå foran
 const FIRSTS = ['vanlig', 'liten', 'kryper'];
-const LATER = ['kriger', 'sagmann', 'mutant', 'sag', 'stor', 'spytter', 'hornet', 'vakt', 'skjelett', 'kjempe'];
+const LATER = ['kriger', 'sagmann', 'mutant', 'sag', 'stor', 'spytter', 'hornet', 'vakt', 'skjelett', 'kjempe', 'ildmaker'];
 // Bossene på bølge 5, 10, 15 og så videre, og figuren hver av dem trenger. Etterpå er det tilfeldig hvem av de vanskeligste som kommer.
 // blows er hvor mange slag de tåler. titan og kraken er for store til å være vanlige monstre, og har egne filer, se HUGE.
 // På bølge 10 og 15 kommer de to største. Den du ikke møtte sist, kommer først, se chiefOf.
@@ -234,6 +238,10 @@ export class Gladiator {
     this.meal = new Meal(game, this.team);
     this.net = new FightNet(this);
     this.tide = new Tide();
+    // Lysbåndet rundt sanden, den som sendte monsteret, og publikum som husker deg.
+    this.band = new LightBand(quest.group, game.world.arena.shape);
+    this.entrance = new Entrance(this, this.band);
+    this.favour = new Favour(this);
     this.begin();
   }
 
@@ -257,6 +265,9 @@ export class Gladiator {
     try { this.met = localStorage.getItem(MET) ?? undefined; } catch { /* da er det sjømonsteret som kommer først */ }
     Object.assign(this, { state: 'sverd', wave: 0, time: 0, felled: 0, wait: 0, before: 0, improved: false, bowed: false });
     this.bane.settings.danger = 0;
+    this.favour.keep();
+    this.favour.begin();
+    this.entrance.reset();
     this.dropPrize();
     this.dropShield();
     this.meal.reset();
@@ -281,6 +292,20 @@ export class Gladiator {
     this.list();
     giveBack(this.quest);
     this.board.map.dispose();
+    this.favour.keep();
+    this.entrance.dispose();
+    this.band.dispose();
+  }
+
+  titleOf(kind) { return KINDS[kind]?.title ?? HUGE[kind]?.title; }
+
+  // Våpnene sier fra om hvert slag som satt, se monstre/kampspill.js.
+  styled(move, bold) {
+    this.favour.struck(move, bold);
+    this.unseen = (this.unseen ?? 0) + 1; // de svarer aldri på hvert slag, men det går høyst to uten
+    if (bold < 1 && this.unseen < 3 && Math.random() > 0.35) return;
+    this.unseen = 0;
+    this.game.world.arena.react(bold >= 1.5 ? 'stor' : 'hei');
   }
 
   // Vennene over nett. Alene er det ingen, og da er alt som før.
@@ -306,9 +331,18 @@ export class Gladiator {
     }[this.state];
   }
 
+  // Hvor mye trommene tar i: mer utover i kampen og når de er mange. Er det bare én igjen, blir det spent.
+  get war() {
+    if (this.state !== 'slag') return 0;
+    if (this.entrance.now?.slam && !this.entrance.now.cheered) return 0; // stille før sjefen
+    if (this.chief || this.wave > 8) return 3;
+    if (this.foes === 1 && this.before !== undefined && this.wave > 1) return 'siste';
+    return Math.min(3, (this.wave > 2 ? 2 : 1) + (this.foes > 5 ? 1 : 0));
+  }
+
   get mood() {
     const hunted = this.state === 'slag' && this.game.hunters.some((h) => h.state === 'jager');
-    return { tension: this.state === 'slag' ? Math.min(1, 0.5 + 0.05 * this.wave) : 0.2, hunted, heat: Math.min(1, (this.wave - 1) / 9) };
+    return { tension: this.state === 'slag' ? Math.min(1, 0.5 + 0.05 * this.wave) : 0.2, hunted, heat: Math.min(1, (this.wave - 1) / 9), war: this.war };
   }
 
   update(delta) {
@@ -320,6 +354,9 @@ export class Gladiator {
     this.team.update(delta);
     this.meal.update(delta, state === 'slag');
     this.huge?.update(delta);
+    this.favour.update(delta);
+    this.entrance.update(delta);
+    this.lights(delta);
     if (this.shut && state !== 'slag') this.shut = !openGate(game);
     if (this.net.company) this.together(delta);
     if (this.state === 'slag') this.disarm();
@@ -379,13 +416,14 @@ export class Gladiator {
     this.pulled = game.sword.owned;
   }
 
-  get standing() { return { s: this.state, w: this.wave, k: this.chief?.kind ?? null, b: this.chief?.blows ?? 0, t: Math.round(this.time * 10) / 10, n: this.felled, v: Math.round(this.wait * 10) / 10, p: this.game.sword.power, h: this.tide.level }; }
+  get standing() { return { s: this.state, w: this.wave, k: this.chief?.kind ?? null, b: this.chief?.blows ?? 0, t: Math.round(this.time * 10) / 10, n: this.felled, v: Math.round(this.wait * 10) / 10, p: this.game.sword.power, h: this.tide.level, c: Math.round(this.favour.heat) }; }
 
   // Det lederen sier.
   stands(d) {
     const wave = number(d.w, 0, 999);
     this.strong = number(d.p, 0, 9);
     this.tide.set(d.h);
+    if (d.c !== undefined) this.favour.heard = number(d.c, 0, 100);
     Object.assign(this, { time: number(d.t, 0, 1e5), felled: number(d.n, 0, 1e5) });
     if (d.s === 'slag' && (this.state !== 'slag' || this.wave !== wave)) {
       this.wave = wave;
@@ -416,16 +454,16 @@ export class Gladiator {
     if (!company) tide.set(0);
     const boss = this.wave % BOSS === 0;
     this.chief = boss ? this.booker?.chief(this.wave, company) ?? chiefOf(this.wave, company ? new Set([...this.bodies].filter((k) => !(k in HUGE))) : this.bodies, Math.random, this.met) : null;
-    if (boss) this.chief = { ...this.chief, blows: this.chief.blows * rules().tough * (1 + TEAM.gladiator.boss * others) };
+    if (boss) this.chief = { ...this.chief, blows: this.chief.blows * (this.booker?.weight ?? 1) * rules().tough * (1 + TEAM.gladiator.boss * others) };
     if (this.wave === 2 * BOSS && this.chief.kind in HUGE) try { localStorage.setItem(MET, this.chief.kind); } catch { /* da kommer den samme først neste gang */ }
     const booked = this.booker?.picks() ?? null; // Produsenten kan ha valgt hvem som kommer
-    const kinds = foesOf(this.wave, Math.random, booked ?? this.kinds, this.chief?.kind, company ? TEAM.gladiator.foes * (others + 1) * tide.foes : MORE, this.shieldless && this.kinds.has('skjold'), Boolean(booked));
+    const kinds = foesOf(this.wave, Math.random, booked ?? this.kinds, this.chief?.kind, (company ? TEAM.gladiator.foes * (others + 1) * tide.foes : MORE) * (this.booker?.weight ?? 1), this.shieldless && this.kinds.has('skjold'), Boolean(booked));
     this.open(this.chief);
     this.huge?.clear();
     this.huge = this.giants[this.chief?.kind] ?? null;
     const { huge } = this;
     game.wave(kinds.length, kinds, huge ? 2 : (CROWD[this.wave - 1] ?? CROWD.at(-1)) + TEAM.gladiator.room * Math.min(TEAM.extra, others));
-    if (huge) huge.rouse(this.chief.blows, MIDDLE);
+    if (huge) { huge.rouse(this.chief.blows, MIDDLE); this.entrance.opens(this.chief, huge); }
     this.before = this.foes;
     this.had = this.quest.lives;
   }
@@ -450,13 +488,14 @@ export class Gladiator {
     game.shieldAt = null;
     this.bane.settings.danger = dangerOf(this.wave);
     shutGate(game);
-    game.sound.once('horn');
-    game.sound.shine(this.wave % BOSS ? 'jakt' : 'stor', this.wave % BOSS ? 14 : 24);
-    this.cheer(5);
+    // Sjefen har sin egen inngang, og musikken slår ikke til før han er der, se entre.js.
+    if (!boss) { game.sound.mark('bolge'); game.sound.shine('jakt', 14); game.world.arena.cheer(3); }
+    this.entrance.opens(chief);
     const pace = paceOf(this.wave);
     game.crowd.pace = onScreen({ ...pace, pause: pace.pause * TEAM.gladiator.pause ** this.others * this.tide.pause, ...(this.others && { miss: TEAM.gladiator.miss * this.tide.pause, wide: 1 }) }, game.inVR);
     game.gunner.goal = this.gunman ? this.spot.clone() : null; // der blasteren hans lander
-    game.say(this.chief?.kind === GUNMAN ? 'Hit his shots back\nwith the sword!' : boss ? `${KINDS[this.chief.kind]?.title ?? HUGE[this.chief.kind].title}!` : `Wave ${this.wave}`, boss ? 5 : 3);
+    // Kommer noen med skilt, sier skiltet det.
+    if (this.chief?.kind === GUNMAN) game.say('Hit his shots back\nwith the sword!', 5); else if (!boss && !this.entrance.sent) game.say(`Wave ${this.wave}`, 3);
   }
 
   beaten() {
@@ -467,6 +506,7 @@ export class Gladiator {
     this.wait = NUDGE;
     this.waited = 0;
     this.cheer(7);
+    game.sound.mark('seier');
     this.score();
     this.shut = true;
     const what = this.prize || this.gunman || (this.wave === BOSS && !game.blaster.owned) ? 'blaster' : prizeAfter(this.wave, quest.lives, Math.random, !this.bowed);
@@ -509,6 +549,7 @@ export class Gladiator {
   lose() {
     const { game, quest } = this;
     quest.lives--;
+    game.sound.mark('tap');
     if (quest.lives > 0) {
       game.say(`${quest.lives} ${quest.lives > 1 ? 'lives' : 'life'} left`, 5);
       return false;
@@ -525,7 +566,7 @@ export class Gladiator {
     const better = this.score();
     this.last = { wave, time, felled, better, place: this.list() };
     this.begin();
-    game.sound.once('jubel');
+    game.world.arena.react(better ? 'vunnet' : 'tapt');
     game.say(`${better ? 'New record!' : this.last.place ? `Number ${this.last.place} on the list!` : 'Game over.'} \nWave ${wave}, ${clock(time)}`, 9);
   }
 
@@ -545,8 +586,26 @@ export class Gladiator {
   }
 
   cheer(seconds) {
+    this.game.world.arena.react(seconds > 6 ? 'vunnet' : 'felt');
     this.game.world.arena.cheer(seconds);
-    this.game.sound.once('jubel');
+  }
+
+  // Det som står på lysbåndet. Den store tavla folder seg sammen mens du slåss, for da har du båndet rundt deg, og brillene får mindre å tegne.
+  lights(delta) {
+    const { game, quest, favour, entrance, band, state, booker } = this;
+    const fighting = state === 'slag';
+    const pals = this.net.company ? this.net.pals.map((p) => !p.fit) : this.team.bots.map((b) => b.floored);
+    const sent = entrance.now && entrance.now.time < 3.4 ? { words: entrance.now.top, tone: style.SUN } : favour.news;
+    band.show({
+      lives: Math.max(0, quest.lives), team: pals, wave: this.wave + (fighting || state === 'premie' ? 0 : 1), left: fighting ? this.foes : null, heat: favour.heat, boo: favour.booing,
+      words: sent?.words, tone: sent?.tone, pot: booker?.pot?.now ?? null, bet: booker?.bet ?? 0, gift: favour.ready,
+    });
+    band.update(delta);
+    game.world.arena.fever = fighting ? favour.heat / 100 : 0.4;
+    const { root } = this.board;
+    this.folded = THREE.MathUtils.clamp((this.folded ?? 0) + (fighting ? delta : -delta) / 0.6, 0, 1);
+    root.visible = this.folded < 1;
+    root.scale.y = root.scale.x * Math.max(0.02, 1 - this.folded * this.folded * (3 - 2 * this.folded));
   }
 
   // Tavla på tribunen. Den tegnes bare på nytt når noe er annerledes.
