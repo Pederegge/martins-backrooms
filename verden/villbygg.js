@@ -1,6 +1,7 @@
 // Det man ser i den store jungelen. Kartet står i villmark.js, og stoffene i villstoff.js.
 // Alt som står stille, ligger i store biter på 38 meter, så det som er bak deg ikke tegnes. Småplantene følger med deg rundt.
 import * as THREE from 'three';
+import { trodden } from './skogfolk.js';
 import { loadFoam, FOAM } from './bolger.js';
 import { Shade, leafy, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies, idol, loadBeasts } from './dyr.js';
@@ -669,6 +670,7 @@ export class Meadow {
       const size = (glade ? 0.28 : [0.6, 0.95, 0.85, 0.95][kind]) * (0.6 + 0.65 * roll(i * 5.1) + 0.55 * roll(i * 6.7) ** 5) * (path < 3 ? 0.62 : 1 + 0.3 * lush);
       if (!glade && crowded(x, z, size * [1.0, 1.35, 0.8, 1.1][kind])) continue;
       if (chuteAt(x, z, 0.75 + 0.6 * size) < y + 1.1 * size + 0.1) continue; // ingen blader opp gjennom rutsjebanen
+      if (trodden(x, z, 0.55 * size)) continue; // ikke der noen bor eller går
       const key = `${Math.floor(x / 8)} ${Math.floor(z / 8)}`;
       if (!this.cells.has(key)) this.cells.set(key, []);
       this.cells.get(key).push({ kind, x, y: y - 0.04, z, size, turn: roll(i) * 6.28, hue: 0.5 * flock(x, z, 3) + 0.5 * roll(i * 2.9), tone: 0.7 + 0.5 * roll(i * 7.7), tall: 0.8 + 0.4 * roll(i * 9.1) });
