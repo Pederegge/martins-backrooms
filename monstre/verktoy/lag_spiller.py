@@ -167,9 +167,9 @@ B, K, P, A = WAYS['bo'], WAYS['kiki'], WAYS['pip'], WAYS['valgt']
 WAYS.update({
     'bo': dict(B, brows=(0.026, 0.0110, -0.001, -0.16), cock=0.019, cockslope=0.12, skew=0.36, smirk=9.0),
     'kiki': dict(K, brows=(0.017, 0.0062, 0.007, -0.16), cock=0.027, cockslope=0.24, skew=0.20, smirk=16.0, mouth=(K['mouth'][0], K['mouth'][1], K['mouth'][2] * 1.45)),
-    # Kiki, mer rampete og kvikk: skarpere øyelokk, spiss og bustete lugg med mørke tupper, åpent, skjevt flir med en hjørnetann, fregner og slankere kropp.
-    'kiki3': dict(K, brows=(0.019, 0.0072, 0.002, -0.26), cock=0.033, cockslope=0.36, skew=0.16, smirk=5.0, mouth=(1.0700, 8.0, 0.044), freckles=1.0, blush=0.45, brow_colour=(0.42, 0.07, 0.20), tuft='rampelugg',
-                  dip=((0.62, 0.10, 0.34), (0.70, 0.14, 0.40)), ball=(0.038, 0.044, 0.033), lid=(0.051, 0.034, 0.055), iris=((0.20, 0.05, 0.42), (0.86, 0.44, 1.0)), fur=((0.96, 0.36, 0.50), (0.99, 0.44, 0.56)), fringe=1.5, snout=(-0.1070, 1.0712, 0.049, 0.048, 0.033),
+    # Kiki, mer rampete og kvikk: skarpere øyelokk, myk lugg kastet til siden med mørke tupper, jevnt flir med en hjørnetann, fregner og slankere kropp.
+    'kiki3': dict(K, brows=(0.019, 0.0072, 0.002, -0.26), cock=0.033, cockslope=0.36, skew=0.0, smirk=0.0, mouth=(1.0690, 11.0, 0.041), freckles=1.0, blush=0.45, brow_colour=(0.42, 0.07, 0.20), tuft='rampelugg',
+                  dip=((0.88, 0.27, 0.45), (0.93, 0.33, 0.50)), ball=(0.038, 0.044, 0.033), lid=(0.051, 0.034, 0.055), iris=((0.20, 0.05, 0.42), (0.86, 0.44, 1.0)), fur=((0.96, 0.36, 0.50), (0.99, 0.44, 0.56)), fringe=1.05, snout=(-0.1070, 1.0712, 0.049, 0.048, 0.033),
                   body=(0.150, 0.132, 0.112), thick=(0.047, 0.042, 0.035), ear=(0.176, 1.156, 0.058, 0.070)),
     'pip': dict(P, brows=(0.015, 0.0058, 0.010, -0.16), cock=0.018, cockslope=0.22, skew=0.22, smirk=16.0, mouth=(P['mouth'][0], P['mouth'][1], P['mouth'][2] * 1.5)),
     'valgt': dict(A, tuft='vill', fringe=1.6, nick=True, brows=(0.015, 0.0056, 0.010, -0.16), cock=0.010, cockslope=0.08, skew=0.18, smirk=14.0, mouth=(A['mouth'][0], A['mouth'][1], A['mouth'][2] * 1.6),
@@ -545,9 +545,11 @@ def spike(x, y, dx, dz, thick=0.020, back=0.0):
     return ([(x, y, 1.284), (x + dx * 0.45, y - 0.004 + back * 0.5, 1.290 + dz * 0.55), (x + dx, y - 0.010 + back, 1.290 + dz)], (thick, thick * 0.72, 0.0014))
 TUFTS['vill'] = [spike(-0.004, -0.004, 0.040, 0.136, 0.028), spike(-0.024, 0.004, -0.050, 0.108, 0.026), spike(0.022, 0.0, 0.100, 0.082, 0.026), spike(-0.046, 0.010, -0.112, 0.058, 0.024), spike(0.050, 0.012, 0.118, 0.026, 0.022),
                   spike(0.000, 0.040, -0.010, 0.112, 0.026, 0.044), spike(-0.012, -0.040, -0.046, 0.040, 0.018, -0.036), spike(0.040, 0.044, 0.070, 0.066, 0.022, 0.040)]
-# Kiki: luggen er kastet til siden og spriker bak, som om hun nettopp har løpt.
-TUFTS['rampelugg'] = [([(-0.026, -0.030, 1.280), (0.010, -0.084, 1.300), (0.052, -0.116, 1.272), (0.074, -0.122, 1.236)], (0.024, 0.023, 0.014, 0.0014)), ([(-0.030, -0.020, 1.284), (-0.036, -0.082, 1.304), (-0.064, -0.112, 1.278), (-0.090, -0.116, 1.250)], (0.022, 0.019, 0.011, 0.0014)),
-                      spike(-0.022, 0.000, -0.034, 0.126, 0.023, 0.006), spike(0.006, 0.006, 0.040, 0.140, 0.024, 0.014), spike(-0.048, 0.006, -0.104, 0.080, 0.022, 0.010), spike(0.034, 0.016, 0.108, 0.086, 0.022, 0.024), spike(-0.012, 0.044, -0.040, 0.092, 0.024, 0.056), spike(-0.066, 0.014, -0.120, 0.030, 0.019, 0.014)]
+# Kiki: en tykk, myk lugg kastet til siden, og én tust som aldri vil ligge. Spriker den til alle kanter, ser den ut som en krone.
+TUFTS['rampelugg'] = [([(0.070, -0.010, 1.248), (0.028, -0.052, 1.276), (-0.030, -0.084, 1.268), (-0.078, -0.100, 1.236), (-0.104, -0.106, 1.196)], (0.032, 0.036, 0.032, 0.021, 0.002)),
+                      ([(0.040, 0.030, 1.262), (-0.010, -0.004, 1.284), (-0.066, -0.032, 1.278), (-0.120, -0.044, 1.256), (-0.166, -0.048, 1.268)], (0.036, 0.036, 0.033, 0.021, 0.002)),
+                      ([(0.020, 0.010, 1.270), (-0.008, 0.010, 1.318), (-0.004, -0.004, 1.350), (0.030, -0.022, 1.362), (0.056, -0.032, 1.344)], (0.040, 0.034, 0.025, 0.014, 0.002)),
+                      ([(-0.010, 0.026, 1.270), (-0.046, 0.026, 1.308), (-0.088, 0.016, 1.326), (-0.116, 0.008, 1.316)], (0.038, 0.028, 0.016, 0.002))]
 CURLS = TUFTS[WAY['tuft']]
 # Hår som faller rundt ansiktet: bare en bustete topp, eller en hel hette med midtskill.
 HOOD = {None: [], 'topp': [([(x * 0.5, 0.0, 1.290), (x, -0.030, 1.318 - 0.25 * abs(x)), (x * 1.7, -0.052, 1.310 - 0.5 * abs(x))], (0.040, 0.026, 0.003)) for x in (-0.066, -0.030, 0.012, 0.050, 0.080)],
