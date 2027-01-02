@@ -144,6 +144,7 @@ export function litter(bane, middle) {
     const big = 0.1 + 0.34 * roll(i + 0.77) ** 3;
     const x = middle + WIND(z) + side * (1.25 + big + 1.5 * roll(i + 0.52) ** 2);
     if (bane.trunks.some((t) => Math.hypot(x - t.x, z - t.z) < t.r + big + 0.3)) continue;
+    if (Math.hypot(x - POOL.x, z - POOL.z) < 1.5 + big) continue; // ikke i pytten
     const g = new THREE.SphereGeometry(big, 10, 7);
     const p = g.attributes.position;
     for (let n = 0; n < p.count; n++) {
