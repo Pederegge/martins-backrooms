@@ -77,6 +77,9 @@ function bay() {
   return g;
 }
 
+// Brenner det en lampe i gangen bak faget med dette tallet? Det samme som lit i shaderen, med god margin.
+export const glows = (seed) => { const n = Math.sin(seed * 91.7) * 437.5, h = n - Math.floor(n); return h > 0.5 && h < 0.95; };
+
 // bays er { x, y, z, inward: [x, z], half, torches: [venstre, høyre], seed }. stone er bildet av steinen, og breaking når illusjonen ryker.
 export function gallery(bays, stone, uBreak) {
   const g = bay();
