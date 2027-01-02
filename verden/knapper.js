@@ -71,6 +71,7 @@ export class Buttons {
         return best;
       }
     }
+    if (this.digits && list.length) game.digitsAt = performance.now(); // da er tallene tavlas, se gester.js
     for (let i = 0; this.digits && i < list.length; i++) {
       const held = game.keys.has(`Digit${i + 1}`);
       if (held && !ready[`key${i}`]) { ready[`key${i}`] = true; return i; }

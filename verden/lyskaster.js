@@ -41,7 +41,7 @@ export class Spotlights {
           if (position.y > 5.0) { // stripa er sterkest når lyset peker mot deg
             vec3 lamp = place[3].xyz;
             vN = vec3(streakSeen(lamp) * mix(0.45, 1.0, smoothstep(0.3, 0.95, dot(normalize(cameraPosition - lamp), -normalize(place[1].xyz)))));
-            p.xyz = streak(lamp, position.xz, vec2(0.6, 0.022));
+            p.xyz = streak(lamp, position.xz, vec2(0.19, 0.014));
             p.xyz = cameraPosition + (p.xyz - cameraPosition) * 0.6; // den går foran publikum og muren, men ikke foran det som er nær deg
           }
           gl_Position = projectionMatrix * viewMatrix * p;
@@ -58,8 +58,9 @@ export class Spotlights {
           vec3 to = cameraPosition - vAt; float far = length(to);
           float edge = abs(dot(normalize(vN), to / max(far, 1e-3))); // myk i kanten
           // Støv og røyk fra ildfatene driver gjennom lyset.
+          float light_;
           float dust = texture2D(uNoise, vAt.xz * 0.07 + vec2(uTime * 0.008, vAt.y * 0.09 - uTime * 0.012)).b;
-          float light = edge * edge * edge * mix(1.5, 0.3, smoothstep(0.0, 0.8, vDown)) * smoothstep(1.0, 0.7, vDown) * (0.4 + 1.2 * smoothstep(0.3, 0.7, dust)) * smoothstep(0.8, 4.0, far);
+          light_ = edge * edge; float light = light_ * light_ * mix(0.85, 0.4, smoothstep(3.0, 6.5, vAt.y)) * mix(1.5, 0.3, smoothstep(0.0, 0.8, vDown)) * smoothstep(1.0, 0.7, vDown) * (0.4 + 1.2 * smoothstep(0.3, 0.7, dust)) * smoothstep(0.8, 4.0, far);
           if (vDown < 0.0) light = 40.0; // linsa
           gl_FragColor = vec4(vec3(${COLD.map((c) => c.toFixed(2))}) * light * uMuch * 0.075, 1.0);
           #include <colorspace_fragment>
@@ -82,18 +83,20 @@ export class Spotlights {
   update(delta, game, on) {
     this.time += delta;
     const { head, bane } = game;
+    const { aim = null, dusk = 0 } = this; // under en entre peker begge på porten, se entre.js
     const seen = game.monsters.filter((m) => m.root.visible && m.away !== Infinity && m.tip === null).map((m) => ({ m, far: Math.hypot(m.root.position.x - head.x, m.root.position.z - head.z) - (this.lamps.some((l) => l.prey === m) ? 1.5 : 0) })).sort((a, b) => a.far - b.far).slice(0, 2).map(({ m }) => m);
     // De bytter ikke mål med hverandre.
     for (const l of this.lamps) if (!seen.includes(l.prey)) l.prey = null;
     for (const m of seen) if (!this.lamps.some((l) => l.prey === m)) this.lamps.filter((l) => !l.prey).sort((a, b) => a.at.distanceTo(m.root.position) - b.at.distanceTo(m.root.position))[0].prey = m;
     this.lamps.forEach((l, i) => {
-      if (l.prey) spot.copy(l.prey.root.position);
+      if (aim) spot.set(aim.x + (this.middle - aim.x) * 0.1, 0, aim.z + (this.middle - aim.z) * 0.1);
+      else if (l.prey) spot.copy(l.prey.root.position);
       else { const a = this.time * 0.22 + i * Math.PI; spot.set(this.middle + Math.cos(a) * 7.5, 0, this.middle + Math.sin(a * 1.3) * 7.5); } // leter over sanden
       way.set(spot.x - l.at.x, 0, spot.z - l.at.z);
       const far = way.length();
-      if (far > 0.02) l.at.addScaledVector(way, Math.min(1, (Math.min(FAST, 0.6 + far * 2.2) * delta) / far));
+      if (far > 0.02) l.at.addScaledVector(way, Math.min(1, (Math.min(aim ? 26 : FAST, 0.6 + far * (aim ? 4.5 : 2.2)) * delta) / far));
       l.at.y = bane.groundAt(l.at.x, l.at.z);
-      l.power = POWER * on;
+      l.power = POWER * on * (1 + 0.5 * dusk);
       way.set(l.at.x - l.x, l.at.y - l.y, l.at.z - l.z);
       const long = way.length();
       place.compose(spot.set(l.x, l.y, l.z), turn.setFromUnitVectors(down, way.divideScalar(long)), size.set(WIDE, long + 0.6, WIDE)).toArray(this.places.array, i * 16);
@@ -101,7 +104,7 @@ export class Spotlights {
       shared.uSpots.value[i].set(l.at.x, l.at.z, WIDE, on);
     });
     this.places.needsUpdate = true;
-    this.material.uniforms.uMuch.value = on;
+    this.material.uniforms.uMuch.value = on * (1 + 0.9 * dusk);
     this.rays.visible = on > 0.01;
   }
 

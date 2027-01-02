@@ -1,6 +1,7 @@
 // Det man ser i den store jungelen. Kartet står i villmark.js, og stoffene i villstoff.js.
 // Alt som står stille, ligger i store biter på 38 meter, så det som er bak deg ikke tegnes. Småplantene følger med deg rundt.
 import * as THREE from 'three';
+import { trodden } from './skogfolk.js';
 import { loadFoam, FOAM } from './bolger.js';
 import { Shade, leafy, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies, idol, loadBeasts } from './dyr.js';
@@ -11,18 +12,23 @@ import { curl } from './slenge.js';
 import { BUILDING } from './bygging.js';
 import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
-import { Reflection, cascade, jungly, leafier, spray, survey } from './villglans.js';
+import { Reflection, cascade, field, jungly, leafier, spray, survey } from './villglans.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
-import { BRIDGES, CAMP, CLIFFS, DECKS, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, HUTS, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath, crafts } from './villmark.js';
+import { BRIDGES, CAMP, CLIFFS, DECKS, FALLEN, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, HUTS, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PEBBLES, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath, crafts } from './villmark.js';
 import { LEAF, leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildToys } from './lekebygg.js';
+import { chuteAt } from './lekekart.js';
 import { buildSwing } from './svingbygg.js';
 import { buildFerd } from './villferdbygg.js';
 import { buildTop } from './toppbygg.js';
 import { shared } from './flater.js';
+import { RICH } from './svake.js';
+import { jungleGrass } from './jungelgress.js';
+import { footing } from './jungelbunn.js';
+import { beams, garlands } from './jungelheng.js';
 import { Thicket, buildTown, crown } from './lyktebyen.js';
-import { Around, Rests } from './naert.js';
+import { Around, Rests, parted } from './naert.js';
 import { LOGS as SEATS, cosyCamp } from './leirkos.js';
 import { fort } from './villborg.js';
 
@@ -35,8 +41,8 @@ MOODS.jungelskumring = { low: [0.07, 0.085, 0.15], glow: [0.2, 0.13, 0.2], high:
 MOODS.jungelmorke = { ...MOODS.jungelskumring, way: MOON };
 MOODS.jungelnatt = { low: [0.03, 0.055, 0.085], glow: [0.075, 0.125, 0.18], high: [0.008, 0.016, 0.045], sun: [0.32, 0.46, 0.68], soft: [0.07, 0.1, 0.155], way: MOON, thick: 0.0145 };
 
-const CHUNK = 38;
-const SMALL = 2600; // hjørner
+const CHUNK = RICH ? 19 : 38;
+const SMALL = RICH ? 0 : 2600; // hjørner. Med det ekstra tegnes alle bitene i ett kall, se sammekall.js, og da sparer det trekanter å ha dem hver for seg
 const STRANGLERS = [[RUIN.x + 9.1, RUIN.z + 6.4, 0.62, 13], [RUIN.x - 6.6, RUIN.z + 6.6, 0.5, 11], [RUIN.x - 11.7, RUIN.z - 8.5, 0.45, 12]]; // trærne på tempelet: sted, tykkelse og høyde
 
 // En klynge med løv, mørk innerst og nederst. many er antall greiner.
@@ -102,7 +108,7 @@ export function pole(pile, from, to, r, tint, sides, more = {}) {
 }
 
 // En kampestein som fyller en firkant. Sidene er ujevne, men toppen er flat, for der skal du gå.
-export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8, 0.8, 0.74], step = 0.9, rough = 0.5, flat = true, round_ = false } = {}) {
+export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8, 0.8, 0.74], step = 0.9, rough = 0.5, flat = true, round_ = false, near = 0 } = {}) {
   const [w, h, d] = [x1 - x0, top - low, z1 - z0];
   const [nx, ny, nz] = [w, h, d].map((k) => Math.max(2, Math.round(k / step)));
   const g = new THREE.BoxGeometry(w, h, d, nx, ny, nz);
@@ -116,7 +122,8 @@ export function boulder(pile, { x0, z0, x1, z1 }, top, low, seed, { tint = [0.8,
     const layer = Math.sin(y * 2.4 + 0.5 * wave(x, 0, z)) * 0.12;
     // Store blokker som er skjøvet ut og inn, med bratte kanter mellom seg.
     const chunk = roll(Math.floor((x + z) / 1.9 + 0.3 * Math.sin(y)) * 3.3 + Math.floor(y / 2.3 + seed) * 7.7 + seed) - 0.4;
-    const out = (rough * (0.3 + 0.3 * wave(x, y, z) + (round_ ? 1.35 : 1.0) * chunk) + layer * (round_ ? 1.8 : 1) + 0.26 * (1 - high)) * smooth(1.02, 0.86, high) + 0.04;
+    const bulge = (rough * (0.3 + 0.3 * wave(x, y, z) + (round_ ? 1.35 : 1.0) * chunk) + layer * (round_ ? 1.8 : 1) + 0.26 * (1 - high)) * smooth(1.02, 0.86, high) + 0.04;
+    const out = near && bulge > 0 ? near * (1 - Math.exp(-bulge / near)) : bulge; // der du kan gå inntil, stikker den aldri lenger ut enn near
     const [dx, dz] = [p.getX(i) / (w / 2), p.getZ(i) / (d / 2)];
     const m = Math.max(Math.abs(dx), Math.abs(dz));
     const corner = Math.abs(dx) > 0.99 && Math.abs(dz) > 0.99 ? -0.3 * smooth(1, 0.9, high) : 1; // hjørnene er brukket av
@@ -195,7 +202,7 @@ function cliffs(chunks) {
   for (const [n, p] of CLIFFS.entries()) {
     const [cx, cz] = [(p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2];
     const low = p.thick ? p.h0 - p.thick : Math.min(ground.at(p.x0, p.z0), ground.at(p.x1, p.z0), ground.at(p.x1, p.z1), ground.at(p.x0, p.z1), ground.at(cx, cz)) - 0.6;
-    boulder(chunks.of('stone', cx, cz), p, p.h0, low, n * 3.1 + 1, p.h0 < 1 ? { rough: 0.12 } : p.thick ? {} : { rough: 0.62, step: 1, round_: true });
+    boulder(chunks.of('stone', cx, cz), p, p.h0, low, n * 3.1 + 1, p.h0 < 1 ? { rough: 0.12 } : p.thick ? {} : { rough: 0.62, step: 1, round_: true, near: 0.42 });
     const green = chunks.of('leaf', cx, cz);
     // Løse steiner langs kanten av de høye klippene, så toppen ikke er en rett strek. De er lave nok til å gå over.
     if (p.h0 > 4 && !p.thick) for (const [s, [ax, az, bx, bz]] of [[p.x0, p.z0, p.x1, p.z0], [p.x1, p.z0, p.x1, p.z1], [p.x1, p.z1, p.x0, p.z1], [p.x0, p.z1, p.x0, p.z0]].entries()) for (let i = 0; i < Math.hypot(bx - ax, bz - az) / 1.7; i++) {
@@ -217,14 +224,7 @@ function cliffs(chunks) {
     }
   }
   // Steiner rundt foten av klippene og langs vannet.
-  for (let i = 0; i < 150; i++) {
-    const near = CLIFFS[i % CLIFFS.length];
-    const side = Math.floor(roll(i * 3) * 4);
-    const t = roll(i * 7);
-    const [x, z] = [[near.x0 + (near.x1 - near.x0) * t, near.z1 + 0.5], [near.x1 + 0.5, near.z0 + (near.z1 - near.z0) * t], [near.x0 - 0.5, near.z0 + (near.z1 - near.z0) * t], [near.x0 + (near.x1 - near.x0) * t, near.z0 - 0.5]][side];
-    if (CLIFFS.some((q) => x > q.x0 - 0.2 && x < q.x1 + 0.2 && z > q.z0 - 0.2 && z < q.z1 + 0.2) || (Math.abs(x - 73) < 4 && z > 14 && z < 22)) continue;
-    stone(chunks.of('stone', x, z), [x, ground.at(x, z) - 0.05, z], 0.25 + 0.5 * roll(i * 5), i);
-  }
+  for (const [x, z, size, i] of PEBBLES) stone(chunks.of('stone', x, z), [x, ground.at(x, z) - 0.05, z], size, i);
 }
 
 // Skogen har tatt tempelet tilbake: et tre med røtter som renner nedover trinnene, ranker langs kantene og busker på avsatsene.
@@ -351,12 +351,7 @@ function temple(chunks) {
   }
   // Taket over gangen, og steinene som er falt ned rundt ruinen.
   for (let i = 0; i < 13; i++) pile.box([cx - 12.2 + i * 2.03, RUIN.base + STORY * 2 - 0.12 - 0.05 * roll(i), cz], [1.98, 0.26, 3.4], { tint: [0.55, 0.54, 0.48], skew: 0.03, seed: i, scale: 0.3 });
-  for (let i = 0; i < 26; i++) {
-    const a = roll(i * 3) * 6.28;
-    const r = 15 + 5 * roll(i * 7);
-    const [x, z] = [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
-    if (toPath(x, z) < 2 || Math.abs(z - cz) < 2.4) continue;
-    const size = 0.6 + 0.5 * roll(i);
+  for (const { x, z, size, a, i } of FALLEN) {
     stone(pile, [x, ground.at(x, z) + 0.12, z], size, i * 3.3, [0.8, 0.79, 0.68]);
     for (let k = 0; k < 3; k++) { const b = a + 2 * k; bent(green, k % 2 ? 'monstera' : 'fern', [x + Math.cos(b) * size * 0.9, ground.at(x, z), z + Math.sin(b) * size * 0.8], [Math.cos(b), 1, Math.sin(b)], 0.8, [0.8, 1.02, 0.55], { parts: 2, droop: 1.4 }); }
   }
@@ -516,7 +511,7 @@ function camp(chunks, group, race) {
   // Skiltene står der stiene begynner, vendt mot midten.
   for (const [x, z, name, ink] of [[73.3, 75.4, 'LAGOON', '#9fe8ff'], ...(race ? [[67.4, 86.4, 'TREETOPS', '#d3b8ff']] : []), [68.6, 81, BUILDING ? 'BUILD HERE' : 'VILLAGE', '#ffe08a'], [82.4, 78.8, 'BIG TREES', '#b9f08a'], [81.4, 90, 'MUSHROOMS', '#ffb09a'], [70.4, 90.6, 'RUINS', '#e6dcc0'], [78.6, 90.4, 'TREE RACE', '#ffd257']]) post(x, z, Math.atan2(CAMP.x - x, CAMP.z + 0.6 - z), [name], ink);
   // Flagg mellom stolper rundt plassen.
-  const spots = [[69.5, 86.6], [70.8, 77.6], [79, 73.6], [83.6, 83.4]];
+  const spots = [[69.5, 86.6], [70.8, 77.6], [79.2, 76.6], [83.6, 83.4]]; // på denne siden av rutsjebanen, så snora ikke går gjennom den
   for (const [x, z] of spots) pole(bark, [x, ground.at(x, z) - 0.2, z], [x, ground.at(x, z) + 3.3, z], 0.07, [0.85, 0.75, 0.6], 8);
   for (let k = 0; k + 1 < spots.length; k++) {
     const [[ax, az], [bx, bz]] = [spots[k], spots[k + 1]];
@@ -674,6 +669,8 @@ export class Meadow {
       if (!glade && flock(x, z, 11) + 0.5 * lush < 0.3 * roll(i * 4.7)) continue; // her og der er det åpent
       const size = (glade ? 0.28 : [0.6, 0.95, 0.85, 0.95][kind]) * (0.6 + 0.65 * roll(i * 5.1) + 0.55 * roll(i * 6.7) ** 5) * (path < 3 ? 0.62 : 1 + 0.3 * lush);
       if (!glade && crowded(x, z, size * [1.0, 1.35, 0.8, 1.1][kind])) continue;
+      if (chuteAt(x, z, 0.75 + 0.6 * size) < y + 1.1 * size + 0.1) continue; // ingen blader opp gjennom rutsjebanen
+      if (trodden(x, z, 0.55 * size)) continue; // ikke der noen bor eller går
       const key = `${Math.floor(x / 8)} ${Math.floor(z / 8)}`;
       if (!this.cells.has(key)) this.cells.set(key, []);
       this.cells.get(key).push({ kind, x, y: y - 0.04, z, size, turn: roll(i) * 6.28, hue: 0.5 * flock(x, z, 3) + 0.5 * roll(i * 2.9), tone: 0.7 + 0.5 * roll(i * 7.7), tall: 0.8 + 0.4 * roll(i * 9.1) });
@@ -763,6 +760,7 @@ export class Mushrooms {
 
 export async function build(bane, renderer) {
   survey();
+  field.mow(); // stiene er som i jungelen igjen
   const [leaves, bark, plank, brick, grass, litter, sand, palm, cliff, beasts] = await Promise.all([
     picture('jungel-blader-2', { repeat: false, renderer }), picture('bark', { renderer, along: 4 }), picture('hus-gulv', { renderer, along: 4 }), picture('stein-vegg', { renderer, along: 4 }),
     picture('eng-gress', { renderer, along: 4 }), picture('jungel-bunn', { renderer, along: 4 }), picture('sand', { renderer, along: 4 }), picture('palme', { repeat: false, renderer }), picture('fjell', { renderer, along: 4 }), loadBeasts(), loadFoam(renderer),
@@ -777,6 +775,7 @@ export async function build(bane, renderer) {
     leaf: leafy(leaves, { bright: 1.6, more: leafier }),
   };
   mats.rock = rich(grit(cliff, { pale: 0.25, bright: 1.35, side: THREE.FrontSide }), { relief: 0.12, worn: 0.35, more: jungly({ creep: 0.12, cap: 0.9, wet: true }) });
+  if (RICH) mats.root = rich(grit(bark, { pale: 0.25, bright: 3.6, side: THREE.FrontSide }), { relief: 0.05, worn: 0.6, more: jungly({ creep: 0.02, sparse: 0.07 }) });
   const chunks = new Chunks();
   posts.length = boards.length = 0;
   const { of } = chunks;
@@ -813,6 +812,7 @@ export async function build(bane, renderer) {
   const ferd = bane.race ? buildFerd(chunks) : null; // soppene langs veiene i trærne
   const town = buildTown(chunks, bane.race);
   await breathe();
+  if (RICH) { garlands(chunks); footing(chunks); }
   const meshes = chunks.meshes(mats);
   await breathe();
   const palms = [palmBark.mesh(mats.bark), fronds.mesh(cards(palm, { sway: 1, pale: 0.05, bright: 2.1 }))];
@@ -845,13 +845,15 @@ export async function build(bane, renderer) {
   const meadow = new Meadow([sprouts(leaves, { reach }), sprouts(leaves, { reach, bright: 1.5 }), sprouts(leaves, { reach, bright: 1.7 }), sprouts(leaves, { reach })], reach);
   const rests = new Rests(); // det som ikke tegnes når du er langt unna
   rests.add(king, RUIN.x, RUIN.z, 48);
-  for (const m of meshes) if (/ \d \d$/.test(m.name)) rests.ball(m, m.name.startsWith('rock') ? 44 : 52, 7); // skogen helt i den andre enden er bak alle de andre trærne når du står på bakken
+  for (const m of meshes) if (/ \d+ \d+$/.test(m.name)) rests.ball(m, m.name.startsWith('rock') ? 44 : 52, 7); // skogen helt i den andre enden er bak alle de andre trærne når du står på bakken
   for (const b of boards) rests.add(b, b.position.x, b.position.z, 30);
   for (const m of [falls, haze]) rests.add(m, FALLS.x, FALLS.z, 66, 7);
   rests.add(mushrooms.mesh, GROVE.x, GROVE.z, 52);
   if (course) for (const m of course.group.children) if (m.geometry && m.frustumCulled) rests.ball(m, 40);
   const thicket = new Thicket(leaves);
-  group.add(...town.meshes, thicket.group, floor(soil({ grass, litter, sand })), ...meshes, ...palms, mushrooms.mesh, ...(course ? [course.group, ferd.mesh] : []), gems, falls, haze, king, meadow.group, sea);
+  const blades = RICH ? jungleGrass(grass) : null; // ekte gress rundt deg
+  const soils = floor(soil({ grass, litter, sand }));
+  group.add(...town.meshes, thicket.group, ...(RICH ? parted(soils, 11) : [soils]), ...meshes, ...palms, mushrooms.mesh, ...(course ? [course.group, ferd.mesh] : []), gems, falls, haze, king, meadow.group, sea);
   // Papegøyer på kanter og stolper, og sommerfugler der det er blomster.
   const perches = [...GIANTS.flatMap(([x, z, h]) => [[x - 3.8, h + 0.02, z - 1.2], [x + 3.8, h + 0.02, z + 1.4]]), [80.1, 0.82, 44.3], [82.3, 0.82, 56.3], [40, 11, 30], [57, 9, 17.5], [88, 9, 17], [RUIN.x - 3, RUIN.base + STORY * 5, RUIN.z - 3], [RUIN.x + 7.6, RUIN.base + STORY * 3, RUIN.z + 7.4], [73.4, 1.55, 80], [44, 5.2, 46.6]];
   const parrots = new Parrots(beasts, perches, 9, { seen: 30 });
@@ -863,6 +865,8 @@ export async function build(bane, renderer) {
   const pollen = falling(160, { speed: 0.1, wide: 16, size: 0.02, tint: [1, 0.9, 0.6], alpha: 0.7, wind: [0.9, 0.3] });
   const sky = heavens(MOON);
   await breathe();
+  const extra = RICH ? [blades.mesh, shafts(beams(), SUN, [1, 0.8, 0.44], 0.16, 4)] : []; // det ekstra til Quest 3
+  if (extra.length) group.add(...extra);
   group.add(parrots.group, flutter, flies, eyes, rays, pollen, sky);
 
   const casters = meshes.map((m) => ({ geometry: m.geometry, ...(m.name.startsWith('leaf') && { map: leaves }) }));
@@ -874,7 +878,7 @@ export async function build(bane, renderer) {
   if (course) shades.sun.scene.add(course.caps.shade, ferd.shade);
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
   all.add(group, bits.mesh);
-  const reflection = new Reflection(renderer, group, [sea, haze, meadow.group, thicket.group, flutter, flies, eyes, rays, pollen, parrots.group]);
+  const reflection = new Reflection(renderer, group, [...extra, sea, haze, meadow.group, thicket.group, flutter, flies, eyes, rays, pollen, parrots.group]);
   const top = bane.race ? await buildTop(renderer, { mats, leaves, beasts }) : null;
   if (top) { group.add(top.below); all.add(top.group, top.always, toys.group, swing.group); }
   bane.shed = (at, many, wide) => bits.burst(at, many, 0.7, wide);
@@ -882,11 +886,11 @@ export async function build(bane, renderer) {
     const { game } = bane;
     bits.burst(at, 7, 0.8);
     bits.burst({ x: game.head.x, y: Math.min(sling.top.y, game.head.y + 2.2), z: game.head.z }, 9 + Math.round(6 * hard), 0.7, 1);
-    game.sound?.from('blader', at.toArray(), { level: 0.7, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
+    game.sound?.from('blader', at.toArray(), { level: 0.35, rate: 0.9 + 0.2 * Math.random(), reach: 2 });
   };
   bane.vines = { grabbed, leafy: 1, lands: bane.race ? PIECES.filter((p) => p.h0 === p.h1 && p.h0 > 2 && ['dekk', 'gren', 'ruin', 'klippe'].includes(p.kind)) : null, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: curl(), material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
-  Object.assign(bane, { rests, scenery: { top, reflection, below: group, course, ferd, toys, swing, mats, leaves, plank, bark, meadow, thicket, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
+  Object.assign(bane, { rests, scenery: { blades, extra, top, reflection, below: group, course, ferd, toys, swing, mats, leaves, plank, bark, meadow, thicket, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
   let shade = shades.sun;
   bane.shine = (which) => { // bytter mellom sola og månen
     if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, [], middle, MOON, 92); shades.moon.scene = shades.sun.scene; }
@@ -899,6 +903,13 @@ export async function build(bane, renderer) {
   group.add(skyDome(shared.uNoise)); // toppen har sin egen himmel
   const world = await finish(bane, renderer, all, { sky: false, mood: 'jungeldag', fog: [0.4, 0.42, 0.34], dispose: () => { shades.sun.dispose(); shades.moon?.dispose(); top?.dispose(); reflection.dispose(); }, update: (delta, head) => {
     if (bane.aloft) return;
+    for (const m of extra) m.visible = shared.uRich.value > 0;
+    if (extra.length) { // strålene svinner når sola går ned, og når brillene får det for tungt
+      const [beam, strong] = [extra.at(-1), shared.uRich.value * Math.min(1, air.uSunny.value.x / 2.5)];
+      if (shared.uRich.value) blades.update(head, bane.game?.camera);
+      beam.visible &&= rays.visible && strong > 0.05;
+      beam.material.uniforms.uTint.value.set(1, 0.8, 0.44).multiplyScalar(strong);
+    }
     meadow.update(head, bane.game?.camera);
     thicket.update(head, bane.game?.camera);
     rests.update(head);

@@ -6,6 +6,8 @@ import * as look from './flater.js';
 import { GLOWING } from './kosmos.js';
 import { mergeGeometries } from '../vendor/utils/BufferGeometryUtils.js';
 import { roll } from './smaatt.js';
+import { RICH } from './svake.js';
+import { growth, litter, trimmed } from './aapningsvekst.js';
 
 export const START = { x: 15, y: 25, turn: 0 };
 const MIDDLE = 31;         // stien går nordover langs x = 31
@@ -275,7 +277,11 @@ export class Jungle {
     this.air();
     this.life();
     this.log();
+    if (this.wild) this.add(growth(this, MIDDLE));
   }
+
+  // Det ekstra som vokser til Quest 3. Ikke på skytebanen, den er nesten full fra før.
+  get wild() { return RICH && !this.bane.range && !this.bane.stubs; }
 
   add(m, order = 0) { m.frustumCulled = false; m.renderOrder = order; this.group.add(m); return m; }
 
@@ -286,6 +292,23 @@ export class Jungle {
       vertexShader: `${LIGHT}\n${vertexShader.replace(/\}\s*$/, `  vFog = ${fade ? `fog(vP, ${fade.toFixed(2)})` : 'vec4(0.0)'}; vLight = vec3(1.0); ${light}\n}`)}`,
       fragmentShader: `${LIGHT}\n${HEAD}\n${fragment}`, ...more,
     });
+  }
+
+  // Grå stein med sprekker, lav og mose der regnet samler seg. Følger med når steinen løftes.
+  stone() {
+    return this.make('varying vec3 vIn, vUp; void main() { vUv = uv; vSeed = 0.0; vIn = position; vUp = normal; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', `varying vec3 vIn, vUp; void main() {
+      vec3 k = abs(normalize(vUp)); vec2 q = k.y > max(k.x, k.z) ? vIn.xz : k.x > k.z ? vIn.zy : vIn.xy;
+      vec4 t = texture2D(uBark, q.yx * 0.55 + 0.2), f = texture2D(uBark, q * 1.3);
+      float big = texture2D(uNoise, q * 0.35).r, fine = texture2D(uNoise, q * 2.3).b, fur = mix(texture2D(uNoise, q * 4.1).g, texture2D(uNoise, q * 13.0 + 0.2).b, 0.45);
+      float h = 0.6 * t.a + 0.4 * f.a;
+      vec3 c = mix(vec3(0.085, 0.088, 0.085), vec3(0.19, 0.187, 0.165), h) * (0.55 + 0.6 * big + 0.5 * fine);
+      c = mix(c, vec3(0.3, 0.32, 0.22), 0.55 * smoothstep(0.58, 0.66, fine * 0.6 + big * 0.5)); // lav
+      c *= mix(0.4, 1.0, smoothstep(0.15, 0.3, h)); // sprekker
+      float moss = smoothstep(0.3, 0.72, vUp.y * 0.75 + 0.7 * (big - 0.35) + 0.6 * (fur - 0.4) + 0.3 * (fine - 0.5));
+      c = mix(c, mix(vec3(0.022, 0.042, 0.009), vec3(0.085, 0.145, 0.026), clamp(2.2 * (fur - 0.3) + 0.9 * (fine - 0.3), 0.0, 1.0)), moss);
+      vec3 n = normalize(vN + (1.0 - moss) * 0.5 * vec3(t.a - 0.45, f.a - 0.45, t.a - f.a) + moss * 0.5 * vec3(fur - 0.45, 0.1, fine - 0.45));
+      vec3 s = shadeAt(vP);
+      c = lit(c * 1.3, vP, n, 0.0, 0.015, vec2(s.x, mix(s.y, 1.0, 0.3)), mix(0.4, 1.0, smoothstep(-0.5, 0.25, vIn.y))); ${DONE} }`);
   }
 
   trees() {
@@ -327,14 +350,16 @@ export class Jungle {
     for (const [i, t] of (this.bane.stubs ?? []).entries()) tables.push({ ...t, y: this.bane.earthAt(t.x, t.z), seed: 0.21 + 0.37 * i, roots: 0.5 });
     for (const { x, z, r } of tables) this.roots.push(r === TABLE ? { x, z, r: 0.95, soft: true } : { x, z, r: r * 2.4, trunk: r });
     const low = tables.map((t) => trunkShape({ ...t, r: t.r * 0.9, tall: t.high, sides: 20, rows: t.high > 1 ? 7 : 5, broken: 1 }));
-    const g = mergeGeometries([...near, ...far, ...limbs, ...(cut ? [stump] : []), ...low]);
+    const extra = this.wild ? litter(this.bane, MIDDLE) : null;
+    if (extra) { this.add(new THREE.Mesh(mergeGeometries(extra.stones), this.stone())); this.roots.push(...extra.spots); }
+    const g = mergeGeometries([...near, ...far, ...limbs, ...(cut ? [stump] : []), ...low, ...(extra?.roots ?? [])]);
     this.barkCode = `
       vec4 t = texture2D(uBark, vUv), big = texture2D(uBark, vUv * 0.31 + 0.4);
       float h = t.a * 0.75 + big.a * 0.25;
       vec3 n = groove(vUv, normalize(vN), t.a);
       vec3 c = t.rgb * (0.55 + 0.9 * big.a) * 1.15;
       // Mosen vokser i furene, nederst og på den siden som vender fra sola.
-      float grow = texture2D(uNoise, vec2(vUv.x * 0.21, vP.y * 0.13)).a + 0.32 * exp(-max(vP.y, 0.0) * 0.4) + 0.2 * dot(vN, vec3(0.5, 0.5, 0.6)) - 0.24 * h;
+      float grow = texture2D(uNoise, vec2(vUv.x * 0.21, vP.y * 0.13)).a + 0.32 * exp(-max(vP.y, 0.0) * 0.4) + 0.2 * dot(vN, vec3(0.5, 0.5, 0.6)) - 0.24 * h - 0.42 * step(1.01, vSeed);
       float moss = smoothstep(0.42, 0.62, grow), fuzz = 0.75 * texture2D(uNoise, vUv.yx * 2.9 + 0.2 * t.a).b + 0.25 * big.a;
       // Helt inntil ser du at mosen er små dotter, og at barken er ru.
       float near = smoothstep(5.0, 1.0, distance(vP, cameraPosition));
@@ -349,7 +374,7 @@ export class Jungle {
     this.add(new THREE.Mesh(g, this.make('attribute float ao; void main() { vUv = uv; vSeed = ao; vN = normal; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', `void main() {
       ${this.barkCode}
       vec3 s = shadeAt(vP);
-      c = lit(c, vP, n, 0.0, 0.1 * (1.0 - moss), vec2(s.x, 1.0), vSeed); ${DONE} }`)));
+      c = lit(c, vP, n, 0.0, 0.1 * (1.0 - moss), vec2(s.x, 1.0), min(vSeed, 1.0) * (vSeed > 1.01 ? 0.45 + 0.55 * max(n.y, 0.0) : 1.0)); ${DONE} }`)));
     const flat = (r) => new THREE.CircleGeometry(r * 1.05, 28).rotateX(-Math.PI / 2);
     const lids = tables.map((t) => flat(t.r * 0.94).rotateY(t.seed * 9).translate(t.x, t.y + t.high, t.z));
     if (cut || !lids.length) lids.push(flat(STUMP.r).translate(STUMP.x, STUMP.top, STUMP.z));
@@ -368,6 +393,7 @@ export class Jungle {
 
   leaves() {
     const { bane } = this;
+    const ahead = RICH ? trimmed : (m) => m; // bare det foran deg
     // Løvet: tre greiner på kryss i hver klase.
     const cards = [0, 1.05, 2.1].map((a, i) => new THREE.PlaneGeometry(1, 1).rotateZ(0.5 * (i - 1)).rotateX(i === 1 ? 0.9 : -0.35).rotateY(a));
     const bunch = mergeGeometries(cards);
@@ -385,7 +411,7 @@ export class Jungle {
     // I starten går dere rett gjennom løvet her.
     if (bane.trunks.includes(TREE)) for (let i = 0; i < 150; i++) hang(MIDDLE + (roll(i + 0.2) - 0.5) * 15, 0.1 + 5.4 * roll(i + 0.4), CURTAIN - 0.9 - 1.3 * roll(i + 0.8), 1.5 + 1.1 * roll(i + 0.7), i + 900);
     const at = (tile, v = 'uv') => `vUv = ${vec(TILE[tile].slice(0, 2))} + ${v} * ${vec(TILE[tile].slice(2))};`;
-    this.add(instanced(bunch, places, this.make(`attribute vec4 place, extra;
+    this.add(ahead(instanced(bunch, places, this.make(`attribute vec4 place, extra; uniform float uRich;
       void main() {
         ${at('branch')} vSeed = place.w;
         float s = sin(extra.y), c = cos(extra.y);
@@ -400,7 +426,8 @@ export class Jungle {
         vec4 t = texture2D(uLeaves, vUv); ${EDGE}
         vec3 c = t.rgb * mix(vec3(0.8, 0.95, 0.7), vec3(1.25, 1.1, 0.75), vSeed);
         c *= vLight; ${LEAFY} }`, { ...CUT, light: `float sun = smoothstep(0.35, 0.6, texture2D(uNoise, vP.xz * 0.05 + vP.y * 0.03).r + 0.12);
-        vLight = lit(vec3(1.0), vP, vN, 0.9, 0.0, vec2(sun, 1.0), 0.75 + 0.25 * sun);` }), extra));
+        float deep = mix(1.0, 0.24 + 1.0 * smoothstep(0.12, 0.62, length(position)) + 0.12 * vN.y, uRich); // mørkt inne i klasen, lyst ytterst
+        vLight = deep * lit(vec3(1.0), vP, vN, 0.9, 0.0, vec2(sun, 1.0), 0.75 + 0.25 * sun);` }), extra)));
 
     // Et blad: en bue ut fra midten av planten. position.z er hvilket blad det er, og uv er stedet på det.
     const plant = (many, rows = 5) => {
@@ -457,8 +484,8 @@ export class Jungle {
       vec3 c = t.rgb * ${tint};
       c *= vLight; ${LEAFY} }`;
     const bends = bane.range ? 3 : 5; // på skytebanen står plantene så langt unna at bladene klarer seg med færre knekk
-    this.add(instanced(plant(8, bends), ...swap(grow(190, 10.5, 1.3, 0.75), this.make(BLADE('fern', 0.34, 1.45, 1.4), leaf('mix(vec3(0.65, 0.75, 0.5), vec3(1.1, 0.98, 0.62), vSeed)'), LEAF('0.05')))));
-    this.add(instanced(plant(6, bends), ...swap(grow(105, 31.5, 1.9, 0.9), this.make(BLADE('broad', 0.36, 1.85, 1.2), leaf('mix(vec3(0.55, 0.72, 0.6), vec3(0.95, 0.9, 0.6), vSeed)'), LEAF('0.22')))));
+    this.add(ahead(instanced(plant(8, bends), ...swap(grow(190, 10.5, 1.3, 0.75), this.make(BLADE('fern', 0.34, 1.45, 1.4), leaf('mix(vec3(0.65, 0.75, 0.5), vec3(1.1, 0.98, 0.62), vSeed)'), LEAF('0.05'))))));
+    this.add(ahead(instanced(plant(6, bends), ...swap(grow(105, 31.5, 1.9, 0.9), this.make(BLADE('broad', 0.36, 1.85, 1.2), leaf('mix(vec3(0.55, 0.72, 0.6), vec3(0.95, 0.9, 0.6), vSeed)'), LEAF('0.22'))))));
     // Små planter som dekker bunnen, og blomster langs stien.
     const low = grow(420, 57.5, 0.95, 0.24, 0.2);
     if (bane.range?.log) for (let i = 0; i < 26; i++) { // små bregner som vokser inntil stokken
@@ -467,7 +494,7 @@ export class Jungle {
       low[0].push([x, bane.earthAt(x, z) - 0.02, z, roll(i + 8.8)]);
       low[1].push([0.2 + 0.2 * roll(i * 1.9), 0, 0, 0]);
     }
-    this.add(instanced(plant(5, 2), ...swap(low, this.make(BLADE('fern', 0.36, 1.2, 1.1), leaf('vec3(0.8, 0.82, 0.5)'), LEAF('0.0')))));
+    this.add(ahead(instanced(plant(5, 2), ...swap(low, this.make(BLADE('fern', 0.36, 1.2, 1.1), leaf('vec3(0.8, 0.82, 0.5)'), LEAF('0.0'))))));
     const cross = mergeGeometries([0, 1.57].map((a) => new THREE.PlaneGeometry(0.5, 1).translate(0, 0.48, 0).rotateY(a)));
     this.add(instanced(cross, ...swap(grow(46, 83.5, 1.5, 0.5, 0.95), this.make(`attribute vec4 place, extra;
       void main() {
@@ -591,7 +618,7 @@ export class Jungle {
       at.setY(i, this.bane.earthAt(x, z) + 0.16 * out * (z < ROOM.y * CELL ? open : 1));
     }
     g.computeVertexNormals();
-    this.add(new THREE.Mesh(g, this.make('void main() { vN = normal; vUv = uv; vSeed = 0.0; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', `void main() {
+    this.add(new THREE.Mesh(g, this.make('void main() { vN = normal; vUv = uv; vSeed = 0.0; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', `uniform float uRich; void main() {
       vec2 w = vP.xz;
       vec2 turned = mat2(0.79, -0.61, 0.61, 0.79) * w;
       vec4 a = texture2D(uGround, w * 0.62), b = texture2D(uGround, turned * 0.41 + 0.31);
@@ -600,6 +627,7 @@ export class Jungle {
       float k = smoothstep(-0.12, 0.12, a.a - b.a + 1.6 * (mid - 0.5));
       vec3 c = mix(b.rgb, a.rgb, k);
       float h = mix(b.a, a.a, k);
+      vec3 tilt = vec3(0.0); float mossed = 0.0;
       float path = smoothstep(1.75, 0.55, abs(w.x - ${MIDDLE.toFixed(1)} - 1.4 * sin(w.y * 0.16)) + 1.3 * (mid - 0.5));
       // Stien er tråkket jord, med noen få blader som ligger igjen.
       float gray = dot(c, vec3(0.3, 0.6, 0.1));
@@ -608,13 +636,31 @@ export class Jungle {
       c = mix(c, mix(mud, c, keep), path * 0.9);
       h = mix(h, mix(0.35 + 0.35 * fine, h, keep), path * 0.9);
       c = mix(c, vec3(0.1, 0.17, 0.02) * (0.4 + 1.4 * fine), (1.0 - path) * smoothstep(0.5, 0.62, big) * (1.0 - 0.8 * smoothstep(0.45, 0.7, h)) * 0.85);
-      vec3 n = normalize(vN + 0.5 * vec3(a.a - 0.45, 0.0, b.a - 0.45));
+      if (uRich > 0.0) {
+        float away = distance(vP, cameraPosition), close = smoothstep(9.0, 2.0, away) * uRich;
+        // Mosen ligger i puter: mørk mellom dem, lys og lodden på toppen.
+        vec2 cell = w * 2.3 + 0.6 * (texture2D(uNoise, w * 0.31).rg - 0.5), at = fract(cell) - 0.5; vec2 id = floor(cell);
+        float pad = 1.0 - smoothstep(0.1, 0.62, length(at + 0.25 * (fract(sin(vec2(dot(id, vec2(12.9, 78.2)), dot(id, vec2(39.3, 11.1)))) * 437.5) - 0.5)));
+        float drift = sin(w.x * 0.55 + 1.3 * sin(w.y * 0.37)) * sin(w.y * 0.48 + 1.1 * sin(w.x * 0.41 + 2.0));
+        float moss = (1.0 - path) * smoothstep(-0.35, 0.1, drift + 1.1 * (mid - 0.5) - 0.5 * (h - 0.5)) * uRich, fur = texture2D(uNoise, w * 3.1).b;
+        c = mix(c, mix(vec3(0.03, 0.06, 0.006), vec3(0.2, 0.3, 0.03), pad * 0.5 + 0.6 * fur), moss * 0.95);
+        h = mix(h, 0.35 + 0.4 * pad, moss); mossed = moss;
+        // Småstein og humper i den tråkkede jorda.
+        vec2 pc = w * 9.0, pi = floor(pc), pa = fract(pc) - 0.5; float luck = fract(sin(dot(pi, vec2(12.98, 78.23))) * 43758.5);
+        float grit = step(0.8, luck) * path * smoothstep(0.34, 0.2, length(pa + 0.3 * (vec2(luck, fract(luck * 7.0)) - 0.5)) + 0.25 * fract(luck * 13.0)) * close;
+        c = mix(c, vec3(0.2, 0.19, 0.17) * (0.6 + 0.8 * fract(luck * 31.0)), grit);
+        // Ekte relieff: høyden måles litt til siden i stedet for å gjettes.
+        float hx = texture2D(uGround, (w + vec2(0.02, 0.0)) * 0.62).a - a.a, hz = texture2D(uGround, (w + vec2(0.0, 0.02)) * 0.62).a - a.a;
+        tilt = close * (1.0 - 0.8 * moss) * vec3(-hx, 0.0, -hz) * 2.2 + moss * close * 0.9 * pad * vec3(at.x, 0.0, at.y) + grit * vec3(pa.x, 0.0, pa.y) * 1.6;
+        c *= mix(1.0, 0.45 + 0.95 * smoothstep(0.1, 0.75, h), 0.8 * uRich);
+      }
       // Våt jord der stien ligger lavest. Der speiler lyset seg.
+      vec3 n = normalize(vN + mix(0.5, 0.15, uRich) * vec3(a.a - 0.45, 0.0, b.a - 0.45) + tilt);
       float wet = path * smoothstep(0.5, 0.36, h) * smoothstep(0.4, 0.55, big);
       c *= 1.0 - 0.55 * wet; n = normalize(mix(n, vec3(0.0, 1.0, 0.0), wet * 0.9));
       vec3 s = texture2D(uShade, (w - vec2(${MIDDLE.toFixed(1)}, 35.0)) / ${WIDE.toFixed(1)} + 0.5).rgb;
       vec3 v = normalize(vP - cameraPosition);
-      c = lit(mix(vec3(gray), c, 0.72) * (0.25 + 1.4 * gray), vP, n, 0.0, 0.04 + 0.4 * wet, s.xy, s.z * (0.6 + 0.4 * h));
+      c = lit(mix(vec3(gray), c, mix(0.72, 1.0, mossed)) * (0.25 + 1.4 * gray), vP, n, 0.0, 0.04 + 0.4 * wet, s.xy, s.z * (0.6 + 0.4 * h));
       c += 0.45 * wet * pow(1.0 - max(-v.y, 0.0), 3.0) * mix(vec3(0.75, 0.62, 0.38), vec3(0.02, 0.05, 0.05) + vec3(0.05, 0.3, 0.2) * (uGlow * 0.3 + uBeam), uDusk) * s.y;
       ${DONE}
     }`)), -4); // først av alt, så pytten kan skjære hull i den
@@ -689,7 +735,7 @@ export class Jungle {
 
   // Himmelen, lysstripene, pollenet og den fjerne jungelen bakerst.
   air() {
-    this.add(new THREE.Mesh(new THREE.SphereGeometry(260, 32, 20).translate(MIDDLE, 0, 35), this.make('void main() { vUv = uv; vN = normal; vP = position; vSeed = 0.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', `void main() {
+    this.add(new THREE.Mesh(new THREE.SphereGeometry(260, 32, 20).translate(MIDDLE, 0, 35), this.make('void main() { vUv = uv; vN = normal; vP = position; vSeed = 0.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', `uniform float uRich; void main() {
       vec3 w = normalize(vP - cameraPosition);
       float up = max(w.y, 0.0), toSun = max(dot(w, SUN), 0.0);
       vec3 day = mix(vec3(0.6, 0.68, 0.52), vec3(0.16, 0.42, 0.62), smoothstep(0.05, 0.75, up)) + vec3(1.0, 0.62, 0.22) * (0.75 * pow(toSun, 6.0) + 1.6 * pow(toSun, 60.0));
@@ -706,6 +752,19 @@ export class Jungle {
       day = mix(day, mist * 1.5, smoothstep(0.012, -0.012, w.y - far));
       day = mix(day, mist * 0.95, smoothstep(0.012, -0.012, w.y - close));
       night = mix(night, vec3(0.012, 0.022, 0.03), smoothstep(0.012, -0.012, w.y - far));
+      if (uRich > 0.0) { // ordentlig skog innover: tre rekker stammer med løv over, blekere jo lenger unna
+        vec3 seen = mix(day, mist * 1.5, 0.75 * smoothstep(0.55, 0.2, w.y));
+        for (int i = 0; i < 3; i++) {
+          float k = float(i), many = 190.0 - 55.0 * k, q = turn * many + k * 0.37, id = floor(q), luck = fract(sin(id * 12.98 + k * 7.7) * 43758.5);
+          float bend = 0.1 * sin(w.y * 7.0 + luck * 20.0), wide = 0.07 + 0.13 * luck * luck + 0.02 * k;
+          float stem = smoothstep(wide + 0.03, wide, abs(fract(q) - 0.5 - 0.5 * (luck - 0.5) - bend)) * step(0.25, luck);
+          float leaf = texture2D(uNoise, vec2(turn * (26.0 - 6.0 * k), w.y * (2.6 - 0.5 * k)) + k * 0.31).g, big = texture2D(uNoise, vec2(turn * (7.0 - k), w.y * 0.5 + k * 0.17)).r;
+          float roof = smoothstep(0.06, -0.02, abs(w.y - 0.36 - 0.05 * k - 0.2 * (big - 0.5)) - 0.2 * (leaf + big * 0.7) + 0.03), bush = smoothstep(0.02, -0.02, w.y - 0.02 - 0.16 * leaf * big * 2.0);
+          vec3 tone = mist * (1.5 - 0.36 * k) * (0.85 + 0.5 * leaf * max(roof, bush)) + vec3(0.5, 0.42, 0.1) * 0.35 * pow(toSun, 2.0) * leaf * roof;
+          seen = mix(seen, tone, max(max(stem * smoothstep(0.6, 0.45, w.y), roof), bush) * (0.72 + 0.1 * k));
+        }
+        day = mix(day, seen, uRich);
+      }
       vec3 c = mix(day, night, uDusk);
       gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
@@ -784,7 +843,7 @@ export class Jungle {
         vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), -f)), u = cross(-f, r);
         float beat = extra.y > 0.5 ? 9.0 + 5.0 * place.w : 6.0 + 9.0 * uFlee;
         float flap = extra.y > 0.5 ? 0.15 + 1.1 * (0.5 + 0.5 * sin(uTime * beat + place.w * 9.0)) : 0.65 * sin(uTime * beat + place.w * 20.0) * (0.35 + 0.65 * smoothstep(-0.2, 0.5, sin(uTime * 0.8 + place.w * 9.0) + uFlee * 2.0));
-        vec3 p = position; float on = step(0.5, uv.y) * step(uv.y, 1.5);
+        vec3 p = position * (extra.y > 0.5 ? smoothstep(0.45, 1.1, distance(c, cameraPosition)) : 1.0); float on = step(0.5, uv.y) * step(uv.y, 1.5); // sommerfuglene flyr aldri opp i øynene
         if (extra.y > 0.5) { p.z *= on > 0.5 ? 2.6 : 0.7; if (uv.y > 1.5) p *= 0.0; }
         p.y += on * abs(p.x) * sin(flap) * (1.0 + 0.5 * uv.x); p.x *= mix(1.0, cos(flap), on);
         vP = c + (r * p.x + u * p.y - f * p.z) * extra.x;

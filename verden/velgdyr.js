@@ -2,7 +2,7 @@
 // Rør ved ett av dem, så blir det glad. Hold hånda der litt til, så er det ditt. På skjermen klikker du to ganger.
 // De andre bor her videre, så du kan komme tilbake og bytte. Dyret ditt vokser og husker hvor mye det har spist, også om du bytter.
 import * as THREE from 'three';
-import { PETS, choosePet, freedTiny, nameOfPet, petKind, petOwned, sizeOf } from './dyret.js';
+import { PETS, choosePet, formOf, freedTiny, nameOfPet, petKind, petPicked, sizeOf } from './dyret.js';
 import { Hearts, aims, loadKind, plainPet } from './dyrevenn.js';
 import { Pile } from './ruinlys.js';
 import { between, gap, pick, roll } from './smaatt.js';
@@ -11,6 +11,7 @@ import { PAVILION } from './toppbygg.js';
 
 const { high: FLOOR } = PAVILION;
 const [CX, CZ, ROUND, FROM, TO] = [55.7, 24.4, 2.95, 0.02, 1.46]; // stokken: midten av buen, hvor stor den er, og fra hvilken til hvilken vinkel
+const DOG = [1.72, 2.75];     // Max er for stor til stokken. Han sitter på gulvet ved enden av den: vinkelen og hvor langt fra midten
 const TALL = 0.27;           // så høyt sitter de
 const [WAITS, NEXT] = [7, 0.35]; // sekunder på toppen før de kommer, og mellom hver av dem
 const HOLD = 1.1;            // så lenge må hånda ligge på det før det er ditt
@@ -59,7 +60,7 @@ function log() {
 export class PetChoice {
   constructor(life) {
     const { game, top } = life;
-    Object.assign(this, { life, game, top, group: new THREE.Group(), pets: [], time: 0, wait: petOwned() ? 1 : WAITS, state: 'venter', hold: 0 });
+    Object.assign(this, { life, game, top, group: new THREE.Group(), pets: [], time: 0, wait: petPicked() ? 1 : WAITS, state: 'venter', hold: 0 });
     this.log = new THREE.Mesh(log(), top.look.mats.wood);
     this.log.visible = false;
     this.group.add(this.log);
@@ -73,20 +74,23 @@ export class PetChoice {
 
   load() {
     this.state = 'henter';
-    Promise.all(PETS.map((p) => loadKind(p.pet))).then((files) => {
+    Promise.all(PETS.map((p) => loadKind(p.pet, undefined, formOf(p.pet)))).then((files) => {
       if (this.gone) return;
       const { game } = this;
-      this.pets = PETS.map(({ pet: kind }, i) => {
-        const a = TO + (FROM - TO) * (i / (PETS.length - 1));
-        const { x, z } = at(a);
-        const p = plainPet(files[i], kind, game.figureLight, this.group, { x, z, heading: a + Math.PI, ground: FLOOR + TALL, size: 0.02 });
+      const row = PETS.filter((p) => p.pet !== 'max');
+      this.pets = [...row, ...PETS.filter((p) => p.pet === 'max')].map((good, i) => {
+        const { pet: kind } = good;
+        const dog = kind === 'max';
+        const a = dog ? DOG[0] : TO + (FROM - TO) * (i / (row.length - 1));
+        const { x, z } = at(a, dog ? DOG[1] : ROUND);
+        const p = plainPet(files[PETS.indexOf(good)], kind, game.figureLight, this.group, { x, z, heading: a + Math.PI, ground: dog ? FLOOR : FLOOR + TALL, size: 0.02, form: formOf(kind) });
         return Object.assign(p, { place: { x, z, a }, comes: i * NEXT, grown: 0, mood: 0.5, trick: between(3, 9), petted: 0 });
       });
       game.cold = true;
       this.state = 'her';
       this.time = 0;
       this.log.visible = true;
-      this.fresh = !petOwned();
+      this.fresh = !petPicked();
     }).catch((error) => { console.error(error); this.state = 'borte'; });
   }
 
@@ -162,7 +166,7 @@ export class PetChoice {
 
   choose(p) {
     const { game, life } = this;
-    const before = petOwned();
+    const before = petPicked();
     choosePet(p.kind);
     Object.assign(this, { on: null, hold: 0, first: null, fresh: false });
     // Det hopper ned og blir med, se PetsAlong i dyrevenn.js.
@@ -187,7 +191,8 @@ export class PetChoice {
     if (this.time < p.comes) { p.root.visible = p.shadow.mesh.visible = false; return; }
     if (!p.grown) { game.world.puffs?.ring(p.x, p.ground + 0.1, p.z, 0.2, { many: 5, size: 0.3, seconds: 0.7, up: 0.5 }); game.sound?.from('nottdunk', [p.x, p.ground, p.z], { level: 0.25, rate: 1.5, reach: 4 }); p.jump(); }
     p.grown = min(1, p.grown + delta * 2.6);
-    p.size = sizeOf(p.kind) * (p.grown < 1 ? 0.1 + 0.9 * (p.grown + 0.25 * sin(Math.PI * p.grown)) : 1);
+    p.size = min(sizeOf(p.kind), 1.25) * // de store må få plass på stokken
+       (p.grown < 1 ? 0.1 + 0.9 * (p.grown + 0.25 * sin(Math.PI * p.grown)) : 1);
     p.petted = max(0, p.petted - delta);
     const far = gap(p, head);
     const liked = p.petted > 0 || this.seen === p;
