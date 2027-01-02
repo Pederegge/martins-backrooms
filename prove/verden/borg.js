@@ -6,6 +6,7 @@ import { Pile, grit } from './ruinlys.js';
 import { BARK, BLOOD, CORD, DARK, GREY, IRON, RUST, STRAW, STONE, ROCK as GRAVEL, beam, bind, hoop, rag, shade, sheet } from './raavirke.js';
 import { roll } from './smaatt.js';
 import { LIGHT } from './svake.js';
+import { field } from './villglans.js';
 import { ROPES, ground } from './villmark.js';
 
 export const CORE = { x: 60, z: 114 };
@@ -133,14 +134,14 @@ export function mow({ below, meadow, thicket }, walls = []) {
     return far > 1.7 && (kind === 0 || far > 7) && !kept.some((s) => Math.hypot(s.x - x, s.z - z) < (s.wide ?? 1.5)) && !walls.some((s) => Math.hypot(s.x - x, s.z - z) < 0.9);
   }).map((q) => (q.kind === 0 && bare(q.x, q.z) < 9 ? { ...q, size: q.size * 0.6 } : q)));
   thicket.plants = thicket.plants.filter(({ x, z }) => bare(x, z) > 7 && !kept.some((s) => Math.hypot(s.x - x, s.z - z) < (s.wide ?? 1.5) + 1.5));
-  const ground = below.children.find((o) => o.geometry?.attributes.mixed);
-  const { position, mixed } = ground.geometry.attributes;
-  for (let i = 0; i < position.count; i++) {
-    const [x, z] = [position.getX(i), position.getZ(i)];
-    if (x < 45 || z < 65) continue;
-    mixed.setY(i, Math.max(mixed.getY(i), Math.min(1, Math.max(0, (2.3 - bare(x, z)) / 1.5))));
+  const trod = (x, z) => (x < 45 || z < 65 ? 0 : Math.min(1, Math.max(0, (2.3 - bare(x, z)) / 1.5)));
+  for (const { geometry } of below.children) { // bakken er i flere deler på Quest 3
+    const { position, mixed } = geometry?.attributes ?? {};
+    if (!mixed) continue;
+    for (let i = 0; i < position.count; i++) mixed.setY(i, Math.max(mixed.getY(i), trod(position.getX(i), position.getZ(i))));
+    mixed.needsUpdate = true;
   }
-  mixed.needsUpdate = true;
+  field.mow(trod);
 }
 
 // Tårnet: fire tømmerstokker med kryss imellom, et stråtak over toppen, bommen lianen henger i, og kablene til taubanene.

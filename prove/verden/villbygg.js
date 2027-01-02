@@ -11,7 +11,7 @@ import { curl } from './slenge.js';
 import { BUILDING } from './bygging.js';
 import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
-import { Reflection, cascade, jungly, leafier, spray, survey } from './villglans.js';
+import { Reflection, cascade, field, jungly, leafier, spray, survey } from './villglans.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
 import { BRIDGES, CAMP, CLIFFS, DECKS, FALLEN, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, HUTS, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PEBBLES, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath, crafts } from './villmark.js';
 import { LEAF, leaf } from './tretopp.js';
@@ -22,8 +22,12 @@ import { buildSwing } from './svingbygg.js';
 import { buildFerd } from './villferdbygg.js';
 import { buildTop } from './toppbygg.js';
 import { shared } from './flater.js';
+import { RICH } from './svake.js';
+import { jungleGrass } from './jungelgress.js';
+import { footing } from './jungelbunn.js';
+import { beams, garlands } from './jungelheng.js';
 import { Thicket, buildTown, crown } from './lyktebyen.js';
-import { Around, Rests } from './naert.js';
+import { Around, Rests, parted } from './naert.js';
 import { LOGS as SEATS, cosyCamp } from './leirkos.js';
 import { fort } from './villborg.js';
 
@@ -36,8 +40,8 @@ MOODS.jungelskumring = { low: [0.07, 0.085, 0.15], glow: [0.2, 0.13, 0.2], high:
 MOODS.jungelmorke = { ...MOODS.jungelskumring, way: MOON };
 MOODS.jungelnatt = { low: [0.03, 0.055, 0.085], glow: [0.075, 0.125, 0.18], high: [0.008, 0.016, 0.045], sun: [0.32, 0.46, 0.68], soft: [0.07, 0.1, 0.155], way: MOON, thick: 0.0145 };
 
-const CHUNK = 38;
-const SMALL = 2600; // hjørner
+const CHUNK = RICH ? 19 : 38;
+const SMALL = RICH ? 0 : 2600; // hjørner. Med det ekstra tegnes alle bitene i ett kall, se sammekall.js, og da sparer det trekanter å ha dem hver for seg
 const STRANGLERS = [[RUIN.x + 9.1, RUIN.z + 6.4, 0.62, 13], [RUIN.x - 6.6, RUIN.z + 6.6, 0.5, 11], [RUIN.x - 11.7, RUIN.z - 8.5, 0.45, 12]]; // trærne på tempelet: sted, tykkelse og høyde
 
 // En klynge med løv, mørk innerst og nederst. many er antall greiner.
@@ -754,6 +758,7 @@ export class Mushrooms {
 
 export async function build(bane, renderer) {
   survey();
+  field.mow(); // stiene er som i jungelen igjen
   const [leaves, bark, plank, brick, grass, litter, sand, palm, cliff, beasts] = await Promise.all([
     picture('jungel-blader-2', { repeat: false, renderer }), picture('bark', { renderer, along: 4 }), picture('hus-gulv', { renderer, along: 4 }), picture('stein-vegg', { renderer, along: 4 }),
     picture('eng-gress', { renderer, along: 4 }), picture('jungel-bunn', { renderer, along: 4 }), picture('sand', { renderer, along: 4 }), picture('palme', { repeat: false, renderer }), picture('fjell', { renderer, along: 4 }), loadBeasts(), loadFoam(renderer),
@@ -768,6 +773,7 @@ export async function build(bane, renderer) {
     leaf: leafy(leaves, { bright: 1.6, more: leafier }),
   };
   mats.rock = rich(grit(cliff, { pale: 0.25, bright: 1.35, side: THREE.FrontSide }), { relief: 0.12, worn: 0.35, more: jungly({ creep: 0.12, cap: 0.9, wet: true }) });
+  if (RICH) mats.root = rich(grit(bark, { pale: 0.25, bright: 3.6, side: THREE.FrontSide }), { relief: 0.05, worn: 0.6, more: jungly({ creep: 0.02, sparse: 0.07 }) });
   const chunks = new Chunks();
   posts.length = boards.length = 0;
   const { of } = chunks;
@@ -804,6 +810,7 @@ export async function build(bane, renderer) {
   const ferd = bane.race ? buildFerd(chunks) : null; // soppene langs veiene i trærne
   const town = buildTown(chunks, bane.race);
   await breathe();
+  if (RICH) { garlands(chunks); footing(chunks); }
   const meshes = chunks.meshes(mats);
   await breathe();
   const palms = [palmBark.mesh(mats.bark), fronds.mesh(cards(palm, { sway: 1, pale: 0.05, bright: 2.1 }))];
@@ -836,13 +843,15 @@ export async function build(bane, renderer) {
   const meadow = new Meadow([sprouts(leaves, { reach }), sprouts(leaves, { reach, bright: 1.5 }), sprouts(leaves, { reach, bright: 1.7 }), sprouts(leaves, { reach })], reach);
   const rests = new Rests(); // det som ikke tegnes når du er langt unna
   rests.add(king, RUIN.x, RUIN.z, 48);
-  for (const m of meshes) if (/ \d \d$/.test(m.name)) rests.ball(m, m.name.startsWith('rock') ? 44 : 52, 7); // skogen helt i den andre enden er bak alle de andre trærne når du står på bakken
+  for (const m of meshes) if (/ \d+ \d+$/.test(m.name)) rests.ball(m, m.name.startsWith('rock') ? 44 : 52, 7); // skogen helt i den andre enden er bak alle de andre trærne når du står på bakken
   for (const b of boards) rests.add(b, b.position.x, b.position.z, 30);
   for (const m of [falls, haze]) rests.add(m, FALLS.x, FALLS.z, 66, 7);
   rests.add(mushrooms.mesh, GROVE.x, GROVE.z, 52);
   if (course) for (const m of course.group.children) if (m.geometry && m.frustumCulled) rests.ball(m, 40);
   const thicket = new Thicket(leaves);
-  group.add(...town.meshes, thicket.group, floor(soil({ grass, litter, sand })), ...meshes, ...palms, mushrooms.mesh, ...(course ? [course.group, ferd.mesh] : []), gems, falls, haze, king, meadow.group, sea);
+  const blades = RICH ? jungleGrass(grass) : null; // ekte gress rundt deg
+  const soils = floor(soil({ grass, litter, sand }));
+  group.add(...town.meshes, thicket.group, ...(RICH ? parted(soils, 11) : [soils]), ...meshes, ...palms, mushrooms.mesh, ...(course ? [course.group, ferd.mesh] : []), gems, falls, haze, king, meadow.group, sea);
   // Papegøyer på kanter og stolper, og sommerfugler der det er blomster.
   const perches = [...GIANTS.flatMap(([x, z, h]) => [[x - 3.8, h + 0.02, z - 1.2], [x + 3.8, h + 0.02, z + 1.4]]), [80.1, 0.82, 44.3], [82.3, 0.82, 56.3], [40, 11, 30], [57, 9, 17.5], [88, 9, 17], [RUIN.x - 3, RUIN.base + STORY * 5, RUIN.z - 3], [RUIN.x + 7.6, RUIN.base + STORY * 3, RUIN.z + 7.4], [73.4, 1.55, 80], [44, 5.2, 46.6]];
   const parrots = new Parrots(beasts, perches, 9, { seen: 30 });
@@ -854,6 +863,8 @@ export async function build(bane, renderer) {
   const pollen = falling(160, { speed: 0.1, wide: 16, size: 0.02, tint: [1, 0.9, 0.6], alpha: 0.7, wind: [0.9, 0.3] });
   const sky = heavens(MOON);
   await breathe();
+  const extra = RICH ? [blades.mesh, shafts(beams(), SUN, [1, 0.8, 0.44], 0.16, 4)] : []; // det ekstra til Quest 3
+  if (extra.length) group.add(...extra);
   group.add(parrots.group, flutter, flies, eyes, rays, pollen, sky);
 
   const casters = meshes.map((m) => ({ geometry: m.geometry, ...(m.name.startsWith('leaf') && { map: leaves }) }));
@@ -865,7 +876,7 @@ export async function build(bane, renderer) {
   if (course) shades.sun.scene.add(course.caps.shade, ferd.shade);
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
   all.add(group, bits.mesh);
-  const reflection = new Reflection(renderer, group, [sea, haze, meadow.group, thicket.group, flutter, flies, eyes, rays, pollen, parrots.group]);
+  const reflection = new Reflection(renderer, group, [...extra, sea, haze, meadow.group, thicket.group, flutter, flies, eyes, rays, pollen, parrots.group]);
   const top = bane.race ? await buildTop(renderer, { mats, leaves, beasts }) : null;
   if (top) { group.add(top.below); all.add(top.group, top.always, toys.group, swing.group); }
   bane.shed = (at, many, wide) => bits.burst(at, many, 0.7, wide);
@@ -877,7 +888,7 @@ export async function build(bane, renderer) {
   };
   bane.vines = { grabbed, leafy: 1, lands: bane.race ? PIECES.filter((p) => p.h0 === p.h1 && p.h0 > 2 && ['dekk', 'gren', 'ruin', 'klippe'].includes(p.kind)) : null, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: curl(), material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
-  Object.assign(bane, { rests, scenery: { top, reflection, below: group, course, ferd, toys, swing, mats, leaves, plank, bark, meadow, thicket, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
+  Object.assign(bane, { rests, scenery: { blades, extra, top, reflection, below: group, course, ferd, toys, swing, mats, leaves, plank, bark, meadow, thicket, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
   let shade = shades.sun;
   bane.shine = (which) => { // bytter mellom sola og månen
     if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, [], middle, MOON, 92); shades.moon.scene = shades.sun.scene; }
@@ -890,6 +901,13 @@ export async function build(bane, renderer) {
   group.add(skyDome(shared.uNoise)); // toppen har sin egen himmel
   const world = await finish(bane, renderer, all, { sky: false, mood: 'jungeldag', fog: [0.4, 0.42, 0.34], dispose: () => { shades.sun.dispose(); shades.moon?.dispose(); top?.dispose(); reflection.dispose(); }, update: (delta, head) => {
     if (bane.aloft) return;
+    for (const m of extra) m.visible = shared.uRich.value > 0;
+    if (extra.length) { // strålene svinner når sola går ned, og når brillene får det for tungt
+      const [beam, strong] = [extra.at(-1), shared.uRich.value * Math.min(1, air.uSunny.value.x / 2.5)];
+      if (shared.uRich.value) blades.update(head, bane.game?.camera);
+      beam.visible &&= rays.visible && strong > 0.05;
+      beam.material.uniforms.uTint.value.set(1, 0.8, 0.44).multiplyScalar(strong);
+    }
     meadow.update(head, bane.game?.camera);
     thicket.update(head, bane.game?.camera);
     rests.update(head);

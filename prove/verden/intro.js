@@ -158,7 +158,7 @@ export class Intro extends Film {
     const { game, place, lessons, puddle } = this;
     if (!place) return;
     if (!this.mates.length) return;
-    this.leaders ??= new Leaders(game, { mates: this.mates, cuddle: this.cuddle, puddle, lessons, bane: this.bane, group: this.world });
+    this.leaders ??= new Leaders(game, { mates: this.mates, cuddle: this.cuddle, puddle, lessons, bane: this.bane, group: this.world, stone: this.jungle.stone() });
     this.leaders.update(delta);
   }
 
