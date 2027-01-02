@@ -357,9 +357,9 @@ export class Shooters {
   // --- Armene. Etter at figuren er flyttet ---
 
   hold(delta, m, o) {
-    const { figure: { bones, meshes }, hunter } = m;
+    const { figure: { bones }, hunter } = m;
     const { model: { root }, arm } = o;
-    const shown = Boolean(meshes[0]?.visible) && m.root.visible && m.sunk < 0.9;
+    const shown = m.figure.shown && m.root.visible && m.sunk < 0.9;
     root.visible = shown;
     if (!shown) return;
     const busy = o.aims > 0 || o.left > 0 || o.kick > 0;

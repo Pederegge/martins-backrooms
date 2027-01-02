@@ -492,7 +492,7 @@ export class Monster {
     const { shadow, hunter } = this;
     const { x, z } = this.root.position;
     const { bane } = hunter;
-    const much = hunter.swimming || !this.figure.meshes[0]?.visible ? 0 : 1 - Math.min(1, (this.entry ? 0 : this.sunk) * 1.6);
+    const much = hunter.swimming || !this.figure.shown ? 0 : 1 - Math.min(1, (this.entry ? 0 : this.sunk) * 1.6);
     const wide = much > 0.05 ? 0.88 * this.kind.size * (0.6 + 0.4 * much) * (this.tip === null ? 1 : 1.35) : 0;
     const at = bane.groundAt?.(x, z) ?? 0;
     shadow.lay(x, Math.min(at, hunter.y + 0.02), z, wide, this.figure, bane.hills?.length ? (a, b) => bane.groundAt(a, b) : null);
@@ -604,12 +604,12 @@ export class Monster {
     const away = Math.hypot(x - eye.x, z - eye.z);
     const ahead = ((x - eye.x) * look.x + (y + 1 - eye.y) * look.y + (z - eye.z) * look.z) / (away || 1);
     const seen = away < 4 || (ahead > 0.2 && away < FAR);
-    for (const m of this.figure.meshes) m.visible = seen && away < (SMALL[m.name] ?? FAR) * Math.max(1, this.kind.size);
+    for (const m of this.figure.meshes) m.visible = seen && !m.userData.off && away < (SMALL[m.name] ?? FAR) * Math.max(1, this.kind.size);
   }
 
   // Skjoldet følger med.
   bear(delta) {
-    this.guard?.update(delta, { root: this.root, bones: this.figure.bones, open: Boolean(this.attack?.locked) || this.opened > 0, shown: this.shield > 0 && this.tip === null && Boolean(this.figure.meshes[0]?.visible) });
+    this.guard?.update(delta, { root: this.root, bones: this.figure.bones, open: Boolean(this.attack?.locked) || this.opened > 0, shown: this.shield > 0 && this.tip === null && this.figure.shown });
   }
 
   // Står det åpent, siger det bakover med brystet fram og hodet til side.

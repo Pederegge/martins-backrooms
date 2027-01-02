@@ -428,6 +428,9 @@ export class Figure {
     this.blend = { time: 0, long: fade * 1.35, from: this.raw.map(({ bone, seen, at }) => ({ bone, turn: seen.clone(), at: at.clone() })) };
   }
 
+  // Om noe av figuren tegnes nå. Hvilken del som er først i fila, varierer, og en råtten bamse har deler som alltid er borte.
+  get shown() { return this.meshes.some((m) => m.visible); }
+
   // Bevegelsen fra Blender, uten det andre har bøyd siden sist.
   move(delta) {
     if (!this.now) { this.raw.length = 0; this.blend = null; this.mixer.update(delta); return; }

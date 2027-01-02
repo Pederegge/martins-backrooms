@@ -490,6 +490,7 @@ export class Arena {
     this.cross = Math.max(0, (this.cross ?? 0) - delta);
     // Gnistene over tønnene er for små til å se på avstand.
     if (this.sparks && eye) this.sparks.visible = this.barrels.some((b) => Math.hypot(b[0] - eye.x, b[1] - eye.z) < 7);
+    if (this.coals && eye) this.coals.visible = this.barrels.some((b) => Math.hypot(b[0] - eye.x, b[1] - eye.z) < 3); // glørne ligger nede i tønna, så man må stå over dem
     this.still = Math.max(0, (this.still ?? 0) - delta);
     this.people.update(delta, this.loud > 0 ? 1 : this.still > 0 ? 0 : 0.55 * Math.max(0, (this.fever ?? 0) - 0.3), this.cross > 0, eye);
   }
