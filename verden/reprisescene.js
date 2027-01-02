@@ -3,7 +3,7 @@
 // Take er selve maskineriet. Oppleggene ligger i filmer/, se enfinger.js.
 import * as THREE from 'three';
 import { Figure, loadFigure, looseHead } from '../monstre/figur.js';
-import { swordMesh } from '../monstre/klinge.js';
+import { swordMesh } from '../monstre/sverd.js';
 import { aim, fistAt, PlayerBody, setWorld } from '../monstre/kropp.js';
 
 export const V = (...a) => new THREE.Vector3(...a);
