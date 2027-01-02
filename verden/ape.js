@@ -138,7 +138,7 @@ export class Chimp {
     const { meshes } = this.figure;
     for (const m of meshes.filter((m) => m.name.startsWith(legs ? 'Stubb' : 'Bein'))) { m.removeFromParent(); meshes.splice(meshes.indexOf(m), 1); }
     mark(this.figure, file.ape, legs);
-    if (RICH) fuzz(this.figure, MAIN.test(file.ape) ? { many: 2300, reach: 1.5 } : {}); // de du kjenner, har tettest pels
+    if (RICH) fuzz(this.figure, MAIN.test(file.ape) ? { many: 2000, reach: 1.5 } : {}); // de du kjenner, har tettest pels
     this.alive = new Alive(this.figure);
     this.root = this.figure.root;
     group.add(this.root);
