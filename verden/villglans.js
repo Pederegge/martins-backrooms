@@ -4,11 +4,22 @@ import * as THREE from 'three';
 import { DUSTY, air } from './ruinlys.js';
 import { SHADE, shading } from './dagslys.js';
 import { shared } from './flater.js';
-import { CLIFFS, FALLS, FIRE, GIANTS, HOMES, GLADE, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, TEMPLE, TREES, WIDE, ground, lagoonAt, roll, smooth } from './villmark.js';
+import { RICH } from './svake.js';
+import { CAMP, CLIFFS, FALLS, FIRE, FORT, GIANTS, HOMES, HUTS, GLADE, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, RUIN, TEMPLE, TREES, WIDE, crafts, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
 
 // Kartet over bakken, sett ovenfra: høyden, hvor åpent det er (1) eller hvor nær noe som skygger (0), og hvor tett skogen er.
 const FINE = 256;
-export const land = { uLand: { value: null } };
+export const land = { uLand: { value: null }, uRich: shared.uRich };
+
+// Hva som vokser på bakken: over 0 er det gress, og under 0 ligger det løv der det er tråkket. Bare til gresset i jungelgress.js.
+function grows(x, z) {
+  const shore = lagoonAt(x, z);
+  if (shore < 1.2 || crafts(x, z) || PIECES.some((p) => p.solid && x > p.x0 - 0.2 && x < p.x1 + 0.2 && z > p.z0 - 0.2 && z < p.z1 + 0.2) || HUTS.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 0.3)) return 0;
+  const [path, camp, fire] = [toPath(x, z), Math.hypot(x - CAMP.x, z - CAMP.z + 1), Math.hypot(x - FIRE.x, z - FIRE.z)];
+  if (fire < 1.6) return 0;
+  const trod = Math.max(smooth(2.3, 0.8, path), smooth(7.2, 4.2, camp), smooth(FORT.room + 1, FORT.room - 1, Math.hypot(x - FORT.x - 1, z - FORT.z - 0.7)), smooth(18, 15, Math.hypot(x - RUIN.x, z - RUIN.z)));
+  return trod > 0.72 ? -0.5 * smooth(1.6, 3, fire) : (1 - trod / 0.72) * smooth(1.2, 1.5, shore);
+}
 
 export function survey() {
   if (land.uLand.value) return;
@@ -38,7 +49,7 @@ export function survey() {
   const half = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < FINE; j++) for (let i = 0; i < FINE; i++) {
     const [k, x, z] = [j * FINE + i, (i + 0.5) * cell, (j + 0.5) * cell];
-    data.set([half(ground.at(x, z)), half(open[k]), half(dense[k] * smooth(1.0, 1.35, lagoonAt(x, z))), half(1)], k * 4);
+    data.set([half(ground.at(x, z)), half(open[k]), half(dense[k] * smooth(1.0, 1.35, lagoonAt(x, z))), half(RICH ? grows(x, z) : 1)], k * 4);
   }
   const map = new THREE.DataTexture(data, FINE, FINE, THREE.RGBAFormat, THREE.HalfFloatType);
   Object.assign(map, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
@@ -47,13 +58,17 @@ export function survey() {
 
 // Lys som slipper gjennom løvet i flekker, og flytter seg når det blåser. thick er hvor tett skogen er.
 export const LAND = /* glsl */`
-  uniform sampler2D uLand;
+  uniform sampler2D uLand; uniform float uRich;
   vec4 landAt(vec3 p) { return texture2D(uLand, p.xz / vec2(${WIDE.toFixed(1)}, ${LONG.toFixed(1)})); }
   float fleck(sampler2D noise, vec3 p, float thick) {
     vec2 q = p.xz - uWay.xz * (p.y / max(uWay.y, 0.3));
     q += 0.16 * vec2(sin(uTime * 0.6 + q.y * 0.4), cos(uTime * 0.47 + q.x * 0.5));
     float a = texture2D(noise, q * 0.105).r * 0.62 + texture2D(noise, q * 0.31 + 0.4).g * 0.38;
-    return mix(1.0, 0.22 + 1.45 * smoothstep(0.46, 0.6, a), thick);
+    float soft_ = mix(1.0, 0.22 + 1.45 * smoothstep(0.46, 0.6, a), thick);
+    if (uRich <= 0.0) return soft_;
+    // Det ekstra: store flekker av sol mellom mørk skygge, også der det er åpent, så lyset er noe du går inn i.
+    float wide_ = texture2D(noise, q * 0.05 + 0.13).g * 0.66 + a * 0.34;
+    return mix(soft_, 0.1 + 1.75 * smoothstep(0.47, 0.56, wide_), uRich * max(thick, 0.85));
   }
   // Sola som treffer gresset, lyser opp undersiden av alt som er like over.
   vec3 bounced(vec3 n, float foot) { return (uSunny * vec3(0.052, 0.082, 0.02) + uSoft * vec3(0.02, 0.05, 0.0)) * (0.65 - 0.5 * n.y) * exp(-max(foot, 0.0) * 0.16); }`;

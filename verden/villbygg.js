@@ -22,6 +22,9 @@ import { buildSwing } from './svingbygg.js';
 import { buildFerd } from './villferdbygg.js';
 import { buildTop } from './toppbygg.js';
 import { shared } from './flater.js';
+import { RICH } from './svake.js';
+import { jungleGrass } from './jungelgress.js';
+import { beams, garlands } from './jungelheng.js';
 import { Thicket, buildTown, crown } from './lyktebyen.js';
 import { Around, Rests } from './naert.js';
 import { LOGS as SEATS, cosyCamp } from './leirkos.js';
@@ -842,6 +845,7 @@ export async function build(bane, renderer) {
   rests.add(mushrooms.mesh, GROVE.x, GROVE.z, 52);
   if (course) for (const m of course.group.children) if (m.geometry && m.frustumCulled) rests.ball(m, 40);
   const thicket = new Thicket(leaves);
+  const blades = RICH ? jungleGrass(grass) : null; // ekte gress rundt deg
   group.add(...town.meshes, thicket.group, floor(soil({ grass, litter, sand })), ...meshes, ...palms, mushrooms.mesh, ...(course ? [course.group, ferd.mesh] : []), gems, falls, haze, king, meadow.group, sea);
   // Papegøyer på kanter og stolper, og sommerfugler der det er blomster.
   const perches = [...GIANTS.flatMap(([x, z, h]) => [[x - 3.8, h + 0.02, z - 1.2], [x + 3.8, h + 0.02, z + 1.4]]), [80.1, 0.82, 44.3], [82.3, 0.82, 56.3], [40, 11, 30], [57, 9, 17.5], [88, 9, 17], [RUIN.x - 3, RUIN.base + STORY * 5, RUIN.z - 3], [RUIN.x + 7.6, RUIN.base + STORY * 3, RUIN.z + 7.4], [73.4, 1.55, 80], [44, 5.2, 46.6]];
@@ -854,6 +858,8 @@ export async function build(bane, renderer) {
   const pollen = falling(160, { speed: 0.1, wide: 16, size: 0.02, tint: [1, 0.9, 0.6], alpha: 0.7, wind: [0.9, 0.3] });
   const sky = heavens(MOON);
   await breathe();
+  const extra = RICH ? [blades, ...garlands(mats), shafts(beams(), SUN, [1, 0.8, 0.44], 0.2)] : []; // det ekstra til Quest 3
+  if (extra.length) group.add(...extra);
   group.add(parrots.group, flutter, flies, eyes, rays, pollen, sky);
 
   const casters = meshes.map((m) => ({ geometry: m.geometry, ...(m.name.startsWith('leaf') && { map: leaves }) }));
@@ -865,7 +871,7 @@ export async function build(bane, renderer) {
   if (course) shades.sun.scene.add(course.caps.shade, ferd.shade);
   const bits = new Bits([[0.14, 0.3, 0.05], [0.24, 0.36, 0.06], [0.5, 0.34, 0.07]], { size: 0.055 });
   all.add(group, bits.mesh);
-  const reflection = new Reflection(renderer, group, [sea, haze, meadow.group, thicket.group, flutter, flies, eyes, rays, pollen, parrots.group]);
+  const reflection = new Reflection(renderer, group, [...extra, sea, haze, meadow.group, thicket.group, flutter, flies, eyes, rays, pollen, parrots.group]);
   const top = bane.race ? await buildTop(renderer, { mats, leaves, beasts }) : null;
   if (top) { group.add(top.below); all.add(top.group, top.always, toys.group, swing.group); }
   bane.shed = (at, many, wide) => bits.burst(at, many, 0.7, wide);
@@ -877,7 +883,7 @@ export async function build(bane, renderer) {
   };
   bane.vines = { grabbed, leafy: 1, lands: bane.race ? PIECES.filter((p) => p.h0 === p.h1 && p.h0 > 2 && ['dekk', 'gren', 'ruin', 'klippe'].includes(p.kind)) : null, rope: grit(bark, { pale: 0.1, bright: 4.6 }), grip: { geometry: curl(), material: gritMany(bark, { pale: 0.1, bright: 4.6 }) } };
   // Det villdag.js trenger for å bytte lys, og hytte.js for å bygge i de samme stoffene.
-  Object.assign(bane, { rests, scenery: { top, reflection, below: group, course, ferd, toys, swing, mats, leaves, plank, bark, meadow, thicket, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
+  Object.assign(bane, { rests, scenery: { extra, top, reflection, below: group, course, ferd, toys, swing, mats, leaves, plank, bark, meadow, thicket, mushrooms, parrots, flies, eyes, sky, rays, pollen, flutter, king, glows, shades, casters, middle, renderer } });
   let shade = shades.sun;
   bane.shine = (which) => { // bytter mellom sola og månen
     if (which === 'moon' && !shades.moon) { shades.moon = new Shade(renderer, [], middle, MOON, 92); shades.moon.scene = shades.sun.scene; }
@@ -890,6 +896,12 @@ export async function build(bane, renderer) {
   group.add(skyDome(shared.uNoise)); // toppen har sin egen himmel
   const world = await finish(bane, renderer, all, { sky: false, mood: 'jungeldag', fog: [0.4, 0.42, 0.34], dispose: () => { shades.sun.dispose(); shades.moon?.dispose(); top?.dispose(); reflection.dispose(); }, update: (delta, head) => {
     if (bane.aloft) return;
+    for (const m of extra) m.visible = shared.uRich.value > 0;
+    if (extra.length) { // strålene svinner når sola går ned, og når brillene får det for tungt
+      const [beam, strong] = [extra.at(-1), shared.uRich.value * Math.min(1, air.uSunny.value.x / 2.5)];
+      beam.visible &&= rays.visible && strong > 0.05;
+      beam.material.uniforms.uTint.value.set(1, 0.8, 0.44).multiplyScalar(strong);
+    }
     meadow.update(head, bane.game?.camera);
     thicket.update(head, bane.game?.camera);
     rests.update(head);
