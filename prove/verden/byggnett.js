@@ -114,7 +114,7 @@ export class Builds {
     if (d.do === 'add') this.theirsToo(d);
     if (d.do === 'drop') this.theirs.delete(d.id);
     const at = d.do === 'add' ? hut.parts.get(hut.idOf(d.part))?.pose.at : part?.pose.at;
-    if (at && d.do !== 'hurt') this.together.game.sound?.from(d.do === 'add' ? 'kokos' : 'knirk', [...at], { level: 0.7, rate: d.do === 'add' ? 0.8 : 1.4, reach: 4 });
+    if (at && d.do !== 'hurt') this.together.game.sound?.from(d.do === 'add' ? 'bygg-legg' : 'knirk', [...at], { level: 0.7, rate: d.do === 'add' ? 0.95 + 0.1 * Math.random() : 1.4, reach: 4 });
     return true;
   }
 

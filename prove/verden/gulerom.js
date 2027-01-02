@@ -8,6 +8,8 @@ import { loadSight, reachOf } from './bakvegg.js';
 import { Furniture } from './moebler.js';
 import { sameJson } from './samme.js';
 import { TOPS, rebuilt, remains, taller } from './veggtopp.js';
+import { RICH } from './svake.js';
+import { trimmed } from './labyrintformer.js';
 
 export const YELLOW = 1;
 const CELLAR = [2, 3, 4]; // flis, betong og rust
@@ -60,7 +62,7 @@ const LOOKS = {
     vegg: surface(walls[1].wall, { ...wall, damp: 1, relief: 0.35, shine: 0.25 }),
     feil: surface(walls[3].wall, { ...wall, dirt: 0.4, bright: 1.5, relief: 1.1, shine: 0.3 }),
     gulv: surface(walls[1].floor, { ...room, damp: 2, relief: 0.8 }),
-    list: surface(flat([122, 102, 62]), { ...wall, dirt: 0.8, side: THREE.DoubleSide }),
+    list: RICH ? surface(walls[7].floor, { ...wall, dirt: 0.6, bright: 1.15, relief: 0.35, shine: 0.3, shaded: true, side: THREE.DoubleSide }) : surface(flat([122, 102, 62]), { ...wall, dirt: 0.8, side: THREE.DoubleSide }),
     rester: surface(ceiling, { ...wall, dirt: 0.8, bright: 0.75, side: THREE.DoubleSide }),
   }),
   kjeller: (walls, ceiling, room, wall = { ...room, crown: TOPS.kjeller }) => ({
@@ -149,7 +151,7 @@ function load(name, renderer, walls, lamps) {
     const pieces = {};
     gltf.scene.updateMatrixWorld(true);
     let rest = null;
-    if (ceiling) gltf.scene.traverse((o) => { if (o.isMesh && o.material.name === 'vegg') rest = remains(o.geometry, TOPS[name]); });
+    if (ceiling) gltf.scene.traverse((o) => { if (o.isMesh && o.material.name === 'vegg') { rest = remains(o.geometry, TOPS[name]); if (RICH) rest.trim = trimmed(o.geometry, TOPS[name]); } });
     if (rest) meshes.push({ name: 'rester', near: rest.tiles, look: looks.rester, cells: reachOf(rest.tiles) });
     gltf.scene.traverse((o) => {
       if (!o.isMesh || GONE.includes(o.material.name)) return;
@@ -161,7 +163,11 @@ function load(name, renderer, walls, lamps) {
         o.geometry.computeBoundingSphere();
       }
       if (/^(vegg|feil)/.test(o.material.name)) o.geometry = taller(o.geometry, TOPS[name]);
-      if (rest && o.material.name === 'list') o.geometry = rebuilt(o.geometry, rest.bars);
+      if (rest && o.material.name === 'list') {
+        const all = [...rest.bars, ...(rest.trim ?? [])], old = o.geometry.attributes.position.count;
+        o.geometry = rebuilt(o.geometry, all);
+        if (rest.trim) o.geometry.setAttribute('shade', new THREE.Float32BufferAttribute([...new Array(old).fill(0.8), ...all.map((v) => v.shade ?? 0.8)], 1));
+      }
       if (tinted) tint(o.geometry, lamps);
       const look = looks[o.material.name];
       const { uv } = o.geometry.attributes;

@@ -8,6 +8,7 @@ import { CELL } from './bane.js';
 import { addSecrets } from './skjult.js';
 import { Height } from './hemmelig.js';
 import { Terrain, bumps } from './terreng.js';
+import { RICH } from './svake.js';
 import * as course from './villloype.js';
 import * as ferd from './villferd.js';
 import { SKIDS, TREES as SWINGERS } from './svingkart.js';
@@ -532,11 +533,20 @@ export function trunksOf(race = true) {
   ];
 }
 
+// I Build to survive på Quest 3 er det hogd en åpning fra reiret og bort til kjempetreet, så du ser det, se kjempetre.js.
+const OPENING = { from: [60, 115], to: [112, 108.6], tree: [119, 108], room: 13 };
+export function felled(key) {
+  if (!RICH || key !== 'overlev') return () => false;
+  const { from: [ax, az], to: [bx, bz], tree: [x, z], room } = OPENING, long = Math.hypot(bx - ax, bz - az), [dx, dz] = [(bx - ax) / long, (bz - az) / long];
+  return (t) => { const s = (t.x - ax) * dx + (t.z - az) * dz; return Math.hypot(t.x - x, t.z - z) < room || (s > 5 && s < long + 4 && Math.abs((t.x - ax) * -dz + (t.z - az) * dx) < 3.5 + 0.2 * s); };
+}
+
 // Jungelen som et kart. start og gate er rutene du begynner i og går hjem fra, og chapter lager det som skjer der.
 export async function wildMap({ name, key, start, gate, chapter }) {
   const { build } = await import('./villbygg.js');
   const race = key === 'jungel'; // i de andre modusene her er løypa borte, så de har plass til sitt
-  const bane = new Wild({ name, key, start, pieces: race ? PIECES : PIECES.filter((p) => !p.course), trunks: trunksOf(race), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
+  const gone = new Set(TREES.filter(felled(key)).map((t) => `${t.x},${t.z}`));
+  const bane = new Wild({ name, key, start, pieces: race ? PIECES : PIECES.filter((p) => !p.course), trunks: trunksOf(race).filter((t) => !gone.has(`${t.x},${t.z}`)), things: [{ type: 'portal', ...gate, colour: 'varm', to: 'martins-kart' }] });
   bane.race = race;
   if (race) { bane.crown(); for (const w of TOWN.walls) bane.raise(w); }
   for (const w of mountainside()) bane.raise(w);

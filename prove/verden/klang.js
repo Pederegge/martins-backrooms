@@ -23,6 +23,7 @@ const PLACES = {
   smelte: { long: 1.9, dark: 1500, wait: 0.03, much: 0.34, slaps: [[0.07, 0.5], [0.12, 0.35]] },
   storm: { long: 0.5, dark: 1200, wait: 0.03, much: 0.07 },
 };
+const LIKE = { celle: 'skip', hall: 'bygg' }; // steder i atmos.js som låner klangen til et annet
 const FADE = 0.12; // sekunder det tar å skru den ned før et bytte
 const made = new Map();
 
@@ -98,8 +99,10 @@ export class Klang {
 
   // name er stedet slik atmos.js kaller det. Er det ukjent, er det helt tørt.
   update(delta, name, at = null) {
+    if (name === 'eng') name = 'ute';
     if (name === 'ute' && at && this.bane.roofAt(Math.floor(at.x / 2), Math.floor(at.z / 2))) name = 'hus';
     if (name === 'bygg' && this.bane.key === 'uendelig') name = 'gang';
+    name = LIKE[name] ?? name;
     if (this.swap > 0) {
       this.swap -= delta;
       if (this.swap > 0) return;
