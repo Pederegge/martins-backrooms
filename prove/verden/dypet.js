@@ -66,7 +66,7 @@ const swarmLook = () => new THREE.ShaderMaterial({
       // De lyser lenger enn vannet ellers slipper gjennom, så du ser svermene som stjerner langt der borte.
       float reach = exp(-pow(d * uFog * 0.6, 1.3));
       float pulse = 0.7 + 0.3 * sin(uTime * 0.8 + place.w * 20.0 + off.y);
-      vLight = tint * (bell * (0.25 + 0.95 * rim * rim) + (1.0 - bell) * 0.3 * smoothstep(-3.0, 0.0, position.y)) * reach * pulse * smoothstep(0.25, 0.8, d) * uHush;
+      vLight = tint * (bell * (0.25 + 0.95 * rim * rim) + (1.0 - bell) * 0.3 * smoothstep(-3.0, 0.0, position.y)) * reach * pulse * smoothstep(0.25, 0.8, d) * mix(0.25, 1.0, smoothstep(0.8, 4.0, d)) * uHush; // tett på er de tynne som glass
       gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
     }`,
   fragmentShader: /* glsl */`

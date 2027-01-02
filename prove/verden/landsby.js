@@ -8,7 +8,7 @@ import { CLAY, CLOTH, FRUIT, METAL, PLAIN, Pile, ROCK, STRAW, round } from './ru
 import { block } from './stoffer.js';
 import { Lamps, both, curve, line } from './lyktebyen.js';
 import { Throng, loadThrong } from './mylder.js';
-import { Antics, ring } from './skogfolk.js';
+import { Antics, ring, trodden } from './skogfolk.js';
 import { sign } from './skilt.js';
 import { gap } from './smaatt.js';
 import { leaf } from './tretopp.js';
@@ -16,6 +16,7 @@ import { TopPlay } from './toppleker.js';
 import { cup, drum, jar } from './toppkrok.js';
 import { bent, bush } from './villbygg.js';
 import { field } from './villglans.js';
+import { Ways } from './villvei.js';
 import { GLADE, HOMES, HUTS as PLACES, ground, roll, toPath } from './villmark.js';
 
 const { cos, sin, hypot, PI, atan2 } = Math;
@@ -416,6 +417,7 @@ function build(mats, group, walls, trunks, floors) {
     last.push([x, z]);
     const y = y0(x, z);
     const pick = inner ? 0.63 + 0.37 * roll(i * 7.3) : roll(i * 7.3);
+    if (trodden(x, z, pick < 0.62 ? 0.85 : 0.6, FOLK)) continue; // ikke der noen bor eller går
     if (pick < 0.3) bush(green, [x, y + 0.45, z], 1.05 + 0.5 * roll(i), 8, i * 5, 0.9, VINE);
     else if (pick < 0.62) for (let k = 0; k < 7; k++) { const a = k * 0.9 + i; bent(green, k % 3 ? 'monstera' : 'banana', [x, y, z], [cos(a) * 0.8, 1.2, sin(a) * 0.8], 1.2 + 0.5 * roll(i), [0.82, 1, 0.6], { parts: 2, droop: 1.5 }); }
     else if (pick < 0.84) for (let k = 0; k < 7; k++) { const a = k * 0.9 + i; bent(green, 'fern', [x, y, z], [cos(a), 1.1, sin(a)], inner ? 0.6 : 1, [0.8, 1.05, 0.55], { parts: 2, droop: 1.4 }); }
@@ -682,6 +684,7 @@ export class Village {
     if (!throng) return;
     const party = play.party > play.time;
     for (const [i, p] of throng.people.entries()) if (!p.legs) p.clip = party && i !== 3 ? ['dans', 'klapp', 'hopp'][i % 3] : FOLK[i].clip;
+    throng.mend(this.ways ??= new Ways(this.bane));
     throng.update(delta, game.head, game.forward);
     throng.ran = true;
     (this.antics ??= new Antics(game, throng)).update(delta);

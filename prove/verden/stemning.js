@@ -9,7 +9,7 @@ import { drifting, moths } from './svev.js';
 import { recipeOf } from './stemninger.js';
 
 import { roll } from './smaatt.js';
-import { LIGHT } from './svake.js';
+import { LIGHT, RICH } from './svake.js';
 
 const HALF = 0.1; // halve tykkelsen på veggene inne i rommet, som i verden.js
 // 3 er alt, 2 er litt mindre av det som er gjennomsiktig, 1 er bare det som er gratis, og 0 er av. ?look=0 i adressen setter det for hånd.
@@ -119,7 +119,7 @@ export class Atmosphere {
     const { bane } = this;
     const list = this.outside && !bane.wallThick ? [] : marks.flatMap((m) => this.marksOf(m));
     if (list.length) this.group.add(stains(list));
-    const strings = this.outside ? hangs.flatMap((h) => this.under(h)) : hangs.flatMap((h) => this.stringsOf(h));
+    const strings = this.outside ? hangs.flatMap((h) => this.under(h)) : hangs.flatMap((h) => this.stringsOf(h)).filter(({ from: [x, , z] }) => !(RICH && bane.tallRoom?.(Math.floor(x / CELL), Math.floor(z / CELL)))); // i de høye rommene er det ikke noe tak å henge i
     if (strings.length) this.group.add(hanging(strings, this.outside));
     for (const { on, much, ...d } of drifts) {
       const m = drifting({ ...d, many: Math.round(d.many * PART), roll: this.roll });

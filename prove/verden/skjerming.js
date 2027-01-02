@@ -352,7 +352,8 @@ export class Screening {
     }
   }
 
-  fits(o) { return o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !o.geometry.isInstancedBufferGeometry && o.frustumCulled && o.material.depthTest !== false; }
+  // userData.tall er det som er så høyt at det synes over veggene, som hvelvet i duelltak.js
+  fits(o) { return o.isMesh && !o.userData.tall && !o.isSkinnedMesh && !o.isInstancedMesh && !o.geometry.isInstancedBufferGeometry && o.frustumCulled && o.material.depthTest !== false; }
 
   check(o) {
     if (o === this.shine?.mesh) return;

@@ -2,10 +2,11 @@
 // Her fortsetter veggene opp og forsvinner i mørket (CROWN i flater.js), og i de gule gangene henger rester av himlingen igjen langs dem.
 // Det nye legges i de samme formene som før, så det blir ikke flere ting å tegne.
 import * as THREE from 'three';
+import { RICH } from './svake.js';
 
 export const TOPS = { gulerom: 2.7, kjeller: 3.6 }; // så høye er veggene i de to filene, i meter
 const PIECE = 0.24;       // så brede er taggene øverst
-const [UP, TEETH] = [1.5, 0.75]; // så langt opp veggen går videre, og hvor ujevn kanten er
+const [UP, TEETH] = RICH ? [1.85, 0] : [1.5, 0.75]; // så langt opp veggen går videre, og hvor ujevn kanten er. Er stålet over labyrinten på, må kanten være rett, ellers ser man løse biter av det
 const INTO = 0.06;        // lyset hentes så langt under den gamle kanten, så det ikke blir en stripe
 
 const roll = (n) => { const v = Math.sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };

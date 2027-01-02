@@ -1,6 +1,7 @@
 // Utseendet på alt i verdenen: vegger, vann, ild, røyk og lamper.
 // Lyset ligger ferdig i hvert hjørne av hver flate (se lys.js), så skjermkortet har lite å regne på.
 import * as THREE from 'three';
+import { RICH } from './svake.js';
 import { HEIGHT, SIZE, CELL } from './bane.js';
 
 const WORLD = SIZE * CELL;
@@ -66,7 +67,7 @@ export const shared = {
   uPunch: { value: 0 },                     // hvor mye mørkere det blir mellom lampene
   uToneLow: { value: new THREE.Vector3() }, // det mørke og det lyse i bildet på banene ute, i tillegg til 1
   uToneHigh: { value: new THREE.Vector3() },
-  uHouses: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
+  uHouses: { value: Array.from({ length: RICH ? 10 : 8 }, () => new THREE.Vector4()) }, // midten og halve bredden av hvert hus. De er malt i hver sin farge om dagen
 };
 
 // Mykt støybilde uten skjøter. Brukes til skitt, bølger, flammer og røyk.
@@ -229,14 +230,17 @@ export const CLOUDS = /* glsl */`
 const LAMPS = '0.8'; // hvor sterkt lyset fra Blender er mot lyset i lys.js
 
 // Vegger, gulv og tak. baked er to bilder med ferdig lys, se gulerom.js. Uten dem ligger lyset i hjørnene.
-export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, crown = 0, ponds = 0, polish = false, ...rest } = {}) {
+export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdoors = false, paint = false, sea = false, house = false, relief = 0, shine = 0, gloss = 0, finer = false, baked = null, tinted = false, damp = 0, tint = null, sand = false, crown = 0, ponds = 0, polish = false, shaded = false, ...rest } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { ...shared, uMap: { value: map }, uTrim: { value: new THREE.Color(trim ?? 0) }, uDirt: { value: dirt }, uBright: { value: bright }, uLit: { value: lit }, uRelief: { value: relief }, uShine: { value: shine }, uGloss: { value: gloss }, ...(baked && { uBaked: { value: baked[0] }, uBlink: { value: baked[1] } }) },
-    defines: { DAMP: damp, ...(gloss && ponds && { PONDS: ponds.toFixed(2) }), ...(polish && { POLISH: '' }), ...(crown && { CROWN: crown.toFixed(2) }), ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
+    defines: { DAMP: damp, ...(gloss && ponds && { PONDS: ponds.toFixed(2) }), ...(polish && { POLISH: '' }), ...(crown && { CROWN: crown.toFixed(2) }), ...(sand && { DUNES: '' }), ...(tint && { TINT: `vec3(${tint.map((c) => c.toFixed(2))})` }), ...(baked && { BAKED: '' }), ...(shaded && { SHADED: '' }), ...(tinted && { TINTED: '' }), ...(finer && { FINER: '' }), ...(gloss && { GLOSS: '' }), ...(!sea && !outdoors && { INSIDE: '' }), ...(relief && { RELIEF: '' }), ...(trim && { TRIM: '' }), ...(lit && { LIT: '' }), ...(outdoors && { OUTDOORS: '' }), ...(sea && { SEA: '' }), ...(house && { HOUSE: '' }), PAINT: paint || 0 },
     vertexShader: /* glsl */`
       #ifdef BAKED
         attribute vec2 uv1;
         varying vec2 vSpot; varying vec3 vWorld;
+        #ifdef SHADED // mørkere i kroker og på undersider, se labyrintformer.js
+          attribute float shade; varying float vShade;
+        #endif
         #ifdef TINTED
           attribute vec3 tintA, tintB; varying vec3 vTintA, vTintB;
         #endif
@@ -255,6 +259,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         vUv = uv;
         #ifdef BAKED
           vSpot = uv1;
+          #ifdef SHADED
+            vShade = shade;
+          #endif
           #ifdef TINTED
             vTintA = tintA; vTintB = tintB;
           #endif
@@ -291,7 +298,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       #endif
       #if PAINT > 0
         varying vec3 vPaint;
-        uniform vec4 uHouses[8]; // midten og halve bredden
+        uniform vec4 uHouses[${RICH ? 10 : 8}]; // midten og halve bredden
       #endif
       #ifdef DUNES
         uniform sampler2D uTracks; uniform vec3 uTracksAt, uBowls[8]; uniform vec4 uSpots[2];
@@ -306,6 +313,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
         // de to gruppene med lamper som flimrer, og hvor mye av lyset i rommet som når inn i krokene.
         uniform sampler2D uBaked, uBlink; uniform float uGain; uniform vec3 uAmbient;
         varying vec2 vSpot;
+        #ifdef SHADED
+          varying float vShade;
+        #endif
         vec3 vLight;
         uniform vec4 uLevels;
         #ifdef TINTED
@@ -365,7 +375,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
           vec2 at = (floor((vWorld.xz - 0.4 * normalize(n + vec3(1e-9)).xz * sign(dot(n, cameraPosition - vWorld))) / 2.0) + 0.5) * 2.0; // hele ruta får samme farge
           float best = 1e6;
           int k = 0;
-          for (int i = 0; i < 8; i++) {
+          for (int i = 0; i < ${RICH ? 10 : 8}; i++) {
             float d = length(max(abs(at - uHouses[i].xy) - uHouses[i].zw, 0.0));
             if (d < best) { best = d; k = i - (i / 4) * 4; }
           }
@@ -375,6 +385,9 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
       void main() {
         #ifdef BAKED
           vLight = fromPicture();
+          #ifdef SHADED
+            vLight *= vShade;
+          #endif
         #endif
         #ifdef CROWN // veggen forsvinner i mørket øverst, lenger ned noen steder enn andre
           vec4 murk_ = texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.13, vWorld.y * 0.045));

@@ -207,39 +207,62 @@ export function rays(bane, { open, tall, seed }) {
     places.push(c);
   }
   if (!places.length) return null;
-  const [position, at, index] = [[], [], []];
-  const add = (points, kind, n) => { const k = position.length / 3; points.forEach(([p, u, v]) => { position.push(...p); at.push(u, v, kind, roll(n)); }); index.push(k, k + 1, k + 2, k, k + 2, k + 3); };
-  places.forEach(({ x, y }, i) => {
+  return shafts(places.map(({ x, y }, i) => {
     const [cx, cz] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
     const [a, b] = [(roll(i + seed) - 0.5) * 0.5, (roll(i * 2 + seed) - 0.5) * 0.5]; // strålen heller litt
-    for (const [s, r] of [[0, 1], [0.35, 0.6], [-0.3, 0.45]]) { // tre stråler ved siden av hverandre, så lyset får striper
-      const foot = [cx + a + s, 0.02, cz + b - s * 0.7], top = [cx - a * 0.6 + s * 0.8, 3.5, cz - b * 0.6 - s * 0.55];
+    return { foot: [cx + a, 0.02, cz + b], head: [cx - a * 0.6, 3.5, cz - b * 0.6] };
+  }), false, seed);
+}
+
+// Lyset fra head ned til foot, og flekken på gulvet. Fra en lyskaster er det smalt og sterkest øverst, og flekken er rund.
+export function shafts(places, lamp = true, seed = 0) {
+  const [position, at, index] = [[], [], []];
+  const add = (points, kind, n) => { const k = position.length / 3; points.forEach(([p, u, v]) => { position.push(...p); at.push(u, v, kind, roll(n)); }); index.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+  places.forEach(({ foot: [fx, fy, fz], head }, i) => {
+    for (const [s, r] of lamp ? [[0, 1.5], [0.3, 0.8]] : [[0, 1], [0.35, 0.6], [-0.3, 0.45]]) { // flere stråler ved siden av hverandre, så lyset får striper
+      const foot = [fx + s, fy, fz - s * 0.7], top = lamp ? head : [head[0] + s * 0.8, head[1], head[2] - s * 0.55];
       add([[foot, -1, 0], [foot, 1, 0], [top, 1, 1], [top, -1, 1]], r, i * 3 + s);
     }
-    add([[[cx + a - 0.85, 0.02, cz + b + 0.85], -1, 1], [[cx + a + 0.85, 0.02, cz + b + 0.85], 1, 1], [[cx + a + 0.85, 0.02, cz + b - 0.85], 1, -1], [[cx + a - 0.85, 0.02, cz + b - 0.85], -1, -1]], 0, i);
+    const w = lamp ? 1.15 : 0.85;
+    add([[[fx - w, fy, fz + w], -1, 1], [[fx + w, fy, fz + w], 1, 1], [[fx + w, fy, fz - w], 1, -1], [[fx - w, fy, fz - w], -1, -1]], 0, i);
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('at', new THREE.Float32BufferAttribute(at, 4));
   g.setIndex(index);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { ...look.shared }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { ...look.shared }, defines: lamp ? { LAMP: '' } : {}, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
+      #ifdef LAMP
+        #define TOP 0.12
+      #else
+        #define TOP 0.4
+      #endif
       attribute vec4 at; varying vec4 vAt; varying vec3 vP;
       void main() {
         vec3 p = position;
-        if (at.z > 0.0) p += normalize(vec3(cameraPosition.z - p.z, 0.0, p.x - cameraPosition.x) + 1e-5) * at.x * at.z * mix(0.62, 0.4, at.y);
+        if (at.z > 0.0) p += normalize(vec3(cameraPosition.z - p.z, 0.0, p.x - cameraPosition.x) + 1e-5) * at.x * at.z * mix(0.62, TOP, at.y);
         vAt = at; vP = p;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform float uTime, uRich; varying vec4 vAt; varying vec3 vP;
+      uniform sampler2D uNoise; uniform float uTime, uRich; uniform vec4 uLevels; varying vec4 vAt; varying vec3 vP;
       void main() {
         float far = distance(vP, cameraPosition), a;
         if (vAt.z > 0.0) {
           float edge = 1.0 - vAt.x * vAt.x;
           float streak = texture2D(uNoise, vec2(vAt.x * 0.13 + vAt.w + uTime * 0.005, vAt.w * 3.0 + vAt.y * 0.05)).r;
-          a = edge * edge * (0.35 + 0.9 * smoothstep(0.35, 0.7, streak)) * smoothstep(0.0, 0.1, vAt.y) * smoothstep(1.0, 0.6, vAt.y) * (0.5 + 0.5 * vAt.y) * smoothstep(0.7, 2.2, far) * 0.095;
+          a = edge * edge * (0.35 + 0.9 * smoothstep(0.35, 0.7, streak)) * smoothstep(0.0, 0.1, vAt.y) * smoothstep(0.7, 2.2, far);
+          #ifdef LAMP
+            a *= (0.35 + 1.3 * vAt.y * vAt.y) * 0.12 * uLevels.x;
+          #else
+            a *= smoothstep(1.0, 0.6, vAt.y) * (0.5 + 0.5 * vAt.y) * 0.095;
+          #endif
+        #ifdef LAMP
+        } else {
+          a = smoothstep(1.0, 0.3, length(vAt.xy)) * 0.055 * uLevels.x;
+        }
+        #else
         } else {
           vec2 q = abs(vAt.xy);
           float ragged = 0.3 * (texture2D(uNoise, vP.xz * 0.35).r - 0.5);
@@ -247,6 +270,7 @@ export function rays(bane, { open, tall, seed }) {
           vec2 bars = abs(fract(vAt.xy * 1.5 + 0.5 * vAt.w) - 0.5);
           a *= 0.25 + 0.75 * smoothstep(0.03, 0.09, min(bars.x, bars.y)); a *= 0.2;
         }
+        #endif
         gl_FragColor = vec4(vec3(0.62, 0.78, 0.95) * a * uRich * exp(-far * 0.045), 1.0);
         #include <colorspace_fragment>
       }`,

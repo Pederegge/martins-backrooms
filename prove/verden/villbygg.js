@@ -1,6 +1,7 @@
 // Det man ser i den store jungelen. Kartet står i villmark.js, og stoffene i villstoff.js.
 // Alt som står stille, ligger i store biter på 38 meter, så det som er bak deg ikke tegnes. Småplantene følger med deg rundt.
 import * as THREE from 'three';
+import { trodden } from './skogfolk.js';
 import { loadFoam, FOAM } from './bolger.js';
 import { Shade, leafy, rich, shafts, trunk } from './dagslys.js';
 import { Bits, Parrots, butterflies, idol, loadBeasts } from './dyr.js';
@@ -13,7 +14,7 @@ import { breathe } from './smaatt.js';
 import { Terrain } from './terreng.js';
 import { Reflection, cascade, field, jungly, leafier, spray, survey } from './villglans.js';
 import { fireflies, fungus, gem, heavens, lagoon, soil, sprouts, watchers } from './villstoff.js';
-import { BRIDGES, CAMP, CLIFFS, DECKS, FALLEN, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, HUTS, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PEBBLES, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath, crafts } from './villmark.js';
+import { felled, BRIDGES, CAMP, CLIFFS, DECKS, FALLEN, FALLS, FIRE, FORT, GIANT, GIANTS, GLADE, GROVE, HOMES, HUTS, LAGOON, LEDGE, LOGS, LONG, MUSHROOMS, PALMS, PEBBLES, PIECES, PIER, ROPES, RUIN, STORY, TEMPLE, TREES, WIDE, giantRoots, ground, lagoonAt, roll, skirt, smooth, taken, toPath, crafts } from './villmark.js';
 import { LEAF, leaf } from './tretopp.js';
 import { buildCourse } from './villloypebygg.js';
 import { buildToys } from './lekebygg.js';
@@ -423,8 +424,9 @@ function canopyTown(chunks) {
   }
 }
 
-function forest(chunks, palmBark, fronds) {
+function forest(chunks, palmBark, fronds, gone) {
   for (const t of TREES) {
+    if (gone(t)) continue;
     const y = ground.at(t.x, t.z);
     const [bark, green] = [chunks.of('bark', t.x, t.z), chunks.of('leaf', t.x, t.z)];
     trunk(bark, t.x, t.z, t.r, y - 0.4, y + t.tall - 0.9, t.seed, { sides: t.ring ? 6 : 9 });
@@ -446,6 +448,7 @@ function forest(chunks, palmBark, fronds) {
   }
   // Planter som har slått rot oppe på stammene, og lianer som henger ned fra kronene.
   for (const [n, t] of [...TREES.filter((q) => !q.ring), ...GIANTS.map(([x, z, h, r], i) => ({ x, z, r: r * 1.05, tall: 31, seed: i * 17 + 900, over: h }))].entries()) {
+    if (gone(t)) continue;
     const y = ground.at(t.x, t.z);
     const green = chunks.of('leaf', t.x, t.z);
     if (roll(t.seed * 1.9) < 0.6) for (let c = 0; c < (t.over ? 3 : 1); c++) {
@@ -669,6 +672,7 @@ export class Meadow {
       const size = (glade ? 0.28 : [0.6, 0.95, 0.85, 0.95][kind]) * (0.6 + 0.65 * roll(i * 5.1) + 0.55 * roll(i * 6.7) ** 5) * (path < 3 ? 0.62 : 1 + 0.3 * lush);
       if (!glade && crowded(x, z, size * [1.0, 1.35, 0.8, 1.1][kind])) continue;
       if (chuteAt(x, z, 0.75 + 0.6 * size) < y + 1.1 * size + 0.1) continue; // ingen blader opp gjennom rutsjebanen
+      if (trodden(x, z, 0.55 * size)) continue; // ikke der noen bor eller går
       const key = `${Math.floor(x / 8)} ${Math.floor(z / 8)}`;
       if (!this.cells.has(key)) this.cells.set(key, []);
       this.cells.get(key).push({ kind, x, y: y - 0.04, z, size, turn: roll(i) * 6.28, hue: 0.5 * flock(x, z, 3) + 0.5 * roll(i * 2.9), tone: 0.7 + 0.5 * roll(i * 7.7), tall: 0.8 + 0.4 * roll(i * 9.1) });
@@ -785,7 +789,8 @@ export async function build(bane, renderer) {
   await breathe();
   canopyTown(chunks);
   await breathe();
-  forest(chunks, palmBark, fronds);
+  const gone = felled(bane.key);
+  forest(chunks, palmBark, fronds, gone);
   await breathe();
   camp(chunks, group, bane.race);
   await breathe();
@@ -810,7 +815,7 @@ export async function build(bane, renderer) {
   const ferd = bane.race ? buildFerd(chunks) : null; // soppene langs veiene i trærne
   const town = buildTown(chunks, bane.race);
   await breathe();
-  if (RICH) { garlands(chunks); footing(chunks); }
+  if (RICH) { garlands(chunks, gone); footing(chunks); }
   const meshes = chunks.meshes(mats);
   await breathe();
   const palms = [palmBark.mesh(mats.bark), fronds.mesh(cards(palm, { sway: 1, pale: 0.05, bright: 2.1 }))];

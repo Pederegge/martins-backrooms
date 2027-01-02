@@ -5,11 +5,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/loaders/GLTFLoader.js';
 import { Bane, CELL, HOUSE, LAMP_COLOURS, cellIndex, edgeIndex } from './bane.js';
 import * as look from './flater.js';
+import { DOME, opened, panes, upper } from './kuppelsal.js';
 import { FLICKER_A, Light, STEADY } from './lys.js';
 import { Furniture } from './moebler.js';
 import { opening, pool, rays, shineAround, specks } from './portaler.js';
 import { sameJson } from './samme.js';
 import { stepsFrom } from './steder.js';
+import { RICH } from './svake.js';
 import { Motes } from './stov.js';
 import { loadMaterials } from './verden.js';
 
@@ -74,8 +76,9 @@ const flat = 'varying vec3 vWorld; void main() { vWorld = position; gl_Position 
 function sky(bane) {
   const [at, index] = [[], []];
   const quad = (points) => { const n = at.length / 3; for (const p of points) at.push(...p); for (let i = 1; i < points.length - 1; i++) index.push(n, n + i, n + i + 1); };
-  for (const { x, z } of bane.skylights) quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * HOLE, 3.78, z + v * HOLE]));
-  quad(Array.from({ length: 40 }, (_, i) => [bane.middle.x + OPEN * Math.cos(i / 20 * Math.PI), TOP + 0.33, bane.middle.z + OPEN * Math.sin(i / 20 * Math.PI)]));
+  if (RICH) panes(bane.middle, at, index);
+  else for (const { x, z } of bane.skylights) quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * HOLE, 3.78, z + v * HOLE]));
+  if (!RICH) quad(Array.from({ length: 40 }, (_, i) => [bane.middle.x + OPEN * Math.cos(i / 20 * Math.PI), TOP + 0.33, bane.middle.z + OPEN * Math.sin(i / 20 * Math.PI)]));
   const g = new THREE.BufferGeometry();
   attribute(g, 'position', at, 3);
   g.setIndex(index);
@@ -106,7 +109,8 @@ function sky(bane) {
 // Måneskinnet i støvet under takvinduene. Synes bare når lampene er av.
 function beams(bane) {
   const [at, edge, index] = [[], [], []];
-  const shaft = (x, y, z, half, many) => {
+  const shaft = (x, y, z, half, many, top = y) => {
+    [x, z, y] = [x + MOON.x / MOON.y * (top - y), z + MOON.z / MOON.y * (top - y), top]; // lyset treffer gulvet på samme sted, selv om det kommer høyere fra
     for (let k = 0; k < 2; k++) for (let i = 0; i < many; i++) {
       const u = ((i + 0.5) / many - 0.5) * 2 * half;
       const n = at.length / 3;
@@ -120,8 +124,8 @@ function beams(bane) {
       index.push(n, n + 1, n + 2, n, n + 2, n + 3);
     }
   };
-  for (const { x, z } of bane.skylights) shaft(x, 3.6, z, HOLE, 2);
-  shaft(bane.middle.x, TOP, bane.middle.z, OPEN, 3);
+  for (const { x, z } of bane.skylights) shaft(x, 3.6, z, HOLE, 2, RICH ? 8.6 : 3.6);
+  shaft(bane.middle.x, TOP, bane.middle.z, OPEN, 3, RICH ? DOME.y + 2 : TOP);
   const g = new THREE.BufferGeometry();
   attribute(g, 'position', at, 3);
   attribute(g, 'edge', edge, 3);
@@ -195,7 +199,7 @@ async function build(bane, renderer, [ox, oz]) {
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     const { name } = o.material;
-    const g = o.geometry.clone();
+    const g = RICH ? opened(o.geometry.clone(), bane.middle, [ox, oz]) : o.geometry.clone();
     const many = g.attributes.position.count;
     for (const which of ['tintA', 'tintB']) g.setAttribute(which, new THREE.BufferAttribute(new Uint8Array(many * 3).map((_, i) => PALE[i % 3] * 255), 3, true));
     const mesh = new THREE.Mesh(g, look.surface(maps[name], { baked: [maps.lys, maps.blink], tinted: true, dirt: 0.06, ...LOOKS[name] }));
@@ -204,6 +208,7 @@ async function build(bane, renderer, [ox, oz]) {
   });
   const shafts = beams(bane);
   group.add(sky(bane), shafts, globe(bane.middle));
+  if (RICH) group.add(upper(bane.middle));
 
   // Portalen hjem.
   const set = { portal: opening({ to: ['martins-kart'] }), rays: rays(), specks: specks(), pool: pool() };

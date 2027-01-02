@@ -9,6 +9,8 @@ import { DUSTY, MOODS, Pile, air, falling, grit, gritMany, picture } from './rui
 import { lamplit, rich } from './dagslys.js';
 import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour } from './dyr.js';
 import { crag, ladle, lavafalls } from './landemerker.js';
+import { RICH } from './svake.js';
+import { LIP, embers, face } from './lavakjempe.js';
 import { gears } from './langtned.js';
 import { peel } from './tretopp.js';
 import { rollB as roll, smooth } from './smaatt.js';
@@ -347,26 +349,27 @@ async function build(bane, renderer) {
     const a = Math.floor(roll(i * 1.9) * 15) / 15 * 6.28 + 0.26 * (roll(i * 3.3) - 0.5);
     const far = 30 + 8 * roll(i * 4.7);
     const [x, z, w] = [30 + Math.sin(a) * far, 36 + Math.cos(a) * far * 1.1, 0.55 + 0.35 * roll(i * 5)];
-    if (z < 9 && Math.abs(x - 27) < 11) continue; // der sitter kongen
+    if (z < 9 && Math.abs(x - 27) < (RICH ? 17 : 11)) continue; // der sitter kongen
     const high = 1.5 + (far - 29) * (0.6 + 1.1 * roll(i * 7.7));
     const k = 0.42 + 0.22 * roll(i);
     rock.add(pillar, new THREE.Matrix4().makeRotationY(0.5).scale(new THREE.Vector3(w, high + 2, w)).setPosition(x, high / 2 - 1, z), [k, k * 0.92, k * 0.92], 0.4);
   }
-  // Kongen er støpt inn i fjellet, med to store rør inn fra sidene.
+  // Kongen er støpt inn i fjellet, med to store rør inn fra sidene. På Quest 3 er hele fjellveggen et ansikt i stedet, se lavakjempe.js.
   const [kx, ky, kz] = KING.at;
-  for (let i = 0; i < 16; i++) {
+  if (RICH) face(rock);
+  else for (let i = 0; i < 16; i++) {
     const a = (i / 15) * Math.PI * 1.25 - 0.4;
     const s = 2.6 + 1.6 * roll(i * 3);
     rock.add(lump, new THREE.Matrix4().compose(new THREE.Vector3(kx + Math.cos(a) * 7.8, ky + 0.5 + Math.sin(a) * 7.4, kz - 3.4), new THREE.Quaternion().setFromEuler(new THREE.Euler(i, i * 2, i)), new THREE.Vector3(s, s, s)), [0.4, 0.35, 0.35], 0.5);
   }
-  for (const s of [-1, 1]) {
+  if (!RICH) for (const s of [-1, 1]) {
     for (const [from, to, w] of [[[kx + s * 5.2, ky + 1.5, kz + 0.4], [kx + s * 17, ky + 3.4, kz + 2.5], 0.75], [[kx + s * 5, ky - 2.6, kz + 0.6], [kx + s * 18, ky - 6.8, kz + 4], 0.5]]) {
       iron.rod(from, to, w, [0.6, 0.5, 0.46], 14);
       for (let k = 0.12; k < 1; k += 0.2) iron.rod(from.map((c, n) => c + (to[n] - c) * k), from.map((c, n) => c + (to[n] - c) * (k + 0.03)), w * 1.22, [0.8, 0.6, 0.5], 14);
     }
   }
-  const king = idol(beasts, KING);
-  const stream = pour([kx, ky - KING.size * 0.9, kz + KING.size * 0.44], { wide: 4.8, out: 2.4, fall: 11, hot: true });
+  const king = RICH ? embers() : idol(beasts, KING);
+  const stream = RICH ? pour(LIP, { wide: 9, out: 3.4, fall: 7.5, hot: true }) : pour([kx, ky - KING.size * 0.9, kz + KING.size * 0.44], { wide: 4.8, out: 2.4, fall: 11, hot: true });
   const spurts = new Spurts();
   const lizards = new Salamanders(beasts, [
     { at: [24.4, 5.01, 65.6], x: 1.6, z: 1.4 }, { at: [30.6, 5.01, 34], x: 1, z: 1.4 }, { at: [46, 4.01, 38], x: 1.4, z: 1.4 }, { at: [50.4, 5.01, 12.6], x: 1, z: 1.6 },
@@ -455,7 +458,7 @@ async function build(bane, renderer) {
       const goal = Math.max(0.42, roar, bane.next < 2 ? 1 - Math.max(0, bane.next) / 2 : 0, bane.wake > 0 ? 0.9 : 0);
       awake.value += (goal - awake.value) * Math.min(1, delta * 4);
       stream.material.uniforms.uMore.value = awake.value;
-      king.position.y = ky + 0.05 * roar * Math.sin(air.uTime.value * 17);
+      king.position.y = (RICH ? 0 : ky) + 0.05 * roar * Math.sin(air.uTime.value * 17);
       breath -= delta;
       if (breath < 0) { breath = roar ? 0.07 : 0.5; world.puffs.puff(kx + (Math.random() - 0.5) * 4, roar ? ky - 6.4 : 1, roar ? kz + 7 : 6, 3, roar ? 4.5 : 2.6, (Math.random() - 0.5) * 2, roar ? 0.1 : 1.8, roar ? 4 : 0.6); if (roar) spurts.burst(kx + (Math.random() - 0.5) * 6, 0, 5.4, 2, 1.3); }
       // Lavaen bobler og spruter et stykke unna deg, aldri der du står.
