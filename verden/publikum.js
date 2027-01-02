@@ -143,19 +143,22 @@ function material() {
           glow = hue * vBlink * (0.34 + 0.35 * uCheer) * (0.06 + 2.2 * pow(1.0 - vRim, 1.6)) * (1.0 + 0.04 * d);
         } else { c = vec3(0.62, 0.56, 0.38); shine = 0.4; }
 
-        float open = vOpen * vOpen, level = uLevels.w * vFire.w;
+        float open = vOpen * vOpen, level = uLevels.w * vFire.w, dark = smoothstep(0.35, 0.08, vFire.w);
+        glow *= mix(1.0, step(fract(vSeed * 53.7), 0.167), dark); // i mørket lyser bare ett av seks øyepar
         // Myke folder i tøyet, som små bølger i flaten.
         if (vMatter > 0.5 && vMatter < 2.5 && uFine > 0.5) {
           float fold = cos((vAt.x * 0.8 + vAt.y * 0.35 + vAt.z * 0.4) * 88.0 + 5.0 * rough.r);
           n = normalize(n + vec3(0.2, 0.05, 0.12) * fold); open *= 0.86 + 0.14 * fold;
         }
-        vec3 warm = vec3(1.0, 0.56, 0.27), l = vFire.xyz;
-        vec3 light = warm * level * open * (0.75 * smoothstep(-0.35, 1.0, dot(n, l)) + 0.12);
-        light += vec3(0.055, 0.065, 0.08) * vOpen * (0.6 + 0.4 * n.y);            // natta over kuppelen
+        vec3 warm = vec3(1.0, 0.5, 0.2), l = vFire.xyz;
+        vec3 light = warm * level * open * (1.15 * smoothstep(-0.15, 1.0, dot(n, l)) + 0.06);
+        light += vec3(0.055, 0.065, 0.08) * vOpen * (0.6 + 0.4 * n.y) * (1.0 - 0.8 * dark); // natta over kuppelen
         float edge = pow(1.0 - max(dot(n, view), 0.0), 3.0) * vOpen;
         c *= light;
         c += (0.5 * warm * level + vec3(0.02, 0.05, 0.05)) * edge * (0.12 + 0.1 * shine); // faklene bak dem tegner en kant
         c += warm * level * open * shine * 0.55 * pow(max(dot(n, normalize(l + view)), 0.0), tight) * mix(vec3(1.0), vec3(1.0, 0.8, 0.5), step(1.0, shine));
+        // Svakt lys bakfra fra buegangen: bare hodet og skuldrene får en kant.
+        c += dark * uLevels.w * vec3(0.075, 0.06, 0.05) * vOpen * smoothstep(0.25, 0.95, dot(n, l)) * (0.3 + 0.7 * pow(1.0 - max(dot(n, view), 0.0), 1.5));
         c += glow;
         c = mix(c, vec3(0.0012, 0.0022, 0.003) * (1.0 + 1.6 * smoothstep(2.0, 7.0, d)) + (vec3(0.045, 0.08, 0.095) * edge + warm * 0.03 * open * vFire.w * pow(max(n.y, 0.0), 2.0)) * smoothstep(0.1, 0.9, n.y), uHide);
         // Når illusjonen ryker, er de bare lys, og så er de borte.
@@ -178,7 +181,7 @@ export class Crowd {
     this.material = material();
     this.at = new THREE.Vector3(Infinity, 0, 0);
     this.flocks = KINDS.map((name, kind) => {
-      const members = people.filter((p, i) => p.kind === kind && !(LIGHT && i % 3 === 1));
+      const members = people.filter((p, i) => p.kind === kind && (p.keep || !(LIGHT && i % 3 === 1)));
       const [near, far] = [name, `${name}-fjern`].map((shape) => {
         const geometry = new THREE.InstancedBufferGeometry();
         geometry.index = shapes[shape].index;
