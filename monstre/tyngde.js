@@ -151,7 +151,7 @@ export class Weight {
     this.weak = lerp(this.weak ?? 0, loose && part < 0.4 && !m.fury ? 1 : 0, ease);
     this.rage = lerp(this.rage ?? 0, loose && m.fury && !m.roar ? 1 : 0, ease);
     const limp = this.weak * 0.13 * Math.sin((m.figure.now ? m.figure.now.time / m.figure.now.getClip().duration : 0) * 2 * Math.PI);
-    const shake = this.rage * 0.02 * Math.sin(m.time * 37);
+    const shake = this.rage * (m.wild ? 0.035 : 0.02) * Math.sin(m.time * 37);
     const breath = Math.sin(this.air) * lerp(0.022, 0.05, worn);
 
     // Hodet finner deg først. Lusker det, ser det seg rundt i rykk, som et dyr som lytter.

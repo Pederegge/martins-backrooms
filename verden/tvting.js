@@ -66,6 +66,7 @@ export const THINGS = [
   { k: 'a_pistolvakt', part: 'fighters', name: 'The plasma guard', start: 0, price: [5], says: ['Three shots in a row that wear down the shield. Comes from wave 5'] },
   { k: 'a_lavakaster', part: 'fighters', name: 'The lava thrower', start: 0, price: [6], says: ['Throws over pillars and shields. Comes from wave 6'] },
   { k: 'a_rakettbamse', part: 'fighters', name: 'The rocket teddy', start: 0, price: [7], says: ['One slow rocket with a big bang. It hits your monsters too. Comes from wave 7'] },
+  { k: 'a_ildmaker', part: 'fighters', name: 'The Fire Maker', start: 0, price: [7], says: ['Short range, long flames. Burns your monsters too. Comes from wave 5'] },
   { k: 'en', part: 'fighters', name: 'Bigger gate', start: 1, price: [0, 3, 5], says: ['Send more monsters in while they fight', 'One more in each fight', 'Two more in each fight'] },
   { k: 'raseri', part: 'fighters', name: 'Rage', start: 1, price: [0, 4, 5], says: ['Everyone in the arena gets angry for 8 seconds', '10 seconds', '12 seconds'] },
   // Bossene. Én av dem kan stå klar ved siden av kortstokken. De to siste er så store at de bare kommer når spilleren er alene.
