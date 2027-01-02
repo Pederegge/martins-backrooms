@@ -1221,6 +1221,24 @@ export function sky({ ribs = true } = {}) {
         float around = atan(w.z, w.x) * 24.0 / 6.2831853;
         rib = smoothstep(0.03, 0.0, abs(fract(around) - 0.5) * (1.0 - up)) + smoothstep(0.012, 0.0, abs(fract(up * 6.0) - 0.5) * 0.4);
         #endif
+        #ifndef RIBS
+        // Arenaen har ikke noe tak: en stor, arrete måne lavt over den store porten, og svarte, revne skyer som driver forbi den.
+        {
+          const vec3 MOON = vec3(0.052, 0.398, -0.916);
+          float off = acos(clamp(dot(w, MOON), -1.0, 1.0)) / 0.135;
+          vec2 q = vec2(dot(w, normalize(cross(MOON, vec3(0.0, 1.0, 0.0)))), w.y - MOON.y * dot(w, MOON)) / 0.135;
+          vec2 drift = vec2(atan(w.x, -w.z) * 0.42 + uTime * 0.0022, up * 1.5);
+          float torn = texture2D(uNoise, drift).r * 0.62 + texture2D(uNoise, drift * vec2(2.3, 3.1) + 0.3).g * 0.38;
+          float veil = smoothstep(0.47, 0.6, torn - 0.03 * smoothstep(1.3, 0.8, off)), lip = smoothstep(0.36, 0.5, torn) * (1.0 - smoothstep(0.5, 0.66, torn));
+          float disc = smoothstep(1.0, 0.965, off), seas = texture2D(uNoise, q * 0.19 + 0.37).r, pits = texture2D(uNoise, q * 0.7).g;
+          vec3 pale = vec3(1.0, 1.0, 0.9) * (0.34 + 0.9 * smoothstep(0.34, 0.66, seas)) * (0.8 + 0.4 * pits) * (1.0 - 0.35 * off * off) * smoothstep(-1.25, 0.35, q.x + 0.5 * q.y);
+          float halo = exp(-1.5 * max(off - 1.0, 0.0)) + 0.16 * exp(-0.35 * max(off - 1.0, 0.0));
+          c = mix(c * 0.8 + vec3(0.05, 0.062, 0.075) * halo * (1.0 - disc), pale, disc);
+          c = mix(c, vec3(0.006, 0.008, 0.012) + vec3(0.03, 0.037, 0.045) * halo * (1.0 - 0.6 * veil), veil * 0.94);
+          c += vec3(0.1, 0.113, 0.125) * lip * halo * (1.0 - 0.7 * disc);
+          return c * mix(0.25, 1.0, smoothstep(0.1, 0.34, up)) + uFogColour * 0.13 * smoothstep(0.42, 0.02, up);
+        }
+        #endif
         // Tåka ligger langs bakken, så bare det øverste av himmelen synes.
         return (c + vec3(0.02, 0.1, 0.05) * rib * (0.25 + 0.4 * cloud)) * mix(0.1, 0.5, smoothstep(0.1, 0.8, up)) + uFogColour * 0.13 * smoothstep(0.42, 0.02, up);
       }

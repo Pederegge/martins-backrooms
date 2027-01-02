@@ -152,7 +152,8 @@ function material() {
         }
         vec3 warm = vec3(1.0, 0.5, 0.2), l = vFire.xyz;
         vec3 light = warm * level * open * (1.15 * smoothstep(-0.15, 1.0, dot(n, l)) + 0.06);
-        light += vec3(0.055, 0.065, 0.08) * vOpen * (0.6 + 0.4 * n.y) * (1.0 - 0.8 * dark); // natta over kuppelen
+        light = light / (1.0 + 0.55 * dot(light, vec3(0.5))); // de nærmest ilden skal ikke bli hvite
+        light += vec3(0.055, 0.065, 0.08) * vOpen * (0.6 + 0.4 * n.y) * (1.0 - 0.35 * dark); // natta over kuppelen
         float edge = pow(1.0 - max(dot(n, view), 0.0), 3.0) * vOpen;
         c = mix(vec3(dot(c, vec3(0.33))), c, 0.72) * 0.68; // støvete og slitt, så de ikke ser ut som leker
         c *= light;
