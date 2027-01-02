@@ -19,6 +19,7 @@ import { loadMonuments } from './monumenter.js';
 import { buildShip, holo } from './skip.js';
 import { Watchers } from './romvesen.js';
 import { buildSea } from './hav.js';
+import { seaForms } from './havformer.js';
 import { buildDeep, loadDeep } from './dypet.js';
 import { buildFar } from './havfjernt.js';
 import { Sleeper } from './sovende.js';
@@ -641,7 +642,7 @@ export async function buildWorld(bane, renderer, behind = false) {
     }
   }
   if (bane.floor.includes(GRASS)) { group.add(...buildOutdoors(parts, bane, set)); furnish(parts, bane); if (bane.belongings) group.add(placeBelongings(parts, bane, await loadBelongings())); }
-  if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane, await loadDeep()));
+  if (bane.sea) group.add(...buildSea(bane, light), ...buildDeep(bane, await loadDeep()), ...(RICH ? seaForms(bane) : []));
   if (bane.sleeper) { bane.asleep = await Sleeper.make(bane); group.add(bane.asleep.kraken.root, bane.asleep.edge, ...buildFar(bane, (await loadDeep()).shapes)); }
   if (bane.floor.includes(SHIP)) for (const mesh of buildShip(parts, bane, set)) group.add(mesh);
   const fittings = bane.fittings ? await buildFittings(bane, light, renderer) : null;
