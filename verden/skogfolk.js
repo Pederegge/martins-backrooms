@@ -3,6 +3,7 @@
 // Alle tegnes sammen, og bare de som er i nærheten. Landsbyen har sine egne, se landsby.js.
 import { Throng, loadThrong } from './mylder.js';
 import { GIANTS, NOOKS, PATHS, RUIN, STORY, ground, opening } from './villmark.js';
+import { Ways } from './villvei.js';
 
 const { sin, cos, PI, atan2, random, hypot, max, min } = Math;
 const REACH = 18;             // lenger unna enn dette tegnes de ikke
@@ -142,7 +143,7 @@ export class Antics {
       if (a?.y > head.y + 0.05 || b?.y > head.y + 0.05) return 'vink';
       if (a && b && hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.16) return 'klapp';
     }
-    return { wave: 'vink', clap: 'klapp', chest: 'bryst' }[game.signs?.now?.id] ?? (this.pace > 0.8 ? 'dans' : null);
+    return { wave: 'vink', five: 'vink', heart: 'vink', clap: 'klapp', chest: 'bryst', itch: 'dans', dab: 'dans' }[game.signs?.now?.id] ?? (this.pace > 0.8 ? 'dans' : null);
   }
 
   // Slår du deg på brystet med begge hender? Hånda må ut igjen mellom hvert slag.
@@ -164,18 +165,16 @@ export class Antics {
     for (const p of throng.people) {
       if (p.legs) { // de som jager hverandre eller går på rekke, får det travelt når du kommer, alle på likt
         p.hub ??= [0, 2].map((k) => p.path.reduce((sum, at) => sum + at[k], 0) / p.path.length);
-        p.usual ??= [p.speed, p.rate];
-        const hurry = p.chases && hypot(p.hub[0] - head.x, p.hub[1] - head.z) < 4.5 ? p.chases : 1;
-        [p.speed, p.rate] = p.usual.map((v) => v * hurry);
+        p.hurry += ((p.chases && hypot(p.hub[0] - head.x, p.hub[1] - head.z) < 4.5 ? p.chases : 1) - p.hurry) * min(1, delta * 1.5);
         continue;
       }
       if (p.gap > REACH || p.busy) continue; // busy: den er med på noe med deg, se bli-med.js
       if (p.copies && p.gap < 5.5) {
-        p.turn += atan2(sin(atan2(head.x - p.x, head.z - p.z) - p.turn), cos(atan2(head.x - p.x, head.z - p.z) - p.turn)) * min(1, delta * 6);
+        throng.watch(p, head, delta);
         if (does) { p.last = does; p.keeps = 0.8; } else p.keeps = (p.keeps ?? 0) - delta;
         throng.play(p, p.keeps > 0 ? p.last : 'vink');
       } else if (p.party) throng.play(p, party ? p.party : p.clip);
-      else if (p.copies) throng.play(p, p.clip);
+      else if (p.copies) { throng.play(p, throng.usual(p, delta)); throng.face(p, p.face, delta); }
     }
     this.chatter(delta);
   }
@@ -191,6 +190,17 @@ export class Antics {
     this.game.sound?.from(['sjimp-glad', 'sjimp-glad', 'sjimp-rop', 'sjimp-klynk2'][Math.floor(random() * 4)], [p.x, p.h + 0.7, p.z], { level: 0.26, rate: 0.95 + (p.size < 0.8 ? 0.35 : 0) + 0.3 * random(), reach: 4 });
   }
 }
+
+// Der apene står og går, skal det ikke vokse noe høyt. Uten list er det dem i skogen. wide er hvor bred planten er.
+export const trodden = (x, z, wide, list = people) => list.some((p) => {
+  const [far, way] = [0.34 + wide, p.path ?? [p.at]];
+  return way.some(([ax, , az], i) => {
+    const [bx, , bz] = way[i + 1] ?? (p.loop ? way[0] : way[i]);
+    const [dx, dz] = [bx - ax, bz - az];
+    const t = min(1, max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    return hypot(ax + t * dx - x, az + t * dz - z) < far;
+  });
+});
 
 export class ForestFolk {
   constructor({ game, bane, group }) {
@@ -211,6 +221,7 @@ export class ForestFolk {
     if (!throng) return;
     throng.group.visible = shown;
     if (!shown) return;
+    throng.mend(this.ways ??= new Ways(this.bane));
     throng.update(delta, head, forward);
     const on = hypot(head.x - RUIN.x, head.z - RUIN.z) < 4 && head.y > RUIN.base + STORY * 4; // du er på toppen av tempelet
     this.antics.update(delta, on);

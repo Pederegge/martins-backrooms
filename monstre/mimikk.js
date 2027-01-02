@@ -1,4 +1,4 @@
-// Ansiktsuttrykkene til apene. Hodet er bygget uten munn og bryn (BLANK=1 i verktoy/lag_spiller.py), og begge deler tegnes her.
+// Ansiktsuttrykkene til apene. Hodet er bygget uten munn og bryn (verktoy/lag_spiller.py), og begge deler tegnes her.
 // Slik har apen bare én munn, og streken er like skarp uansett hvor nær du er. I ro ser ansiktet ut som det Peder valgte.
 // Vil du ha et uttrykk: sett alive.mood til et navn i LOOKS, eller alive.mix til en blanding, for eksempel { fierce: 0.7, pain: 0.3 }.
 // I en film der klokka kan gå begge veier: pose(figure, blanding), som setter ansiktet rett dit uten å gli.
@@ -7,8 +7,38 @@ import { between } from '../verden/smaatt.js';
 
 // Målene på ansiktet i meter, skrevet ut av lag_spiller.py. En ape som ikke står her, har fortsatt det malte ansiktet.
 // mouth: høyde, halv bredde, bue, skjevhet, smil til siden, strek. brow: ut fra midten, høyde, halv lengde, tykkelse, helling, bue, og det ene brynet: løft og helling.
+// deep: hvor høy munnen er når open er 1. rest: det som er annerledes når apen er i ro, se LOOKS. fang: en spiss hjørnetann når den flirer.
+// rim: den mørke kanten rundt øynene. Tre rader som gjør et punkt om til avstand fra midten av øyet i radier, radiene, tykkelsen og hvor mørk den er.
 const FACES = {
-  blaa: { mouth: [0.65338, 0.0525, 9.40789, 0.18, 8.7807, 0.0036], brow: [0.08929, 0.83291, 0.02392, 0.00759, -0.16, 7.52632, 0.01594, 0.08], stroke: [0.0946, 0.0153, 0.0153], fur: [0.0412, 0.0992, 0.2873], deep: 0.037 },
+  blaa: { mouth: [0.65338, 0.0525, 13.69, 0, 0, 0.0036], brow: [0.08929, 0.83291, 0.02392, 0.00759, -0.16, 7.53, 0.01594, 0.08], stroke: [0.0946, 0.0153, 0.0153], fur: [0.0415, 0.0972, 0.2793], deep: 0.0368, rest: { lid: 0.02 } },
+  bo: { mouth: [0.64171, 0.064, 6.07, 0, 0, 0.0027], brow: [0.06084, 0.79259, 0.03164, 0.01138, -0.16, 9.86, 0.02312, 0.12], stroke: [0.0946, 0.0153, 0.0153], fur: [0.0078, 0.0036, 0.0141], deep: 0.031, rest: { lid: 0.46 } },
+  kiki: { mouth: [0.66295, 0.0573, 6.9, 0, 0, 0.0036], brow: [0.08929, 0.82334, 0.03029, 0.00976, -0.26, 7.53, 0.05262, 0.36], stroke: [0.0946, 0.0153, 0.0153], fur: [0.203, 0.0272, 0.0591], deep: 0.036, rest: { lid: 0.16, tilt: 0.28, open: 0.42, teeth: 0.42, wide: -0.10 }, fang: 1 },
+  pip: { mouth: [0.63453, 0.0569, 7, 0, 0, 0.004], brow: [0.10464, 0.85103, 0.02706, 0.00889, -0.16, 6.65, 0.03248, 0.22], stroke: [0.0946, 0.0153, 0.0153], fur: [0.1369, 0.0601, 0.0357], deep: 0.037,
+    rim: [[14.4748, -0, -1.7966, -1.1091], [-2.1162, -2.1986, -17.0498, 5.1098], [-0.1884, 11.9517, -1.5178, -8.6015], [0.06856, 0.05773, 0.08299], 0.9923, 0.887], rest: { lid: 0.05, tilt: 0.1 } },
+  gibbon: { mouth: [0.65601, 0.0412, 6.13, 0, 0, 0.0033], brow: [0.08224, 0.83664, 0.02643, 0.00774, 0.16, 8.17, 0, 0], stroke: [0.0174, 0.0049, 0.0072], fur: [0.8992, 0.8787, 0.8385], deep: 0.034,
+    rim: [[18.2474, -0, -2.3967, -1.0642], [-2.7429, -3.0337, -20.883, 5.6946], [-0.294, 15.6743, -2.2384, -11.3239], [0.05434, 0.04699, 0.06315], 0.8077, 0.887], rest: { open: 0.6 } },
+  orang: { mouth: [0.64427, 0.0617, 3.58, 0, 0, 0.0028], brow: [0.0579, 0.81042, 0.01762, 0.00621, 0.16, 9.53, 0, 0], stroke: [0.0946, 0.0153, 0.0153], fur: [0.1355, 0.016, 0.0036], deep: 0.037,
+    rim: [[25.9302, -0, -5.3752, -0.6382], [-5.1457, -3.753, -24.8232, 6.5025], [-0.6946, 23.1141, -3.3506, -16.7573], [0.03776, 0.03902, 0.0428], 0.7552, 0.903] },
+  brole: { mouth: [0.67867, 0.0575, 3.5, 0, 0, 0.0032], brow: [0.07703, 0.8413, 0.0214, 0.008, 0.06, 8.41, 0, 0], stroke: [0.022, 0.0031, 0.0049], fur: [0.0305, 0.0021, 0.0045], deep: 0.043,
+    rim: [[18.9959, -0, -4.2779, -0.682], [-4.7407, -3.7745, -21.0508, 6.4317], [-0.6318, 16.4404, -2.8055, -11.7692], [0.05136, 0.04565, 0.05992], 0.8559, 0.903], rest: { open: 0.85, wide: 0.14 } },
+  tamarin: { mouth: [0.64091, 0.0265, 7.15, 0, 0, 0.0038], brow: [0.09734, 0.86077, 0.01678, 0.00599, 0.34, 7.15, 0, 0], stroke: [0.0331, 0.0072, 0.01], fur: [0.8787, 0.8385, 0.7614], deep: 0.0185,
+    rim: [[14.4325, -0, -1.702, -1.0529], [-2.0888, -2.8089, -17.713, 5.3526], [-0.2262, 12.2621, -1.9178, -8.7778], [0.06881, 0.05538, 0.08056], 0.9231, 0.887] },
+  mandrill: { mouth: [0.62664, 0.0485, 5.56, 0, 0, 0.0028], brow: [0.06042, 0.80287, 0.02266, 0.00792, 0.02, 9.53, 0, 0], stroke: [0.0174, 0.0039, 0.0049], fur: [0.0123, 0.018, 0.0045], deep: 0.034,
+    rim: [[25.0381, -0, -5.4633, -0.6386], [-5.4588, 1.0434, -25.0174, 2.9535], [0.2028, 23.3466, 0.9295, -17.671], [0.03902, 0.03902, 0.0428], 0.7552, 0.903] },
+  saki: { mouth: [0.64729, 0.0423, 5.96, 0, 0, 0.0034], brow: [0.08157, 0.83761, 0.02115, 0.00668, -0.04, 7.94, 0.0151, 0], stroke: [0.0946, 0.0153, 0.0153], fur: [0.0123, 0.0078, 0.0202], deep: 0.0296 },
+  anime: { mouth: [0.63587, 0.0279, 11.92, 0, 0, 0.0038], brow: [0.11077, 0.88594, 0.01678, 0.00656, 0.22, 7.15, 0, 0], stroke: [0.0946, 0.0153, 0.0153], fur: [0.0305, 0.1646, 0.7994], deep: 0.0196,
+    rim: [[10.8516, -0, -1.9977, -0.7784], [-3.3547, -1.8343, -18.223, 5.0024], [-0.161, 8.9839, -0.8746, -6.5346], [0.09063, 0.05371, 0.11077], 1.6783, 1] },
+  baby: { mouth: [0.64636, 0.0478, 4.03, 0, 0, 0.0031], brow: [0.06273, 0.82909, 0.01364, 0.00533, 0.22, 8.8, 0, 0], stroke: [0.0946, 0.0153, 0.0153], fur: [0.7614, 0.4665, 0.3263], deep: 0.0334,
+    rim: [[17.891, -0, -4.0027, -0.4078], [-4.9503, -3.3294, -22.1265, 6.1478], [-0.541, 16.8733, -2.4179, -12.1895], [0.05455, 0.04364, 0.05864], 1.3636, 1] },
+  loeve: { mouth: [0.66797, 0.0387, 7.71, 0, 0, 0.0032], brow: [0.07989, 0.84558, 0.01427, 0.00558, 0.22, 8.41, 0, 0], stroke: [0.0946, 0.0153, 0.0153], fur: [0.7281, 0.2162, 0.0582], deep: 0.0271,
+    rim: [[14.9828, -0, -2.7812, -0.6956], [-3.725, -2.9152, -20.0671, 5.4687], [-0.3479, 13.345, -1.8741, -9.6431], [0.06562, 0.0485, 0.07418], 1.4266, 1] },
+  natt: { mouth: [0.64276, 0.0287, 9.4, 0, 0, 0.0033], brow: [0.09384, 0.86171, 0.0149, 0.00582, 0.22, 8.06, 0, 0], stroke: [0.0946, 0.0153, 0.0153], fur: [0.074, 0.0788, 0.1646], deep: 0.0201,
+    rim: [[12.3841, -0, -2.6631, -0.6655], [-4.1401, -1.4504, -19.2525, 4.4343], [-0.1728, 11.1591, -0.8035, -8.2033], [0.07894, 0.05064, 0.08937], 1.4895, 1] },
+  r3: { mouth: [0.65895, 0.054, 5.45, 0, 0, 0.0033], brow: [0.06462, 0.8293, 0.02203, 0.00949, 0.1, 8.17, 0, 0], stroke: [0.0946, 0.0153, 0.0153], fur: [0.0036, 0.0141, 0.087], deep: 0.042, rest: { open: 0.75, wide: 0.12 } },
+  r4: { mouth: [0.64796, 0.0307, 9.41, 0, 0, 0.0036], brow: [0.0861, 0.85683, 0.02073, 0.00705, 0.18, 7.53, 0, 0], stroke: [0.0946, 0.0153, 0.0153], fur: [0.0036, 0.0141, 0.087], deep: 0.0215,
+    rim: [[16.3944, -0, -1.9082, -1.0271], [-2.2509, -2.2589, -19.3386, 5.1743], [-0.1778, 13.2556, -1.5277, -9.6186], [0.06059, 0.05102, 0.07494], 0.8769, 0.887] },
+  stjerne: { mouth: [0.66137, 0.0404, 7.38, 0, 0, 0.0033], brow: [0.09086, 0.85724, 0.0149, 0.00582, 0.22, 8.06, 0, 0], stroke: [0.0946, 0.0153, 0.0153], fur: [0.1308, 0.1301, 0.432], deep: 0.0283,
+    rim: [[13.4558, -0, -2.5817, -0.7346], [-3.7021, -1.9713, -19.2953, 4.83], [-0.2216, 11.7194, -1.1548, -8.5511], [0.07299, 0.05064, 0.0849], 1.4895, 1] },
 };
 
 // Alt som kan røre seg. _l og _r er venstre og høyre side av apen.
@@ -28,7 +58,7 @@ export const LOOKS = {
   laugh: { in: 0.5, out: 0.55, arch: 0.5, lid: 1, low: 0.60, open: 0.95, wide: 0.30, up: 1.35, keep: 0.35, teeth: 0.30, cheek: 1, flush: 0.6, tongue: 1 },
   cosy: { in: 0.35, out: 0.1, arch: 0.4, lid: 1.05, low: 0.55, up: 1.05, keep: 0.45, wide: 0.05, cheek: 0.8, flush: 0.7 },
   busy: { in: -0.30, out: 0.05, pinch: 0.35, lid: 0.26, low: 0.16, wide: -0.22, up: 0.35, keep: 0.45, aside: 0.35 },
-  brave: { in: -0.80, out: 0.18, pinch: 0.6, lid: 0.24, tilt: 0.55, low: 0.22, up_l: 1.15, up_r: 0.35, wide: 0.02, open: 0.20, teeth: 0.95, keep: 0.6, crease: 0.45 },
+  brave: { in: -0.80, out: 0.18, pinch: 0.6, lid: 0.24, tilt: 0.55, low: 0.22, up: 0.75, wide: 0.02, open: 0.20, teeth: 0.95, keep: 0.6, crease: 0.45 },
   proud: { in: -0.12, out: 0.25, lid: 0.34, low: 0.26, up: 1.05, wide: 0.12, keep: 0.8, cheek: 0.6, flush: 0.2 },
   scared: { in: 1.05, out: -0.10, pinch: 0.45, lid: -0.25, open: 0.24, wide: -0.05, up: -0.35, keep: 0, teeth: 0.85, small: 0.75, crease: 0.15 },
   horror: { in: 1.25, out: 0.55, pinch: 0.15, lid: -0.4, open: 1.05, wide: -0.24, up: -0.10, round: 0.9, keep: 0, small: 1, tongue: 0.7 },
@@ -46,6 +76,21 @@ const RAW = Object.fromEntries(Object.entries(LOOKS).map(([name, look]) => {
   return [name, all];
 }));
 
+// Hvor mye av sin egen ro apen beholder i et uttrykk. Bo har tunge øyelokk også når han er glad, men ikke når han er redd.
+const OWN = { calm: 1, happy: 0.75, laugh: 0.2, busy: 0.85, proud: 0.9, brave: 0.5, doubt: 0.6, tired: 0.5, surprise: 0, cosy: 0 };
+const FULL = new Set(['open', 'teeth', 'wide']); // men den flirer bare når den er i ro
+const own = (face, name) => {
+  const all = [...RAW[name]], much = OWN[name] ?? 0;
+  for (const [k, v] of Object.entries(face.rest ?? {})) {
+    if (FULL.has(k) && name !== 'calm') continue;
+    for (const n of PAIRS.includes(k) ? [`${k}_l`, `${k}_r`] : [k]) all[AT[n]] += v * much;
+  }
+  // Sitter brynene nesten oppe i pelsen, går de ikke like langt opp, for der synes de ikke.
+  const room = Math.min(1, Math.max(0.5, (0.885 - face.brow[1]) / 0.05));
+  for (const n of ['in_l', 'in_r', 'out_l', 'out_r']) if (all[AT[n]] > 0) all[AT[n]] *= room;
+  return all;
+};
+
 // Hvor fort hver del svarer, og hvor mye den svinger over. Brynene og øynene går først, så kommer munnen.
 const [BROW, LID, MOUTH] = [[24, 0.72], [30, 0.95], [17, 0.68]];
 const PACE = NAMES.map((n) => (/^(in|out|arch|pinch|crease)/.test(n) ? BROW : /^(lid|tilt|low|small|dark|wet)/.test(n) ? LID : MOUTH));
@@ -58,15 +103,17 @@ export const canAct = (name) => Boolean(FACES[name]);
 export function giveFace(figure, name) {
   const face = FACES[name];
   const { uniforms } = figure;
+  figure.looks = face && (face.looks ??= Object.fromEntries(Object.keys(RAW).map((k) => [k, own(face, k)])));
   if (!face) { for (const k of Object.keys(uniforms)) if (k.startsWith('uFace')) delete uniforms[k]; return false; }
   const { mouth: m, brow: b } = face;
   Object.assign(uniforms, {
     uFaceBrow: uniform([v4(), v4()]), uFaceLid: uniform([v4(), v4()]), uFaceMouth: uniform(v4()), uFaceLips: uniform(v4()), uFaceMore: uniform(v4()), uFaceEyes: uniform(v4()),
-    uFaceM: uniform([v4(m[0], m[1], m[2], m[3]), v4(m[4], m[5], face.deep, 0)]), uFaceB: uniform([v4(...b.slice(0, 4)), v4(...b.slice(4))]),
-    uFaceInk: uniform(new THREE.Vector3(...face.stroke)), uFaceFur: uniform(new THREE.Vector3(...face.fur)),
+    uFaceM: uniform([v4(m[0], m[1], m[2], m[3]), v4(m[4], m[5], face.deep, face.fang ?? 0)]), uFaceB: uniform([v4(...b.slice(0, 4)), v4(...b.slice(4))]),
+    uFaceRim: uniform([0, 1, 2].map((i) => v4(...(face.rim?.[i] ?? [0, 0, 0, 0])))), uFaceBall: uniform(v4(...(face.rim?.[3] ?? [1, 1, 1]), face.rim?.[4] ?? 0)),
+    uFaceRound: uniform(face.rim?.[5] ?? 0), uFaceInk: uniform(new THREE.Vector3(...face.stroke)), uFaceFur: uniform(new THREE.Vector3(...face.fur)),
   });
   uniforms.uMood.value.set(0, 0, 0, 0); // w er hvor høyt en venn snakker, se gjest.js
-  write(uniforms, RAW.calm);
+  write(uniforms, figure.looks.calm);
   return true;
 }
 
@@ -84,13 +131,13 @@ function write(u, c) {
 
 // Blander uttrykk. Det som mangler på å bli 1, er ro.
 const mixed = new Float32Array(NAMES.length);
-function blend(mix, out = mixed) {
+function blend(looks, mix, out = mixed) {
   let sum = 0;
-  for (const k in mix) if (RAW[k]) sum += mix[k];
+  for (const k in mix) if (looks[k]) sum += mix[k];
   const big = Math.max(1, sum);
   for (let i = 0; i < NAMES.length; i++) {
-    let v = RAW.calm[i] * Math.max(0, 1 - sum);
-    for (const k in mix) if (RAW[k]) v += (RAW[k][i] * mix[k]) / big;
+    let v = looks.calm[i] * Math.max(0, 1 - sum);
+    for (const k in mix) if (looks[k]) v += (looks[k][i] * mix[k]) / big;
     out[i] = v;
   }
   return out;
@@ -98,7 +145,7 @@ function blend(mix, out = mixed) {
 
 // Setter ansiktet rett dit det skal være. more er tillegg til enkelte deler, som { open: 0.2 }.
 export function pose(figure, mix, more = null) {
-  const c = blend(mix);
+  const c = blend(figure.looks ?? RAW, mix);
   if (more) for (const [k, v] of Object.entries(more)) for (const n of PAIRS.includes(k) ? [`${k}_l`, `${k}_r`] : [k]) if (n in AT) c[AT[n]] += v;
   write(figure.uniforms, c);
 }
@@ -107,7 +154,7 @@ const only = {};
 export class Mimic {
   constructor(figure) {
     this.figure = figure;
-    this.now = Float32Array.from(RAW.calm);
+    this.now = Float32Array.from(figure.looks.calm);
     this.speed = new Float32Array(NAMES.length);
     this.goal = new Float32Array(NAMES.length);
     this.time = Math.random() * 60;
@@ -127,11 +174,13 @@ export class Mimic {
     // Ingen holder det samme uttrykket helt stille.
     this.beat -= delta;
     if (this.beat < 0) { this.beat = between(1.4, 4); this.much = between(0.78, 1.06); }
-    if (mix) blend(mix, goal);
+    if (mix) blend(this.figure.looks, mix, goal);
     else {
       for (const k in only) delete only[k];
       only[RAW[mood] ? mood : 'calm'] = this.much;
-      blend(only, goal);
+      blend(this.figure.looks, only, goal);
+      // Øyne som er igjen, er helt igjen. På gløtt ser den søvnig ut.
+      for (const n of ['lid_l', 'lid_r']) { const shut = this.figure.looks[mood]?.[AT[n]] ?? 0; if (shut > 0.9) goal[AT[n]] = shut; }
       if (this.much > 1) this.much = 1;
     }
     const t = this.time;
@@ -164,7 +213,7 @@ export class Mimic {
 }
 
 // ---- Tegningen ----
-const HEADER = 'uniform vec4 uFaceBrow[2], uFaceLid[2], uFaceM[2], uFaceB[2], uFaceMouth, uFaceLips, uFaceMore, uFaceEyes; uniform vec3 uFaceInk, uFaceFur;';
+const HEADER = 'uniform vec4 uFaceBrow[2], uFaceLid[2], uFaceM[2], uFaceB[2], uFaceMouth, uFaceLips, uFaceMore, uFaceEyes, uFaceRim[3], uFaceBall; uniform float uFaceRound; uniform vec3 uFaceInk, uFaceFur;';
 const BROWS = `
   // Hvor mye av brynet som dekker et punkt. Det brukes både på hodet og på øynene, så et bryn kan gå ned foran øyet.
   float brow_(vec3 p) {
@@ -199,7 +248,7 @@ const LIDDED = `
     vec4 lid = side > 0.0 ? uFaceLid[0] : uFaceLid[1];
     float shut = mix(-0.40, 0.10, lid.w), bow = mix(0.24, -0.42, lid.w), down = max(clamp(lid.x, -0.5, 1.0), blink), up = max(clamp(lid.z, 0.0, 0.9), smoothstep(0.70, 1.0, down));
     float tilt = lid.y * (1.0 - down * down) * 0.62;
-    return vec2(mix(0.96, shut, down) + tilt * outer - 0.20 * abs(tilt) + mix(-0.34, bow, down * down) * e.x * e.x, mix(-1.05, shut - 0.05, up) + mix(0.10 - 0.42 * lid.z, bow, up) * e.x * e.x);
+    return vec2(mix(0.96, shut, down) + tilt * outer - 0.20 * abs(tilt) + mix(-0.34, bow, down * down) * e.x * e.x, mix(-1.05, shut + 0.01, up) + mix(0.10 - 0.42 * lid.z, bow, up) * e.x * e.x);
   }`;
 
 export function actingFace(shader) {
@@ -214,7 +263,7 @@ export function actingFace(shader) {
       }
       if (vCut > 0.5)`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nuniform vec4 uMood, uMouth;\nuniform float uWrong;\n${HEADER}\n${BROWS}\n${LIPS}\n${LIDDED}`)
+    .replace('#include <common>', `#include <common>\nuniform vec4 uMood, uMouth;\nuniform float uWrong, uBlink;\n${HEADER}\n${BROWS}\n${LIPS}\n${LIDDED}`)
     .replace('#include <map_fragment>', `#include <map_fragment>
       if (vSpot.z > 0.06 && vHead > 0.5) {
         vec3 p_ = vSpot;
@@ -222,6 +271,14 @@ export function actingFace(shader) {
         // Varme i kinnene.
         vec2 rosy_ = vec2(abs(p_.x) - 0.118, p_.y - 0.678) / vec2(0.042, 0.030);
         diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 0.66, 0.60), 0.6 * clamp(uFaceEyes.z, 0.0, 1.0) * exp(-dot(rosy_, rosy_)));
+        // Huden er mørk helt inntil øyet, mest oppe der vippene er. Kanten blekner når øyet er igjen.
+        if (uFaceRound > 0.0 && abs(p_.y - 0.75) < 0.16) {
+          vec4 at_ = vec4(abs(p_.x), p_.yz, 1.0);
+          vec3 ball_ = vec3(dot(uFaceRim[0], at_), dot(uFaceRim[1], at_), dot(uFaceRim[2], at_));
+          float size_ = length(ball_), rim_ = size_ * (size_ - 1.0) / max(length(ball_ / uFaceBall.xyz), 0.001) / uFaceBall.w, above_ = smoothstep(-0.6, 0.7, ball_.z);
+          float shut_ = max(uBlink, p_.x > 0.0 ? uFaceLid[0].x : uFaceLid[1].x);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0331, 0.0100, 0.0086), uFaceRound * smoothstep(0.0012 + 0.0022 * above_ + 0.5 * soft_, 0.0004 + 0.0014 * above_ - 0.5 * soft_, rim_) * (1.0 - 0.85 * smoothstep(0.35, 0.95, shut_)));
+        }
         // Rynken mellom brynene.
         float fold_ = abs(abs(p_.x + 0.05 * (p_.y - 0.81)) - 0.0105 - 0.10 * (p_.y - 0.81));
         diffuseColor.rgb *= vec3(1.0) - vec3(0.12, 0.24, 0.26) * clamp(uFaceEyes.w, 0.0, 1.0) * smoothstep(0.0042 + soft_, 0.0, fold_) * smoothstep(0.021, 0.006, abs(p_.y - 0.812));
@@ -246,6 +303,9 @@ export function actingFace(shader) {
           // Tennene. Fram til halvveis er det bare de øverste, og så møtes de.
           float top_ = min(0.72 * teeth_, 0.48), low_ = max(0.0, teeth_ - 0.55) * 1.07, s_ = soft_ / max(gap_, 0.001);
           float tooth_ = step(0.01, teeth_) * max(smoothstep(top_ + s_, top_ - s_, down_), step(0.01, low_) * smoothstep(1.0 - low_ - s_, 1.0 - low_ + s_, down_));
+          // Hjørnetanna til dem som har en, bare i et flir.
+          float fang_ = uFaceM[1].w * smoothstep(0.1, 0.3, teeth_) * smoothstep(0.7, 0.5, teeth_) * step(0.2, uFaceMouth.z);
+          tooth_ = max(tooth_, fang_ * smoothstep(-s_, s_, 0.72 * (1.0 - abs(u_ - 0.50) / 0.13) - down_));
           float slot_ = abs(fract(u_ * 3.5 + (down_ > 0.5 ? 0.5 : 0.0)) - 0.5) * half_ / 3.5;
           vec3 white_ = vec3(0.90, 0.87, 0.80) * (1.0 - 0.35 * smoothstep(0.75, 1.0, abs(u_))) * (1.0 - 0.30 * smoothstep(0.0011 + soft_, 0.0002, slot_) * smoothstep(0.6, 0.9, teeth_));
           mouth_ = mix(mouth_, white_, tooth_ * smoothstep(0.004, 0.009, gap_));

@@ -12,6 +12,12 @@ import { HALVES } from './halve.js';
 
 export const LIGHT = new URLSearchParams(location.search).has('light');
 
+// Det ekstra til Quest 3: ekte skygger på sanden, flere fine tilskuere, skarpere stein og tykkere pels. Andre briller, mobil og Mac er som før.
+// skarphet.js slår det av igjen når brillene ikke rekker det. ?rich=1 tvinger det på for prøver, og ?rich=0 av.
+const asked = new URLSearchParams(location.search).get('rich');
+export const FORCED = asked !== null && asked !== '0' && !LIGHT;
+export const RICH = FORCED || (asked !== '0' && !LIGHT && /OculusBrowser/.test(navigator.userAgent) && !/Quest 2|Quest Pro/.test(navigator.userAgent));
+
 export const outlines = { on: !LIGHT }; // streken rundt figurene. skarphet.js slår den på når brillene har ledig tid
 
 const CLOSER = 0.6;  // så stor del av avstanden den grove formen kommer på

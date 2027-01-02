@@ -4,13 +4,16 @@ import * as THREE from 'three';
 import { loadMap } from './bane.js';
 import { shared } from './flater.js';
 import { HuntGame } from '../monstre/jaktspill.js';
+import { PALS, chooseApe } from '../monstre/valgt.js';
 import { Drops } from './tvbananer.js';
 import { Squad } from './medspillere.js';
 import { Handful, unpack } from './ihaanden.js';
 
 const place = new URLSearchParams(location.search).get('sted');
+const looks = new URLSearchParams(location.search).get('ape'); // en av vennene, når apen spiller selv (tvalene.js)
+if (PALS.includes(looks)) chooseApe(looks);
 const say = (what) => parent.postMessage({ blikk: what }, location.origin);
-const FOLLOWS = 14; // hvor fort blikket går dit hodet er. Meldingene kommer ti ganger i sekundet
+const EVERY = [0.07, 0.3]; // sekunder mellom to meldinger, minst og mest. De kommer omtrent ti ganger i sekundet, og blikket glir jevnt fra den ene til den neste
 const FAR = 4;      // meter. Lenger enn det er et hopp, og da er det bare å være der
 const JUMPS = 2.5;  // og så langt for de andre apene
 const STRIKE = 0.9; // sekunder et slag fra en av dem varer
@@ -41,7 +44,20 @@ let beat = 0;
 let lost = 0;
 let held = null;
 let drops = null;
-const [eye, turn, goal] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Quaternion()];
+let [things, before] = [[], []]; // det spilleren holder i den siste meldingen, og der det var på vei da den kom
+const [eye, turn] = [new THREE.Vector3(), new THREE.Quaternion()];
+const glide = { eye: new THREE.Vector3(), turn: new THREE.Quaternion(), at: 1, long: 0.1, since: 0 };
+
+// En ny melding: vi går videre derfra vi er nå, så et slag med sverdet blir en bue og ikke tre stillbilder.
+function onward() {
+  const s = Math.min(1, glide.at);
+  before = things.map((t, i) => { const old = before[i]?.code === t.code && before[i].at === t.at ? before[i] : t; return { ...t, position: old.position.clone().lerp(t.position, s), turn: old.turn.clone().slerp(t.turn, s) }; });
+  things = unpack(now.b);
+  glide.long += (THREE.MathUtils.clamp(glide.since, ...EVERY) - glide.long) * 0.3;
+  Object.assign(glide, { at: 0, since: 0 });
+  glide.eye.copy(eye);
+  glide.turn.copy(turn);
+}
 
 function look() {
   if (!now) return;
@@ -64,8 +80,7 @@ function carries() {
   if (!me?.figure || !now) return;
   if (held?.guest.body !== me) { held?.update(false); held = new Handful({ seat: HOST, body: me }, game.scene); }
   Object.assign(held.guest, { hands: palms(), head: eye, facing: turn, forward: game.forward, upward: new THREE.Vector3(0, 1, 0).applyQuaternion(turn) });
-  const things = unpack(now.b);
-  held.place(things, things, 1);
+  held.place(before, things, Math.min(1, glide.at));
   held.update(true);
 }
 
@@ -98,10 +113,12 @@ game.step = (real) => {
   const { chapter } = game.quest ?? {};
   if (now) {
     const to = vector(now.h);
-    goal.fromArray(now.h, 3).normalize();
-    const k = to.distanceTo(eye) > FAR ? 1 : 1 - Math.exp(-delta * FOLLOWS);
-    eye.lerp(to, k);
-    turn.slerp(goal, k);
+    glide.since += delta;
+    glide.at += delta / (1.1 * glide.long); // litt senere enn den neste ventes, så det ikke stopper opp imellom
+    if (to.distanceTo(eye) > FAR) glide.at = 1;
+    const s = Math.min(1, glide.at);
+    eye.lerpVectors(glide.eye, to, s);
+    turn.slerpQuaternions(glide.turn, new THREE.Quaternion().fromArray(now.h, 3).normalize(), s);
     if ((beat -= delta) < 0) { beat = HER; hears('her', { g: chapter?.net.ground, c: true, z: 0, n: 1e5, o: 1e5, b: true, r: true }); }
     lost = chapter?.over && now.e.some(([a]) => a === 'stand') ? lost + 0.5 : chapter?.over ? lost : 0;
     if (lost > LOST) location.reload(); // spilleren er i gang med en ny runde
@@ -133,12 +150,17 @@ function friends(m) {
   if (m.t === 'p') room.take(JSON.stringify({ ...m, f: at }));
 }
 
+// Går mobilen tom for grafikkminne, sies det fra, så siden kan prøve på nytt med den lette utgaven.
+addEventListener('webglcontextlost', () => say('feil'), true);
+
 // Det spillet i brillene forteller, ti ganger i sekundet.
 function sees(syn) {
   if (!game.quest?.chapter?.net) return;
   const first = !now;
   now = syn;
-  if (first) { eye.copy(vector(syn.h)); turn.fromArray(syn.h, 3).normalize(); hears('her', { g: game.quest.chapter.net.ground, c: true, z: 0, n: 1e5, o: 1e5, b: true, r: true }); say('klar'); }
+  if (first) { eye.copy(vector(syn.h)); turn.fromArray(syn.h, 3).normalize(); }
+  onward();
+  if (first) { hears('her', { g: game.quest.chapter.net.ground, c: true, z: 0, n: 1e5, o: 1e5, b: true, r: true }); say('klar'); }
   for (const [a, more] of syn.e ?? []) hears(a, more);
   if (syn.o) room.take(JSON.stringify({ t: 'jeg', f: HOST, me: syn.o }));
   room.take(JSON.stringify({ t: 'p', f: HOST, h: syn.h, l: syn.l, r: syn.r, v: syn.l || syn.r ? 1 : 0, g: syn.f, k: game.bane.key, n: Math.round(performance.now()) })); // apen din, sett ovenfra

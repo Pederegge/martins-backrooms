@@ -123,7 +123,9 @@ function bake(file, names, kept) {
       for (let s = 1; s <= steps; s++) {
         const k = ((((i - 1 + s / steps) / many) % 1) + 1) % 1;
         const c = clip.do(k);
-        chimp.update(clip.long / many / steps, eye, { hands: { L: V(...c.L), R: V(...c.R) }, nod: V(c.nod ?? 0, c.headTurn ?? 0, c.headRoll ?? 0), mood: c.mood ?? 'calm' });
+        const held = body(c, clip).invert();
+        const put = (side) => (c.grounded === true || c.grounded === side ? V(...c[side]).applyMatrix4(held) : V(...c[side]));
+        chimp.update(clip.long / many / steps, eye, { hands: { L: put('L'), R: put('R') }, nod: V(c.nod ?? 0, c.headTurn ?? 0, c.headRoll ?? 0), mood: c.mood ?? 'calm' });
         if (s < steps || i < 0) continue;
         const X = body(c, clip);
         group.updateMatrixWorld(true);

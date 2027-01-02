@@ -8,7 +8,7 @@ import { homeApe } from '../monstre/valgt.js';
 import { whole } from './helstil.js';
 import { basket } from './felleskurv.js';
 import { themeOf } from './klestema.js';
-import { COATS, Combos, ENTRANCES, STRAINS, cleanKit, power, startKit, studioName } from './tvting.js';
+import { COATS, Combos, ENTRANCES, SENDERS, STRAINS, cleanKit, power, startKit, studioName } from './tvting.js';
 
 // Av til den er prøvd hjemme. Åpne spillet med ?tv én gang, så husker det det. ?tv=0 slår den av igjen.
 const LABEL = 'chimps.tv';
@@ -27,6 +27,7 @@ const GLIMPSES = new Set(['smell', 'merke', 'skudd', 'puff', 'felt', 'falt', 'st
 const EYES = 0.1;                  // og når den ser det du ser, får den vite hvor hodet, hendene og monstrene er så ofte
 const FULL = 100;                  // så stort kan budsjettet bli
 const FILLS = { easy: 2.2, medium: 3.2, hard: 4.5, legend: 6 }; // budsjett i sekundet, ganget med det annonsørene betaler (pays i seertall.js). Med snillere nivå blir det lenger mellom hver gang
+const LATER = 30;                  // og så lenge etter et «ikke nå»
 const PEACE = 300;                 // sekunder før noen kan spørre igjen etter at du kastet ut en
 
 const BACK = 300;                  // så lenge kan den som mistet nettet, komme inn igjen uten å spørre
@@ -66,6 +67,7 @@ export class TvShow {
   get mine() { return this.seat !== null && this.host === this.room.seat; }
   get waiting() { return TV && this.seat === null && this.asks.size > 0; }
   get on() { return this.seat !== null; }
+  get able() { return TV || this.on || this.always === true; } // always: mot en datastyrt ape, se tvalene.js
 
   came(seat, me) {
     if (!TV || this.shut > 0) { this.room.tell('tv', { a: TV ? 'nei' : 'av' }, seat); return; }
@@ -75,8 +77,10 @@ export class TvShow {
     const { game } = this;
     this.room.tell('tv', { a: 'vent' }, seat);
     game.sound?.once('ping');
-    this.together.note(`A TV PRODUCER wants to\nrun your show!\n${game.inVR ? 'Press Y' : 'Press P'} to let them in.`);
     this.room.stamp++;
+    // I lobbyen kommer spørsmålet rett opp. Andre steder kan det være midt i en kamp, og da venter det i pausemenyen.
+    if (game.bane?.key === 'martins-kart' && game.running && !game.light && !game.menu.busy) { game.setLight(true); return; }
+    this.together.note(`A PRODUCER wants to\njoin your show!\n${game.inVR ? 'Press Y' : 'Press P'} to answer.`);
   }
 
   left(seat, cut = false) {
@@ -119,6 +123,14 @@ export class TvShow {
     this.game.say(again ? 'Back on TV!' : 'You are on TV!', 3);
   }
 
+  // Ikke nå. Den som spurte, får vite det, og kan spørre igjen om litt.
+  refuse() {
+    for (const seat of this.asks) this.room.tell('tv', { a: 'nei' }, seat);
+    this.asks.clear();
+    this.shut = LATER;
+    this.room.stamp++;
+  }
+
   kick() {
     const { seat } = this;
     this.room.tell('tv', { a: 'nei' }, seat);
@@ -129,7 +141,7 @@ export class TvShow {
   }
 
   // De andre på laget får vite hvem som er TV-sjef, så de ikke blir spurt de også.
-  tellTeam() { for (const seat of this.room.people.keys()) this.room.tell('tv', { a: 'sjef', s: this.seat, u: this.tech, e: this.kit, l: this.looks }, seat); }
+  tellTeam() { for (const seat of this.room.people.keys()) this.room.tell('tv', { a: 'sjef', s: this.seat, u: this.tech, e: this.kit, l: this.looks, w: this.who, n: this.name }, seat); }
 
   // --- Meldingene ---
 
@@ -146,7 +158,7 @@ export class TvShow {
     }
     if (d.a === 'sjef') {
       if (this.mine && Number.isInteger(d.s)) return; // du sa ja først
-      if (Number.isInteger(d.s) && room.tvs.has(d.s)) { this.asks.clear(); Object.assign(this, { seat: d.s, host: from }); this.learn(d.u); this.kit = cleanKit(d.e); this.looks = looksOf(d.l); room.stamp++; } else if (from === this.host) this.stop();
+      if (Number.isInteger(d.s) && room.tvs.has(d.s)) { this.asks.clear(); Object.assign(this, { seat: d.s, host: from }); this.learn(d.u); this.kit = cleanKit(d.e); this.looks = looksOf(d.l); this.named(d.w, d.n); room.stamp++; } else if (from === this.host) this.stop();
       return;
     }
     if (d.a === 'gjor' && from === this.host) this.studio?.does(String(d.k), d);
@@ -163,7 +175,7 @@ export class TvShow {
     if (typeof made === 'string') { no(made); return; }
     const { cost = act.cost, ...rest } = made; // i arenaen kommer prisen an på hvem det er
     if (this.power < cost) { no('Not enough budget'); return; }
-    const played = ['niva', 'bygg', 'opp', 'selg'].includes(k) ? [] : k === 'neste' ? [...rest.v.map((o) => `a_${o}`), ...(rest.s ? [`m_${rest.s}`] : [])] : k === 'en' ? [`a_${rest.n}`] : k === 'klar' ? [] : k === 'mutant' ? [`m_${rest.s}`] : [k];
+    const played = ['niva', 'bygg', 'opp', 'selg', 'sats', 'flytt', 'spak'].includes(k) ? [] : k === 'neste' ? [...rest.v.map((o) => `a_${o}`), ...(rest.s ? [`m_${rest.s}`] : [])] : k === 'en' ? [`a_${rest.n}`] : k === 'klar' ? [] : k === 'mutant' ? [`m_${rest.s}`] : [k];
     this.power -= cost;
     if (played.length) this.together.basket.card?.(); // den på mobilen er med på kurven, se felleskurv.js
     this.waits[k] = act.wait;
@@ -182,8 +194,9 @@ export class TvShow {
   }
 
   // Det Produsenten eier fra før. Se tvting.js. Kjøper den noe midt i en sending, kommer det på nytt.
-  equips({ e, i, n, s, o, l }) {
+  equips({ e, i, n, s, o, l, w }) {
     const before = this.kit;
+    this.named(w, n);
     this.looks = looksOf(l);
     this.kit = cleanKit(e);
     if (!this.ratings) this.power = power(this.kit, 'kasse', 'first');
@@ -194,6 +207,10 @@ export class TvShow {
     if (!this.met) { this.met = true; const old = kept().find((k) => k.i === i); if (old) this.room.tell('tv', { a: 'minne', s: old.s }, this.seat); }
     if (!this.blank) keep({ i, n, s });
   }
+
+  // Hvem Produsenten er for deg, til skiltet når noen kommer inn. Begge deler er valgt fra faste lister.
+  named(who, name) { this.who = Math.round(number(who, 0, SENDERS.length - 1)); this.name = /^\d{1,3}-\d{1,3}$/.test(name) ? name : null; }
+  get sender() { return SENDERS[this.who ?? 0]?.toUpperCase() || (this.name ? studioName(this.name)?.toUpperCase() : null) || null; }
 
   // Et minispill på nettsiden er ferdig.
   played({ p, g }) {
@@ -237,7 +254,7 @@ export class TvShow {
   get outfit() { const { ape, head, fur, ...rest } = whole(); return { f: fur ?? null, s: Object.values(rest).filter((v) => typeof v === 'string').slice(0, 12) }; }
 
   // Kurven alle i rommet fyller, også den på mobilen: hvor full den er, hva hver får når den er full, om det er nok for i dag, og hva den neste tingen heter. Se felleskurv.js.
-  get basket() { const b = basket(); return b && !b.alone ? [Math.round(b.have), b.full, b.each, b.done ? 1 : 0, b.next?.left ?? 0, b.next?.name ?? ''] : 0; }
+  get basket() { const b = basket(); return b ? [Math.round(b.have), b.full, b.each, b.done ? 1 : 0, b.next?.left ?? 0, b.next?.name ?? ''] : 0; }
 
   // Penger rett inn i budsjettet.
   reward(much) { this.power = Math.min(FULL, this.power + much); }

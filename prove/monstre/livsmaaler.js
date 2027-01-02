@@ -1,10 +1,12 @@
 // Navnet og livet til bossen, over hodet på den. Er den høy eller nær, senkes det så du ser det uten å legge hodet bakover.
 import * as THREE from 'three';
+import { beatOf } from './rasende.js';
 
 const FAR = 3.2;       // så langt unna henger det, i meter, eller nærmere når bossen er det
 const STEEP = 0.36;    // høyeste vinkel over øynene dine, i radianer
 const [W, H] = [768, 144];
 
+const HOT = new THREE.Color('#ffc23a');
 const way = new THREE.Vector3();
 // Navnet og rammen er et bilde som tegnes én gang for hver boss. Selve strekene er tall skjermkortet får, for ble bildet tegnet på nytt hver gang de krympet, rykket det midt i kampen.
 const [LEFT, LONG, LOW, HIGH] = [22 / W, (W - 44) / W, 1 - 120 / H, 1 - 96 / H];
@@ -49,6 +51,7 @@ export class BossBar {
     uFull.value = full;
     uGhost.value = this.ghost;
     uColour.value.set(boss.fury ? '#ff5a2a' : '#c23a2c');
+    if (boss.wild) uColour.value.lerp(HOT, 0.75 * beatOf(this.time = ((this.time ?? 0) + delta) % 100)); // nesten slått, og farligst nå
     this.draw(boss.kind.title);
     const { x, y, z } = boss.root.position;
     way.set(x - head.x, 0, z - head.z);

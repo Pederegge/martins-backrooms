@@ -2,6 +2,7 @@
 // Den tramper, feier med armen, griper etter deg og vennene dine, og kaster stein når du holder deg unna. Et merke viser hvor det kommer.
 // Baksiden av anklene gløder. Slår du dem nok, velter den fram på hendene, og da når du nakken. Skudd gjør nesten ingenting, unntatt i øynene.
 import * as THREE from 'three';
+import { LAST, pauseOf, rushOf, warningOf } from './rasende.js';
 import * as look from '../verden/flater.js';
 import { wrap } from '../verden/smaatt.js';
 import { Taken } from './grep.js';
@@ -238,7 +239,7 @@ export class Colossus {
       return;
     }
     this.stepping += delta;
-    const t = Math.min(1, this.stepping / STEP[this.mad]);
+    const t = Math.min(1, this.stepping * rushOf(this.boss) / STEP[this.mad]);
     const { was, foot } = this.goal;
     const k = smooth(t, 0, 1);
     this.x = mix(was.x, this.goal.x, k);
@@ -275,7 +276,7 @@ export class Colossus {
     const to = Math.atan2(head.x - this.x, head.z - this.z);
     this.aim = new THREE.Vector3(this.x + Math.sin(to) * far, 0, this.z + Math.cos(to) * far);
     const side = wrap(to - this.heading) > 0 ? 'L' : 'R';
-    this.warn = WARN[what][this.mad];
+    this.warn = WARN[what][this.mad] * warningOf(this.boss);
     this.arc = { to, far: Math.max(3, far), sign: side === 'L' ? -1 : 1, hit: false };
     if (what === 'fot') { this.foot = side; this.lifted = this.feet[side].clone(); }
     Object.assign(this.hand, { side, lies: false, much: 0, hold: 0, flat: true });
@@ -375,7 +376,7 @@ export class Colossus {
   back() {
     Object.assign(this.hand, { much: 0, lies: false, hold: 0 });
     this.peek = null;
-    this.rest = this.mad ? 0.9 : 1.6;
+    this.rest = (this.mad ? 0.9 : 1.6) * pauseOf(this.boss);
     this.choose();
     this.stepping = 0;
     this.go('gå');
@@ -384,7 +385,7 @@ export class Colossus {
   // Du står langt unna. Den slår neven i bakken, og så regner det stein.
   hurl() {
     const { head } = this.game;
-    this.warn = WARN.stein[this.mad];
+    this.warn = WARN.stein[this.mad] * warningOf(this.boss);
     const to = this.heading;
     this.aim = new THREE.Vector3(this.x + Math.sin(to) * 4.5, 0, this.z + Math.cos(to) * 4.5);
     Object.assign(this.hand, { side: 'R', lies: false, much: 0, hold: 1, flat: false });
@@ -591,6 +592,7 @@ export class Colossus {
     if (t < this.until) return;
     this.back();
     if (!this.boss.fury && this.boss.health < this.boss.whole / 2) this.boss.fury = true;
+    if (!this.boss.wild && this.boss.health < LAST * this.boss.whole) { this.boss.wild = true; this.game.say?.('Now it is furious!\nWatch out!', 2.5); }
     this.roar(this.boss.fury ? 1.2 : 1);
   }
 
@@ -612,7 +614,7 @@ export class Colossus {
   struck() {
     const { game, parts, hand, figure } = this;
     const { sword } = game;
-    this.open();
+    this.showMarks();
     if (!sword.swinging || game.striding) return;
     if (this.state === 'ned') {
       const { neck } = figure;
@@ -628,7 +630,7 @@ export class Colossus {
   }
 
   // En strek av lys der den kan kuttes nå: i ankelen, i hånden som ligger, eller i nakken.
-  open() {
+  showMarks() {
     const { game: { finesse }, parts, hand, figure } = this;
     const show = (part, { x, z }, y, open) => finesse.offer(part, x, y, z, { open, size: 2, health: 10 });
     if (this.state === 'ned') { show(parts.nakke, figure.neck, Math.min(1.5, figure.neck.y + 0.2), this.time > FALLS && this.peek.much > 0.6); return; }

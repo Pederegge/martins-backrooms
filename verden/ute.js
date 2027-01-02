@@ -4,6 +4,8 @@ import { CELL, GRASS, SIZE } from './bane.js';
 import { dusk } from './lys.js';
 import * as look from './flater.js';
 import { House, lid, windows } from './hus.js';
+import { RICH } from './svake.js';
+import { giantHouse } from './kjempehus.js';
 import { country, heightAt, trees } from './utenfor.js';
 import { farmland } from './landemerker.js';
 import { buildMeadow, lanterns } from './eng.js';
@@ -27,6 +29,7 @@ export function buildOutdoors(parts, bane, set) {
   for (const hill of bane.hills) if (hill.ghost) ghostHill(parts, bane, hill);
   const glass = [];
   for (const [i, t] of bane.things.filter((thing) => thing.type === 'hus').entries()) new House(parts, bane, t, i, glass);
+  if (RICH && bane.key === 'bum') giantHouse(parts, bane, glass);
   bane.glass = glass; // vinduene, for den som skal sitte i et av dem
   if (glass.length) meshes.push(windows(glass, set.rooms));
   // Et lite, flatt tak over ruter med hus der ingen har satt et hus.

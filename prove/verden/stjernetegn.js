@@ -1,5 +1,5 @@
 // Stjernetegnene på himmelen mens navnene går. Det er figurene han som fant på spillet, tegnet på ark før noe var laget, tegnet på nytt som stjerner og streker.
-// Ett om gangen tegner seg selv, står en stund og blir borte igjen.
+// De ligger langt inne i galaksen og tåkene, over og ved siden av navnene, og himmelen fylles med dem etter hvert (Peder 31.12.2026).
 import * as THREE from 'three';
 
 // Hver figur er en liste med streker, og hver strek er x, y, x, y. Midten er 0, og den største siden er 100.
@@ -82,10 +82,14 @@ const FIGURES = [
 ];
 const FIRST = 2.2;        // sekunder etter at navnene begynner
 const EVERY = 3.8;        // sekunder mellom dem
-const [DRAWS, STAYS, FADES] = [2, 6.2, 0.9]; // sekunder den tegner seg på, sekunder den er framme i alt, og sekunder den blir borte på
-const FAR = 400;          // meter. Det er så langt at de står stille på himmelen
-const SPOTS = [[0.34, 0.1], [-0.24, 0.11]]; // annenhver gang på hver side av navnene, og over dem, i radianer fra kursen. Den første er på den siden der jorda ikke er
-const WIDE = 0.38;        // så stor er den største siden, i radianer
+const [DRAWS, STAYS, FADES] = [2.4, 14, 2]; // sekunder den tegner seg på, sekunder den er framme i alt, og sekunder den blir borte på
+const FAR = 820;          // meter. Det er så langt at de står stille på himmelen
+// Faste steder på himmelen, sidelengs og oppover i radianer. De til venstre er inne i galaksen, de til høyre i den blå tåka.
+const SPOTS = [[0.95, 0.1], [0.72, 0.2], [0.5, 0.07], [0.28, 0.21], [0.05, 0.25], [-0.18, 0.2], [-0.42, 0.12], [-0.64, 0.22], [-0.9, 0.12]];
+const [CLOSE, WIDEST, EARTH] = [0.2, 0.62, 0.22]; // så langt fra kursen må de minst og kan de høyst være, og så langt fra jorda
+const WIDE = 0.2;         // så stor er den største siden, i radianer
+const MANY = 4;           // så mange lyser samtidig
+const DIM = 0.62;         // de er en del av himmelen, og navnene skal synes best
 const APART = 7;          // så langt er det minst mellom to stjerner i samme tegn
 
 const material = () => new THREE.ShaderMaterial({
@@ -104,7 +108,7 @@ const material = () => new THREE.ShaderMaterial({
         float tags = exp(-abs(p.x) * 22.0) * max(1.0 - abs(p.y), 0.0) + exp(-abs(p.y) * 22.0) * max(1.0 - abs(p.x), 0.0);
         c = on * (vec3(1.0, 0.94, 0.72) * (exp(-r * r * 60.0) * 1.6 + tags * tags * 0.8) + vec3(0.4, 0.66, 1.0) * 0.35 * pow(max(1.0 - r, 0.0), 2.5));
       }
-      gl_FragColor = vec4(c * (1.0 - smoothstep(${(STAYS - FADES).toFixed(1)}, ${STAYS.toFixed(1)}, uAge)), 1.0);
+      gl_FragColor = vec4(c * ${DIM} * (1.0 - smoothstep(${(STAYS - FADES).toFixed(1)}, ${STAYS.toFixed(1)}, uAge)), 1.0);
       #include <colorspace_fragment>
     }`,
 });
@@ -152,14 +156,14 @@ const [NONE, UP] = [new THREE.Vector3(), new THREE.Vector3(0, 1, 0)];
 
 export class Figures {
   constructor(flight) {
-    Object.assign(this, { flight, time: 0, next: 0, up: [], idle: [material(), material()] });
+    Object.assign(this, { flight, time: 0, next: 0, up: [], idle: Array.from({ length: MANY }, material), taken: [] });
   }
 
-  // side er 1 når jorda er til høyre for kursen, ellers -1.
-  update(delta, side) {
-    this.side = side;
+  // earth er retningen til jorda, [sidelengs, oppover].
+  update(delta, earth) {
+    this.earth = earth;
     this.time += delta;
-    if (this.next < FIGURES.length && this.time > FIRST + this.next * EVERY && this.idle.length) this.light(this.next++);
+    if (this.next < FIGURES.length && this.time > FIRST + this.next * EVERY && this.idle.length && this.light(this.next)) this.next++;
     for (const mesh of [...this.up]) {
       const { uAge } = mesh.material.uniforms;
       uAge.value += delta;
@@ -169,17 +173,23 @@ export class Figures {
 
   // Den står der på himmelen etterpå, også når du svinger.
   light(i) {
-    const { flight } = this;
+    const { flight, earth } = this;
+    // Det ledige stedet som er nærmest kursen, uten å være bak navnene eller jorda.
+    const spot = SPOTS.filter((s) => { const off = Math.abs(s[0] - flight.yaw); return off > CLOSE && off < WIDEST && !this.up.some((m) => m.spot === s) && Math.hypot(s[0] - earth[0], s[1] - earth[1]) > EARTH; })
+      .sort((a, b) => this.taken.indexOf(a) - this.taken.indexOf(b) || Math.abs(a[0] - flight.yaw) - Math.abs(b[0] - flight.yaw))[0];
+    if (!spot) return false;
+    this.taken = [...this.taken.filter((s) => s !== spot), spot];
     const mesh = new THREE.Mesh(figure(FIGURES[i]), this.idle.pop());
     mesh.material.uniforms.uAge.value = 0;
-    const [aside, over] = SPOTS[i % 2];
-    flight.heading(flight.yaw + aside * this.side, flight.pitch + over, mesh.position).multiplyScalar(FAR);
+    mesh.spot = spot;
+    flight.heading(...spot, mesh.position).multiplyScalar(FAR);
     mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(NONE, mesh.position, UP));
     mesh.scale.setScalar(FAR * WIDE / 100);
     mesh.renderOrder = -4;
     mesh.frustumCulled = false;
     flight.away.add(mesh);
     this.up.push(mesh);
+    return true;
   }
 
   away(mesh) {

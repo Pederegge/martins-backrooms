@@ -8,8 +8,11 @@ import { BAD, DIM, cells, write } from './teknikk.js';
 import * as look from './flater.js';
 import { beacon, glowOf, hush } from './dypet.js';
 import { tell } from './fortell.js';
+import { FarSong } from './havfjernt.js';
+import { beams as moonbeams } from './havformer.js';
 import { showAngry, showGate } from './sjoport.js';
 import { rollC as roll } from './smaatt.js';
+import { RICH } from './svake.js';
 
 export const PEARLS = 5;
 const LAST = PEARLS - 1; // den siste perlen henger på stilken foran munnen på ålen
@@ -402,9 +405,10 @@ export function buildSea(bane, light) {
       for (let i = 0; i < 90 * (deep / SEA) ** 0.6; i++) air.push({ place: [x, -deep, z, roll(n++)], size: Array(2).fill(0.05 + 0.2 * roll(n++) ** 2), tint: [0.55, 0.17 * SEA / deep, deep - 0.1, 0] });
     }
   }
-  const blade = new THREE.PlaneGeometry(1, 1, 1, 14);
+  const blade = new THREE.PlaneGeometry(1, 1, 1, RICH ? 8 : 14);
   // Bladet er flatt i x, og uv.x er veien oppover.
   for (let i = 0; i < blade.attributes.uv.count; i++) blade.attributes.uv.setXY(i, blade.attributes.uv.getY(i), blade.attributes.uv.getX(i));
+  if (RICH) weed.splice(0, weed.length, ...weed.filter((_, i) => i % 5 < 3)); // kjempetangen i havformer.js tar over
   if (weed.length) out.push(Object.assign(instanced(blade, weed, kelp()), { name: 'tang' }));
   if (jellies.length) out.push(Object.assign(instanced(jellyShape(), jellies, jelly()), { name: 'maneter' }));
   out.push(instanced(fishShape(), shoals(bane, light), fish()));
@@ -415,7 +419,8 @@ export function buildSea(bane, light) {
     const [x, y] = [6 + (SIZE - 12) * roll(i * 3.1 + 0.2), 6 + (SIZE - 10) * roll(i * 5.7 + 0.6)];
     if (bane.depthAt(Math.floor(x), Math.floor(y)) === SEA && !beams.some((b) => Math.hypot(b.place[0] - x * CELL, b.place[2] - y * CELL) < 9)) beams.push({ place: [x * CELL, 0, y * CELL, 0.7 + 0.9 * roll(i + 0.4)], tint: [0.075, 0.2, 0.235] });
   }
-  if (beams.length) out.push(instanced(new THREE.CylinderGeometry(1, 1.5, SEA, 20, 1, true).translate(0, -SEA / 2, 0).applyMatrix4(slope), beams, shaft()));
+  if (RICH) out.push(moonbeams(Array.from({ length: 12 }, (_, i) => [4 + 56 * roll(i * 3.1 + 0.2), 2 + 100 * ((i + roll(i + 0.6)) / 12) - 30, 3.5 + 5 * roll(i + 0.4), roll(i + 0.8)]), [0.055, 0.19, 0.21]));
+  else if (beams.length) out.push(instanced(new THREE.CylinderGeometry(1, 1.5, SEA, 20, 1, true).translate(0, -SEA / 2, 0).applyMatrix4(slope), beams, shaft()));
   if (air.length) out.push(look.billboards(air, bubbles()));
   out.push(dust(), depths());
   return out;
@@ -534,7 +539,7 @@ export class Dive {
       const close = 1 - THREE.MathUtils.smoothstep(Math.hypot(item.home.x - game.head.x, item.home.z - game.head.z), ...SHY);
       const help = item === near ? 0.7 * THREE.MathUtils.smoothstep(this.since, ...(game.inVR ? HELP : SOON)) : 0;
       // Hos den som sover, er det mørkt. Der holder det med et svakt skinn.
-      const dark = this.quest.bane.asleep && item.home.distanceTo(this.quest.bane.asleep.at) < 18 ? 0.14 : 1;
+      const dark = this.quest.bane.asleep && item.home.distanceTo(this.quest.bane.asleep.skull) < 19 ? 0.14 : 1;
       const on = this.found.has(item.id) ? 0 : dark * Math.max(close, help);
       b.visible = on > 0.01;
       if (b.visible) b.material.uniforms.uTint.value.set(...glowOf(item.id)).multiplyScalar(7 * on);
@@ -636,7 +641,7 @@ export class Dive {
     if (eel.angry) {
       eel.recall();
       if (!eel.bare) game.say(`${left} left`, 4);
-      else if (this.quest.bane.asleep?.far < 15) { this.later = true; game.say('Now sneak away...', 3); } else this.lastOne();
+      else if (this.quest.bane.asleep?.far < 20) { this.later = true; game.say('Now sneak away...', 3); } else this.lastOne();
       return;
     }
     eel.follow();
@@ -734,7 +739,8 @@ export class Dive {
     const { asleep } = this.quest.bane;
     if (!game.trip && !this.quest.finale) asleep?.update(delta, this);
     // Filmen om den siste perlen venter til du er borte fra den som sover.
-    if (this.later && !(asleep?.far < 15) && !game.trip && !this.quest.finale) { this.later = false; this.lastOne(); }
+    if (this.later && !(asleep?.far < 20) && !game.trip && !this.quest.finale) { this.later = false; this.lastOne(); }
+    if (asleep && !game.trip && !this.quest.finale) (this.far ??= new FarSong()).update(delta, game);
     this.current(delta);
     this.bar(delta);
     this.warn();

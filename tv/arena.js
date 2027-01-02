@@ -3,7 +3,7 @@
 import { CELL, COLUMNS, SHOWN } from '../verden/samlebok-bilder.js';
 import { thing } from '../verden/tvting.js';
 
-const NAMES = { vanlig: 'Thin one', liten: 'Creep', kryper: 'Crawler', stor: 'Big one', sag: 'Saw', spytter: 'Spitter', kriger: 'Warrior', hornet: 'Horned one', mutant: 'Mutant', sagmann: 'Sword-Saw', skjold: 'Shield', kjempe: 'Giant', vakt: 'Guard', bueskytter: 'Bone archer', pistolvakt: 'Plasma guard', rakettbamse: 'Rocket teddy', lavakaster: 'Lava thrower' };
+const NAMES = { vanlig: 'Thin one', liten: 'Creep', kryper: 'Crawler', stor: 'Big one', sag: 'Saw', spytter: 'Spitter', kriger: 'Warrior', hornet: 'Horned one', mutant: 'Mutant', sagmann: 'Sword-Saw', skjold: 'Shield', kjempe: 'Giant', vakt: 'Guard', bueskytter: 'Bone archer', pistolvakt: 'Plasma guard', rakettbamse: 'Rocket teddy', lavakaster: 'Lava thrower', ildmaker: 'Fire Maker' };
 const BREEDS = [['rask', '#3f8fd0'], ['lyser', '#4aa329'], ['kjempe', '#7a4aa8'], ['gull', '#e0a010']];
 const MOST = 3;
 const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -13,7 +13,7 @@ export function portrait(kind) {
   const e = make('span', { className: 'face' });
   const i = SHOWN.indexOf(`monster-${kind}`);
   const rows = Math.ceil(SHOWN.length / COLUMNS);
-  e.style.backgroundImage = `url(${new URL('../verden/bilder/bokbilder-19.webp', import.meta.url)})`;
+  e.style.backgroundImage = `url(${new URL('../verden/bilder/bokbilder-22.webp', import.meta.url)})`;
   e.style.backgroundSize = `${COLUMNS * 100}% ${rows * 100}%`;
   e.style.backgroundPosition = `${(i % COLUMNS) / (COLUMNS - 1) * 100}% ${Math.floor(i / COLUMNS) / (rows - 1) * 100}%`;
   return e;

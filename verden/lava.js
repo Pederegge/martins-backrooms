@@ -8,9 +8,12 @@ import { sign } from './skilt.js';
 import { DUSTY, MOODS, Pile, air, falling, grit, gritMany, picture } from './ruinlys.js';
 import { lamplit, rich } from './dagslys.js';
 import { Bits, Salamanders, Spurts, Steady, idol, loadBeasts, pour } from './dyr.js';
-import { ladle, lavafalls } from './landemerker.js';
+import { crag, ladle, lavafalls } from './landemerker.js';
+import { RICH } from './svake.js';
+import { LIP, embers, face } from './lavakjempe.js';
+import { gears } from './langtned.js';
 import { peel } from './tretopp.js';
-import { rollB as roll } from './smaatt.js';
+import { rollB as roll, smooth } from './smaatt.js';
 
 const [WIDE, LONG] = [60, 72];
 const START = { x: 13, y: 31, turn: 0 };
@@ -206,25 +209,26 @@ function basalt(size, deep, seed) {
   return pile.geometry();
 }
 
-// En kantete stein. Hver flate er for seg, så den fanger lyset ulikt.
-function boulder() {
-  const g = new THREE.DodecahedronGeometry(1, 1);
-  const { position, uv } = g.attributes;
-  const p = new THREE.Vector3();
-  for (let i = 0; i < position.count; i++) {
-    p.fromBufferAttribute(position, i);
-    const [x, y, z] = p.toArray().map((v) => Math.round(v * 50)); // samme hjørne flyttes likt i alle flatene
-    p.multiplyScalar(0.74 + 0.42 * roll(x * 1.3 + y * 7.1 + z * 3.7));
-    position.setXYZ(i, p.x, p.y, p.z);
+// Fjellknausen en lavafoss renner over: et hakk øverst der lavaen kommer, en kant av stein på hver side, og sprekker og hyller nedover.
+// Fossen er wide bred og begynner i høyden y. Innover i fjellet er +z.
+function brink(wide, y, seed) {
+  const [cols, rows, over] = [26, 13, 3], half = wide / 2 + 5.2, p = [], uv = [], index = [];
+  for (let j = 0; j <= rows + over; j++) for (let i = 0; i <= cols; i++) {
+    const u = (i / cols) * 2 - 1, t = Math.min(1, j / rows), back = Math.max(0, j - rows), aside = Math.abs(u) * half;
+    const lip = smooth(wide / 2 - 0.5, wide / 2 + 0.7, aside), chunk = roll(seed + Math.floor(i / 3) * 5.7), grain = roll(seed + i * 3.1 + j * 7.7) - 0.5;
+    const top = y - 0.35 + lip * (1.1 + 2.2 * chunk) - 5 * smooth(wide / 2 + 2.6, half, aside);
+    const ledge = 0.9 * (Math.ceil(t * 4 + chunk) - t * 4 - chunk); // hyllene
+    const wave = 1 + 0.16 * (1 - t) + 0.03 * grain;
+    p.push(u * half * wave, -1 + t * (top + 1) - back * back * 0.55 + 0.35 * grain * Math.min(1, j), 0.9 - lip * (2.6 + 1.5 * chunk) + 1.7 * t * lip - ledge * 0.6 + 0.6 * grain + 6 * Math.abs(u) ** 5 + back * 1.9);
+    uv.push(u * half * 1.4 / 1.6, (t * y + back * 2) * 1.4 / 1.6);
+    if (i < cols && j < rows + over) { const k = j * (cols + 1) + i, m = k + cols + 1; index.push(k, m, k + 1, k + 1, m, m + 1); }
   }
-  g.computeVertexNormals();
-  const { normal } = g.attributes;
-  for (let i = 0; i < position.count; i++) {
-    const [x, y, z] = [normal.getX(i), normal.getY(i), normal.getZ(i)].map(Math.abs);
-    if (y > x && y > z) uv.setXY(i, position.getX(i) * 1.4, position.getZ(i) * 1.4);
-    else uv.setXY(i, (x > z ? position.getZ(i) : position.getX(i)) * 1.4, position.getY(i) * 1.4);
-  }
-  return g;
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index); g.computeVertexNormals();
+  const cut = g.toNonIndexed(), soft = cut.attributes.normal.array.slice(), n = cut.attributes.normal;
+  cut.computeVertexNormals();
+  for (let i = 0; i < soft.length; i++) n.array[i] = n.array[i] * 0.4 + soft[i] * 0.6; // skarpe brudd, runde flater
+  return cut;
 }
 
 // Det som står nær lavaen, gløder nederst og på undersiden.
@@ -326,7 +330,7 @@ async function build(bane, renderer) {
     for (const k of [-1, 1]) iron.rod([s.x + k * a * 0.4, s.y + 0.3, s.z + k * b * 0.4], [s.x + k * a * 0.4, 30, s.z + k * b * 0.4], 0.06, steel, 5);
   }
   // Steiner som stikker opp av lavaen, og søyler langs veggen.
-  const lump = boulder();
+  const lump = crag(3);
   for (let i = 0; i < 70; i++) {
     const a = roll(i * 1.7) * 6.28;
     const far = i < 44 ? 27 + 9 * roll(i * 2.3) : 6 + 22 * roll(i * 2.3);
@@ -345,26 +349,27 @@ async function build(bane, renderer) {
     const a = Math.floor(roll(i * 1.9) * 15) / 15 * 6.28 + 0.26 * (roll(i * 3.3) - 0.5);
     const far = 30 + 8 * roll(i * 4.7);
     const [x, z, w] = [30 + Math.sin(a) * far, 36 + Math.cos(a) * far * 1.1, 0.55 + 0.35 * roll(i * 5)];
-    if (z < 9 && Math.abs(x - 27) < 11) continue; // der sitter kongen
+    if (z < 9 && Math.abs(x - 27) < (RICH ? 17 : 11)) continue; // der sitter kongen
     const high = 1.5 + (far - 29) * (0.6 + 1.1 * roll(i * 7.7));
     const k = 0.42 + 0.22 * roll(i);
     rock.add(pillar, new THREE.Matrix4().makeRotationY(0.5).scale(new THREE.Vector3(w, high + 2, w)).setPosition(x, high / 2 - 1, z), [k, k * 0.92, k * 0.92], 0.4);
   }
-  // Kongen er støpt inn i fjellet, med to store rør inn fra sidene.
+  // Kongen er støpt inn i fjellet, med to store rør inn fra sidene. På Quest 3 er hele fjellveggen et ansikt i stedet, se lavakjempe.js.
   const [kx, ky, kz] = KING.at;
-  for (let i = 0; i < 16; i++) {
+  if (RICH) face(rock);
+  else for (let i = 0; i < 16; i++) {
     const a = (i / 15) * Math.PI * 1.25 - 0.4;
     const s = 2.6 + 1.6 * roll(i * 3);
     rock.add(lump, new THREE.Matrix4().compose(new THREE.Vector3(kx + Math.cos(a) * 7.8, ky + 0.5 + Math.sin(a) * 7.4, kz - 3.4), new THREE.Quaternion().setFromEuler(new THREE.Euler(i, i * 2, i)), new THREE.Vector3(s, s, s)), [0.4, 0.35, 0.35], 0.5);
   }
-  for (const s of [-1, 1]) {
+  if (!RICH) for (const s of [-1, 1]) {
     for (const [from, to, w] of [[[kx + s * 5.2, ky + 1.5, kz + 0.4], [kx + s * 17, ky + 3.4, kz + 2.5], 0.75], [[kx + s * 5, ky - 2.6, kz + 0.6], [kx + s * 18, ky - 6.8, kz + 4], 0.5]]) {
       iron.rod(from, to, w, [0.6, 0.5, 0.46], 14);
       for (let k = 0.12; k < 1; k += 0.2) iron.rod(from.map((c, n) => c + (to[n] - c) * k), from.map((c, n) => c + (to[n] - c) * (k + 0.03)), w * 1.22, [0.8, 0.6, 0.5], 14);
     }
   }
-  const king = idol(beasts, KING);
-  const stream = pour([kx, ky - KING.size * 0.9, kz + KING.size * 0.44], { wide: 4.8, out: 2.4, fall: 11, hot: true });
+  const king = RICH ? embers() : idol(beasts, KING);
+  const stream = RICH ? pour(LIP, { wide: 9, out: 3.4, fall: 7.5, hot: true }) : pour([kx, ky - KING.size * 0.9, kz + KING.size * 0.44], { wide: 4.8, out: 2.4, fall: 11, hot: true });
   const spurts = new Spurts();
   const lizards = new Salamanders(beasts, [
     { at: [24.4, 5.01, 65.6], x: 1.6, z: 1.4 }, { at: [30.6, 5.01, 34], x: 1, z: 1.4 }, { at: [46, 4.01, 38], x: 1.4, z: 1.4 }, { at: [50.4, 5.01, 12.6], x: 1, z: 1.6 },
@@ -376,12 +381,7 @@ async function build(bane, renderer) {
   // Fossene, og støpeøsa som henger over lavaen og heller.
   const spout = ladle(iron, [38.5, 13.5, 47], 2.5, 28);
   const falls = FALLS.map(([a, y, wide]) => [30 + Math.sin(a) * 37.5, y, 36 + Math.cos(a) * 37.5 * 1.1, a + Math.PI, wide, 5, y]);
-  for (const [n, [x, y, z, , wide]] of falls.entries()) for (let i = 0; i < 10; i++) { // steinkanten den renner over, og en karm av stein ned på hver side
-    const [a, brim] = [FALLS[n][0], i < 2], side = i % 2 ? 1 : -1, s = 1.6 + 1.1 * roll(n * 7 + i);
-    const off = brim ? side * wide * 0.26 : side * (wide * 0.5 + 0.8 + 0.6 * roll(i + n)), back = brim ? 1.3 : 1.1 - 1.6 * (1 - (i >> 1) / 5);
-    const high = brim ? y - 1.6 : y * (1.02 - ((i >> 1) - 1) * 0.31);
-    rock.add(lump, new THREE.Matrix4().compose(new THREE.Vector3(x + Math.cos(a) * off + Math.sin(a) * back, high, z - Math.sin(a) * off + Math.cos(a) * back), new THREE.Quaternion().setFromEuler(new THREE.Euler(i, n, i * 2)), new THREE.Vector3(s, brim ? s : y * 0.21, s)), [0.42, 0.36, 0.35], 0.5);
-  }
+  for (const [n, [x, y, z, , wide]] of falls.entries()) rock.add(brink(wide, y, n * 13 + 5), new THREE.Matrix4().makeRotationY(FALLS[n][0]).setPosition(x, 0, z), [0.66, 0.55, 0.52], 0.5);
   group.add(lavafalls([...falls, [...spout, Math.PI / 2, 1.1, 1.1, spout[1]]]));
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2).translate(30, 0, 36), lavaMaterial());
   group.add(lava);
@@ -440,7 +440,10 @@ async function build(bane, renderer) {
 
   const awake = king.material.uniforms.uAwake;
   let [splash, breath] = [2, 0];
+  const mill = gears(mats.rust);
+  group.add(...mill.wheels);
   const world = await finish(bane, renderer, group, { mood: 'lava', fog: [0.16, 0.07, 0.045], sky: false, dispose: () => rumble.dispose(), update: (delta) => {
+    mill.update(delta);
     const { game } = bane;
     if (game) {
       const { head } = game;
@@ -455,7 +458,7 @@ async function build(bane, renderer) {
       const goal = Math.max(0.42, roar, bane.next < 2 ? 1 - Math.max(0, bane.next) / 2 : 0, bane.wake > 0 ? 0.9 : 0);
       awake.value += (goal - awake.value) * Math.min(1, delta * 4);
       stream.material.uniforms.uMore.value = awake.value;
-      king.position.y = ky + 0.05 * roar * Math.sin(air.uTime.value * 17);
+      king.position.y = (RICH ? 0 : ky) + 0.05 * roar * Math.sin(air.uTime.value * 17);
       breath -= delta;
       if (breath < 0) { breath = roar ? 0.07 : 0.5; world.puffs.puff(kx + (Math.random() - 0.5) * 4, roar ? ky - 6.4 : 1, roar ? kz + 7 : 6, 3, roar ? 4.5 : 2.6, (Math.random() - 0.5) * 2, roar ? 0.1 : 1.8, roar ? 4 : 0.6); if (roar) spurts.burst(kx + (Math.random() - 0.5) * 6, 0, 5.4, 2, 1.3); }
       // Lavaen bobler og spruter et stykke unna deg, aldri der du står.

@@ -145,7 +145,7 @@ export class Dog extends Rigged {
     }
     this.root = figure.root;
     group.add(this.root);
-    Object.assign(this, { x, z, heading, ground: 0, high: 0, speed: 0, phase: 0, time: Math.random() * 20, spin: 0, yaw: 0, pitch: 0, roll: 0, jaw: 0, wag: 0, ears: 0, blink: 2, bite: 9, bark: 9, shake: 9, pose: 'sit', at: Object.fromEntries(FIELDS.map((f) => [f, 0])) });
+    Object.assign(this, { x, z, heading, ground: 0, high: 0, speed: 0, phase: 0, time: Math.random() * 20, spin: 0, yaw: 0, pitch: 0, roll: 0, jaw: 0, wag: 0, ears: 0, blink: 2, bite: 9, bark: 9, shake: 9, pose: 'sit', held: Object.fromEntries(FIELDS.map((f) => [f, 0])) });
     // Enden av poten er ikke en egen knokkel, så den regnes ut fra målene i lag_max.py.
     this.learn(LEGS, (l) => (l.front ? V(0.108 * l.side, 0.022, 0.185) : V(0.104 * l.side, 0.022, -0.240)));
     this.last = { x, z, heading };
@@ -163,7 +163,7 @@ export class Dog extends Rigged {
   // pose er en av POSES. look er stedet han ser på. happy er hvor glad han er fra 0 til 1, og angry hvor sint.
   // pant er om han peser, closed om øynene er lukket, og tilt om han legger hodet på skakke.
   update(delta, eye, { pose = 'stand', look = null, happy = 0.4, angry = 0, pant = false, closed = false, tilt = 0, sniff = 0 } = {}) {
-    const { figure, at, last } = this;
+    const { figure, held: at, last } = this;
     const { uniforms } = figure;
     const soft = (k) => 1 - Math.exp(-k * delta);
     this.time += delta;

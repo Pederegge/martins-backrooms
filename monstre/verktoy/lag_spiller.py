@@ -39,7 +39,7 @@ KOSE = dict(
     halo=None, cap=None, saddle=None, limbs=None, nick=False, lashes=0.0, scars=(), scar_colour=(0.96, 0.80, 0.72), smirk=0.0, cockslope=0.0, ridge=0.0, cock=0.0, straw=None,
     # Medspillerne: kinnputer (x, y, z, bredde, høyde, farge), skjegg (halv bredde, lengde, antall lokker, farge), farge på hårkammen, malt snute (midten og sidene),
     # lange lokker ned fra skuldrene, hår rundt ansiktet som en hette, hvor tykk halen er, streken i munnen, og lyset rundt snuten.
-    pads=None, beard=None, crest=None, mantle=0.985, stripe=None, cape=0.0, hood=None, bushy=1.0, stroke=(0.34, 0.13, 0.13), muzzle=None)   # lys ring rundt ansiktet, mørk lue av pels, lys rygg, egen farge på underarmene og hakk i øret
+    pads=None, beard=None, crest=None, mantle=0.985, stripe=None, cape=0.0, hood=None, bushy=1.0, tooth=0.0, freckles=0.0, dip=None, stroke=(0.34, 0.13, 0.13), muzzle=None)   # lys ring rundt ansiktet, mørk lue av pels, lys rygg, egen farge på underarmene og hakk i øret
 WAYS = {
     'kose': KOSE,
     # Glatt og tegnet: kjempestore øyne, bitte liten snute og hår i spisse lokker.
@@ -167,6 +167,10 @@ B, K, P, A = WAYS['bo'], WAYS['kiki'], WAYS['pip'], WAYS['valgt']
 WAYS.update({
     'bo': dict(B, brows=(0.026, 0.0110, -0.001, -0.16), cock=0.019, cockslope=0.12, skew=0.36, smirk=9.0),
     'kiki': dict(K, brows=(0.017, 0.0062, 0.007, -0.16), cock=0.027, cockslope=0.24, skew=0.20, smirk=16.0, mouth=(K['mouth'][0], K['mouth'][1], K['mouth'][2] * 1.45)),
+    # Kiki, mer rampete og kvikk: skarpere øyelokk, myk lugg kastet til siden med mørke tupper, jevnt flir med en hjørnetann, fregner og slankere kropp.
+    'kiki3': dict(K, brows=(0.019, 0.0072, 0.002, -0.26), cock=0.033, cockslope=0.36, skew=0.0, smirk=0.0, mouth=(1.0690, 11.0, 0.041), freckles=1.0, blush=0.45, brow_colour=(0.42, 0.07, 0.20), tuft='rampelugg',
+                  dip=((0.88, 0.27, 0.45), (0.93, 0.33, 0.50)), ball=(0.038, 0.044, 0.033), lid=(0.051, 0.034, 0.055), iris=((0.20, 0.05, 0.42), (0.86, 0.44, 1.0)), fur=((0.96, 0.36, 0.50), (0.99, 0.44, 0.56)), fringe=1.05, snout=(-0.1070, 1.0712, 0.049, 0.048, 0.033),
+                  body=(0.150, 0.132, 0.112), thick=(0.047, 0.042, 0.035), ear=(0.176, 1.156, 0.058, 0.070)),
     'pip': dict(P, brows=(0.015, 0.0058, 0.010, -0.16), cock=0.018, cockslope=0.22, skew=0.22, smirk=16.0, mouth=(P['mouth'][0], P['mouth'][1], P['mouth'][2] * 1.5)),
     'valgt': dict(A, tuft='vill', fringe=1.6, nick=True, brows=(0.015, 0.0056, 0.010, -0.16), cock=0.010, cockslope=0.08, skew=0.18, smirk=14.0, mouth=(A['mouth'][0], A['mouth'][1], A['mouth'][2] * 1.6),
                  scars=(((0.080, 1.092), (0.104, 1.078)), ((0.084, 1.081), (0.106, 1.068))), scar_colour=(0.90, 0.50, 0.44)),
@@ -496,8 +500,8 @@ def lip(p):
     return WAY['mouth'][0] + WAY['mouth'][1] * p[:, 0] ** 2 + WAY['skew'] * p[:, 0] + WAY['smirk'] * np.maximum(p[:, 0], 0) ** 2
 
 
-# Med BLANK=1 bygges hodet uten munn og bryn. Da tegner spillet dem selv, se monstre/mimikk.js, og tallene det trenger, skrives ut til slutt.
-BLANK = bool(os.environ.get('BLANK'))
+# Hodet bygges uten munn, bryn og den mørke kanten rundt øynene. Med MALT=1 males de på, som før. MAAL=1 skriver bare ut tallene. Da tegner spillet dem selv, se monstre/mimikk.js, og tallene det trenger, skrives ut til slutt.
+BLANK = not os.environ.get('MALT')
 
 
 def smile(p):
@@ -547,6 +551,11 @@ def spike(x, y, dx, dz, thick=0.020, back=0.0):
     return ([(x, y, 1.284), (x + dx * 0.45, y - 0.004 + back * 0.5, 1.290 + dz * 0.55), (x + dx, y - 0.010 + back, 1.290 + dz)], (thick, thick * 0.72, 0.0014))
 TUFTS['vill'] = [spike(-0.004, -0.004, 0.040, 0.136, 0.028), spike(-0.024, 0.004, -0.050, 0.108, 0.026), spike(0.022, 0.0, 0.100, 0.082, 0.026), spike(-0.046, 0.010, -0.112, 0.058, 0.024), spike(0.050, 0.012, 0.118, 0.026, 0.022),
                   spike(0.000, 0.040, -0.010, 0.112, 0.026, 0.044), spike(-0.012, -0.040, -0.046, 0.040, 0.018, -0.036), spike(0.040, 0.044, 0.070, 0.066, 0.022, 0.040)]
+# Kiki: en tykk, myk lugg kastet til siden, og én tust som aldri vil ligge. Spriker den til alle kanter, ser den ut som en krone.
+TUFTS['rampelugg'] = [([(0.070, -0.010, 1.248), (0.028, -0.052, 1.276), (-0.030, -0.084, 1.268), (-0.078, -0.100, 1.236), (-0.104, -0.106, 1.196)], (0.032, 0.036, 0.032, 0.021, 0.002)),
+                      ([(0.040, 0.030, 1.262), (-0.010, -0.004, 1.284), (-0.066, -0.032, 1.278), (-0.120, -0.044, 1.256), (-0.166, -0.048, 1.268)], (0.036, 0.036, 0.033, 0.021, 0.002)),
+                      ([(0.020, 0.010, 1.270), (-0.008, 0.010, 1.318), (-0.004, -0.004, 1.350), (0.030, -0.022, 1.362), (0.056, -0.032, 1.344)], (0.040, 0.034, 0.025, 0.014, 0.002)),
+                      ([(-0.010, 0.026, 1.270), (-0.046, 0.026, 1.308), (-0.088, 0.016, 1.326), (-0.116, 0.008, 1.316)], (0.038, 0.028, 0.016, 0.002))]
 CURLS = TUFTS[WAY['tuft']]
 # Hår som faller rundt ansiktet: bare en bustete topp, eller en hel hette med midtskill.
 HOOD = {None: [], 'topp': [([(x * 0.5, 0.0, 1.290), (x, -0.030, 1.318 - 0.25 * abs(x)), (x * 1.7, -0.052, 1.310 - 0.5 * abs(x))], (0.040, 0.026, 0.003)) for x in (-0.066, -0.030, 0.012, 0.050, 0.080)],
@@ -765,6 +774,10 @@ def head_colour(p, n, open_):
     x = np.abs(p[:, 0])
     c = f.mix(c, fur(p, *SKY), 0.8 * smooth(0.115, 0.150, x) * smooth(1.110, 1.050, p[:, 2]))   # kinnskjegget
     c = f.mix(c, fur(p, *SKY), 0.7 * smooth(1.312, 1.350, p[:, 2]))                               # tuppen av hårtusten
+    if WAY['dip']:   # mørke tupper i luggen og på ørene
+        lock = np.min([tube(p, *l) for l in CURLS], axis=0)
+        c = f.mix(c, fur(p, *WAY['dip']), smooth(0.006, 0.001, lock) * smooth(1.318, 1.350, p[:, 2] + 0.55 * np.maximum(p[:, 0] - 0.030, 0) + 0.010 * np.abs(np.sin(p[:, 0] * 90))))
+        c = f.mix(c, fur(p, *WAY['dip']), smooth(0.200, 0.216, x) * smooth(1.170, 1.186, p[:, 2]))
     if WAY['tuft'] == 'oeredusk':
         c = f.mix(c, fur(p, *SKY), smooth(0.232, 0.262, x) * smooth(1.150, 1.190, p[:, 2]))
     if MANE:   # manken er mørkest innerst og lysest ytterst
@@ -808,6 +821,9 @@ def head_colour(p, n, open_):
         q = p[:, [0, 2]] - a
         t = np.clip(q @ (b - a) / ((b - a) @ (b - a)), 0, 1)
         c = f.mix(c, vec(*WAY['scar_colour']), 0.9 * smooth(0.0052 * (1.2 - np.abs(2 * t - 1)), 0.0030 * (1.2 - np.abs(2 * t - 1)), np.linalg.norm(q - t[:, None] * (b - a), axis=1)) * front)
+    if WAY['freckles']:
+        for fx, fz, fr in ((0.062, 1.092, 0.0030), (0.074, 1.085, 0.0034), (0.086, 1.094, 0.0028), (0.080, 1.074, 0.0026), (0.067, 1.076, 0.0024)):
+            c = f.mix(c, vec(0.78, 0.36, 0.30), 0.85 * smooth(fr, fr * 0.6, np.hypot(x - fx - 0.002 * np.sign(p[:, 0]), p[:, 2] - fz)) * front)
     muzzle = np.hypot(p[:, 0] / 0.052, (p[:, 2] - 1.086) / 0.034)
     light = WAY['muzzle'] or (1.00, 0.92, 0.83, 0.12 if WAY['ridge'] else 0.6)
     c = f.mix(c, vec(*light[:3]), light[3] * smooth(1.2, 0.6, muzzle) * front)
@@ -824,6 +840,10 @@ def head_colour(p, n, open_):
     if WAY['open']:
         mouth = f.mix(vec(0.34, 0.09, 0.10), vec(0.94, 0.48, 0.48), smooth(WAY['mouth'][0] - 0.46 * WAY['open'], WAY['mouth'][0] - 0.62 * WAY['open'], p[:, 2] + 6 * p[:, 0] ** 2))
         c = f.mix(c, mouth, smooth(-0.0022, -0.0006, gape(p)))
+        if WAY['tooth']:   # tannrekka øverst, og en spiss hjørnetann på den siden smilet går opp
+            deep = lip(p) - p[:, 2]
+            row = smooth(0.0062, 0.0050, deep) + smooth(0.0010, 0.0, np.abs(p[:, 0] - 0.0185) - 0.0046 * (1 - deep / 0.0135)) * (deep < 0.0135)
+            c = f.mix(c, vec(1.0, 0.97, 0.92), np.clip(row, 0, 1) * smooth(-0.0016, -0.0002, gape(p)) * (x < WAY['mouth'][2] * 0.86))
     c = f.mix(c, vec(*WAY['button']), smooth(0.0035, 0.0005, button(p)))
     if WAY['holes']:
         c = f.mix(c, vec(0.34, 0.13, 0.13), smooth(1.15, 0.85, np.hypot((np.abs(p[:, 0]) - 0.0068) / 0.0034, (p[:, 2] - NOSE[2] + 0.001) / 0.0046)) * (p[:, 1] < -0.08))
@@ -912,7 +932,7 @@ def hair(body, shape, count, keep, longest):
 
 def furry(name, shape, colour, low, high, step, triangles, size, hairs, keep, longest=0.030, coat=lambda p: np.ones(len(p))):
     points, faces = f.surface(shape, low, high, step)
-    body = f.make_mesh(name, points, faces, triangles)
+    body = f.make_mesh(name, points, faces, triangles, *((46,) if WAY['dip'] else ()))
     image = f.picture(f'Pels {name}', f.paint(body, size, shape, colour))
     look = f.material(f'Pels {name}', image=image, rough=0.9)
     body.data.materials.append(look)
@@ -1086,6 +1106,20 @@ Ikke gi nytt navn til knokler, bevegelser eller delene som heter Hodet, Bein ell
 """
 
 
+def rim_of(big, high):
+    """Øyeeplet sett fra hodet: tre rader som gjør et punkt om til avstand fra midten i radier, og hvor tykk den mørke kanten er. Uten kant er det null."""
+    if not WAY['rim']:
+        return None
+    radii = vec(WIDE, DEEP, TALL)
+    centre = vec(EYE[0], SURFACE, EYE[1]) + vec(0, BACK, 0) @ FRAME
+    final = vec(centre[0] * big, high(centre[2]), -((centre[1] - 0.010) * big + 0.010 * big / HEAD))   # bortover, opp og fram, som i spillet
+    rows = []
+    for row, r in zip(FRAME, radii):
+        way = vec(row[0], row[2], -row[1]) / (r * big)
+        rows.append([round(float(q), 4) for q in (*way, -float(way @ final))])
+    return dict(rows=rows, radii=[round(float(r * big), 5) for r in radii], thick=round(WAY['rim'] * big, 4), dark=round(WAY['rim'] ** 0.2, 3))
+
+
 def look_at_face():
     """Hvor munnen, øynene og brynene er på den ferdige figuren, i meter. Limes inn i FACES i monstre/mimikk.js."""
     big = HEAD * (1.19 - SEAT) / (EYES - SEAT)
@@ -1095,13 +1129,16 @@ def look_at_face():
     linear = lambda c: [round(float((q + 0.055) / 1.055) ** 2.4 if q > 0.04045 else q / 12.92, 4) for q in c]
     print('FACE', dict(mouth=[round(q, 5) for q in (high(height), 0.876 * half * big, bend / big, WAY['skew'], WAY['smirk'] / big, 0.0028 * big)],
                        brow=[round(q, 5) for q in (EYE[0] * big, high(EYE[1] + TALL + lift), long * big, thick * 0.85 * big, slope, 12 / big, WAY['cock'] * big, WAY['cockslope'])],
-                       eye=[round(q, 5) for q in (EYE[0] * big, high(EYE[1]), WIDE * big, TALL * big)], stroke=linear(WAY['stroke']), fur=linear(f.mix(vec(*WAY['skin'][1]), vec(*(WAY['brow_colour'] or BLUE[0])), WAY['brow']))))
+                       rim=rim_of(big, high), stroke=linear(WAY['stroke']), fur=linear(f.mix(vec(*WAY['skin'][1]), vec(*(WAY['brow_colour'] or BLUE[0])), WAY['brow']))))
 
 
 REACH = max(0.46, WAY['arm'][2][0] + 0.10 * PAW)   # så langt ut kroppen går
 
 
 def main():
+    if os.environ.get('MAAL'):   # bare målene på ansiktet, uten å bygge
+        look_at_face()
+        return
     s.clean()
     rig = skeleton()
     rig.show_in_front = False

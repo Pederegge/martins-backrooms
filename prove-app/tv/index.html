@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>APEduction TV</title>
+<style>body { margin: 0; padding: 24px; background: #2a1807; } a { color: #ffd873; font: 20px sans-serif; }</style>
+<script>
+// Appen ligger i prove/tv/ nå. Stjernene og monstrene fra den gamle adressen blir med, men går aldri over noe som alt er lagret der.
+try {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('prove-app.apeduction.tv.')) {
+    const to = key.replace('prove-app.', 'prove.');
+    if (localStorage.getItem(to) === null) localStorage.setItem(to, localStorage.getItem(key));
+  }
+} catch { /* uten lagring */ }
+location.replace('../../prove/tv/#alene');
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=../../prove/tv/#alene"></noscript>
+</head>
+<body><a href="../../prove/tv/#alene">Go on air</a></body>
+</html>

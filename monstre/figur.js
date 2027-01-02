@@ -5,7 +5,7 @@ import { clone } from '../vendor/utils/SkeletonUtils.js';
 import { CELL } from '../verden/bane.js';
 import { FILM, shared } from '../verden/flater.js';
 import { Sway } from './fjaer.js';
-import { EYE, FACE, leanOf, livingEye, livingMouth, lidOf, mouthOf } from './liv.js';
+import { EYE, FACE, leanOf, lipsOf, livingEye, livingMouth, lidOf, mouthOf } from './liv.js';
 import { chosenApe } from './valgt.js';
 import { ink, toon } from './strek.js';
 import { sew } from './sy.js';
@@ -108,9 +108,9 @@ export function litMaterial(from, common, extra = null, kin = null) {
     Object.assign(shader.uniforms, uniforms);
     if (acts) for (const k in common) if (k.startsWith('uFace')) shader.uniforms[k] = common[k];
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\n#ifdef USE_BATCHING\nattribute vec3 spot, along;\n#else\n#define spot position\n#define along normal\n#endif\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform float uMine;\nuniform vec3 uNeck;\nattribute float head;\nattribute float arm;\nvarying float vHead;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
+      .replace('#include <common>', '#include <common>\n#ifdef USE_BATCHING\nattribute vec3 spot, along;\n#else\n#define spot position\n#define along normal\n#endif\nuniform vec3 uSix[6];\nuniform float uFront;\nuniform float uCut;\nuniform float uMine;\nuniform vec3 uNeck;\nattribute float head;\nattribute float arm;\nattribute float dott;\nvarying float vDott;\nvarying float vHead;\nvarying float vCut;\nvarying vec3 vSpot;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;')
       // Er hodet borte, samles alt i det i halsen, og den lukker seg.
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = spot;\nvHead = head;\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;\nif (uMine > 0.0) vCut = arm - 1.0;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDott = dott;\nvSpot = spot;\nvHead = head;\nvCut = uCut * head;\nif (vCut > 0.5) transformed = uNeck;\nif (uMine > 0.0) vCut = arm - 1.0;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         #ifndef USE_SKINNING
           vec3 transformedNormal = normalMatrix * normal; // det figuren holder i, har ikke egne knokler
@@ -123,7 +123,9 @@ export function litMaterial(from, common, extra = null, kin = null) {
         // Med uFront på 1 tegnes figuren foran alt annet, men skygger fortsatt riktig for seg selv.
         gl_Position.z = mix(gl_Position.z, gl_Position.z * 0.05 - gl_Position.w * 0.95, uFront);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `${FILM}\n#include <common>\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uKey[2];\nuniform vec3 uKeyAt[2];\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nuniform sampler2D uNoise;\nuniform float uFine;\nuniform float uSkin;\nuniform float uPlush;\nuniform float uFur;\nuniform float uRim;\nuniform float uMine;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;\nvarying float vHead;`)
+      // Dottene i pelsen er mørke ved roten og lyse i tuppen, se dotter.js.
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 + (vDott > 0.0 ? 0.30 : 0.34) * vDott;')
+      .replace('#include <common>', `${FILM}\n#include <common>\nvarying float vDott;\nuniform vec3 uShade;\nuniform vec3 uFlesh;\nuniform float uDried;\nuniform float uFade;\nvarying vec3 vSpot;\nuniform vec3 uGrade;\nuniform vec3 uHaze;\nuniform float uHazeMix;\nuniform vec3 uGlow;\nuniform vec3 uAura;\nuniform float uSpots;\nuniform float uPale;\nuniform vec3 uLamp;\nuniform vec3 uLampAt;\nuniform vec3 uKey[2];\nuniform vec3 uKeyAt[2];\nuniform vec3 uSix[6];\nuniform float uWet;\nuniform float uTorch;\nuniform float uUnder;\nuniform sampler2D uNoise;\nuniform float uFine;\nuniform float uSkin;\nuniform float uPlush;\nuniform float uFur;\nuniform float uRim;\nuniform vec4 uMoonlight, uBlaze;\nuniform float uMine;\nvarying vec3 vSix;\nvarying vec3 vWn;\nvarying vec3 vView;\nvarying float vCut;\nvarying float vHead;`)
       .replace('#include <opaque_fragment>', `
         // Kroppen din når du er et monster: innsiden av den tegnes aldri, og det som er helt oppi øynene, løser seg opp.
         if (uMine > 0.0) {
@@ -199,6 +201,17 @@ export function litMaterial(from, common, extra = null, kin = null) {
           vec3 around_ = (uSix[0] + uSix[1] + uSix[4] + uSix[5] + 0.6 * uSix[2]) * 0.22;
           sheen += uRim * 0.62 * around_ / (0.12 + dot(around_, vec3(0.33))) * out_ * out_ * out_ * (0.4 + 0.6 * max(wN.y + 0.4, 0.0)) * smoothstep(1.2, 4.5, length(vView));
         }
+        // I arenaen på Quest 3: kaldt måneskinn ovenfra og bakfra, og varmt lys fra ilden i porten. Det tegner kroppen mot den mørke muren.
+        if (uMoonlight.w > 0.0) {
+          vec3 see_ = -normalize(vView); float turn_ = 1.0 - max(dot(see_, wN), 0.0), lip_ = smoothstep(0.12, 0.85, turn_); lip_ *= lip_;
+          vec3 skin_ = outgoingLight + 0.035;
+          float moon_ = smoothstep(-0.15, 0.75, dot(wN, uMoonlight.xyz));
+          sheen += uMoonlight.w * vec3(0.50, 0.66, 0.95) * moon_ * 0.22 * skin_;
+          sheen += uMoonlight.w * vec3(0.50, 0.66, 0.95) * lip_ * smoothstep(-0.2, 0.6, dot(wN, uMoonlight.xyz)) * (0.16 + 0.9 * skin_);
+          vec3 fire_ = uBlaze.xyz - cameraPosition - vView; float away_ = length(fire_); fire_ /= away_;
+          float warm_ = 2.2 * uBlaze.w * pow(max(0.0, 1.0 - away_ / 26.0), 1.5);
+          sheen += vec3(1.0, 0.36, 0.07) * warm_ * (1.1 * skin_ * smoothstep(-0.2, 0.8, dot(wN, fire_)) + lip_ * smoothstep(-0.45, 0.35, dot(wN, fire_)) * (0.55 + 1.5 * skin_));
+        }
         outgoingLight = mix(outgoingLight * (six + torch) + sheen + uGlow, uHaze * (0.02 + six * 0.55), uHazeMix);
         outgoingLight = film(outgoingLight);
         outgoingLight *= mix(uShade, uGrade, smoothstep(0.0, 0.3, dot(outgoingLight, vec3(0.33))));
@@ -250,9 +263,27 @@ function markHead(mesh, neck) {
   geometry.setAttribute('head', new THREE.BufferAttribute(head, 1));
 }
 
-// Hodet slik det er akkurat nå, som en egen, løs form. Origo er i halsen.
-export function looseHead(figure) {
-  const { Hode } = figure.bones;
+// Hvor mye hvert punkt hører til en knokkel og det som henger i den. Hodet er alt regnet ut.
+const shares = new WeakMap();
+function shareOf(mesh, name) {
+  const { geometry, skeleton } = mesh;
+  if (name === 'Hode') return geometry.attributes.head;
+  if (!shares.has(geometry)) shares.set(geometry, {});
+  const known = shares.get(geometry);
+  if (known[name] !== undefined) return known[name];
+  const at = skeleton?.bones.findIndex((b) => b.name === name) ?? -1;
+  if (at < 0) return known[name] = null;
+  const own = new Set();
+  skeleton.bones[at].traverse((b) => own.add(skeleton.bones.indexOf(b)));
+  const { skinIndex, skinWeight, position } = geometry.attributes;
+  const share = new Float32Array(position.count);
+  for (let i = 0; i < share.length; i++) for (let k = 0; k < 4; k++) if (own.has(skinIndex.getComponent(i, k))) share[i] += skinWeight.getComponent(i, k);
+  return known[name] = new THREE.BufferAttribute(share, 1);
+}
+
+// Hodet slik det er akkurat nå, som en egen, løs form. Origo er i halsen. Med et annet navn er det en arm, og da er origo i skulderen.
+export function looseHead(figure, name = 'Hode') {
+  const Hode = figure.bones[name];
   if (!Hode) return null;
   const bone = new THREE.Bone();
   const neck = Hode.getWorldPosition(new THREE.Vector3());
@@ -262,7 +293,8 @@ export function looseHead(figure) {
   for (const mesh of figure.meshes) {
     const { geometry } = mesh;
     if (!mesh.material.visible || !mesh.visible) continue; // panser som er slått av, og den andre utgaven av bamsen
-    const { head, position, normal, uv, color } = geometry.attributes;
+    const { position, normal, uv, color } = geometry.attributes;
+    const head = mesh.isSkinnedMesh ? shareOf(mesh, name) : null;
     if (!head || !geometry.index) continue;
     const { index } = geometry;
     const from = new Map();
@@ -312,7 +344,7 @@ export function looseHead(figure) {
 }
 
 // Lyset på en figur, og alt annet materialet trenger å vite om den.
-export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uMine: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uLid: { value: lidOf() }, uLean: { value: leanOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uRot: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() }, uDye: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: new THREE.Vector2() } });
+export const figureUniforms = (wet = 0) => ({ uSix: { value: SIX.map(() => new THREE.Vector3()) }, uHaze: shared.uFogColour, uShade: shared.uShade, uGrade: shared.uGrade, uHazeMix: { value: 0 }, uFront: { value: 0 }, uAura: { value: new THREE.Vector3() }, uWet: { value: wet }, uFlesh: { value: new THREE.Vector3(...FLESH) }, uDried: { value: wet > 0 ? DRIED : 0 }, uFade: { value: 0 }, uTorch: { value: 0 }, uMine: { value: 0 }, uUnder: { value: 0 }, uNoise: shared.uNoise, uFine: shared.uFine, uSkin: { value: wet > 0 ? 1 : 0 }, uPlush: { value: 0 }, uRim: { value: 0 }, uMoonlight: shared.uMoonlight, uBlaze: shared.uBlaze, uWrong: { value: 0 }, uFur: { value: 0 }, uBlink: { value: 0 }, uMood: { value: new THREE.Vector4() }, uMouth: { value: mouthOf(chosenApe()) }, uLid: { value: lidOf() }, uLean: { value: leanOf(chosenApe()) }, uLips: { value: lipsOf(chosenApe()) }, uGaze: { value: new THREE.Vector2() }, uCut: { value: 0 }, uRot: { value: 0 }, uSpots: { value: 0 }, uPale: { value: 0 }, uLamp: { value: new THREE.Vector3() }, uLampAt: { value: new THREE.Vector3() }, uKey: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uKeyAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uNeck: { value: new THREE.Vector3() }, uDress: { value: new THREE.Vector2() }, uDye: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: new THREE.Vector2() } });
 
 export class Figure {
   // Med own: true får figuren sin egen kopi, så det kan være flere av samme slag i rommet.
@@ -410,6 +442,9 @@ export class Figure {
     if (!this.raw.length || fade <= 0) return;
     this.blend = { time: 0, long: fade * 1.35, from: this.raw.map(({ bone, seen, at }) => ({ bone, turn: seen.clone(), at: at.clone() })) };
   }
+
+  // Om noe av figuren tegnes nå. Hvilken del som er først i fila, varierer, og en råtten bamse har deler som alltid er borte.
+  get shown() { return this.meshes.some((m) => m.visible); }
 
   // Bevegelsen fra Blender, uten det andre har bøyd siden sist.
   move(delta) {
