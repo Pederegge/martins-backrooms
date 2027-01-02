@@ -1,5 +1,5 @@
 # Lager de store steinformene i arenaen: kolossene, masken rundt den store porten og de brukne takbuene.
-# python3 verden/verktoy/monumenter.py [navn]   Trenger numpy, scikit-image og fast-simplification. Skriver verden/modeller/monumenter.glb.
+# python3 verden/verktoy/monumenter.py [navn]   Trenger numpy, scikit-image og fast-simplification. Skriver verden/modeller/monumenter-2.glb.
 # Hver form er et avstandsfelt som gjøres om til flater, og så forenkles. Fargen i punktet er hvor åpent det er: 1 er fritt, 0 er dypt i en krok.
 # x er bortover, y er opp og z er inn mot midten av arenaen. Null er muren, med føttene på null.
 import json, os, struct, sys
@@ -7,7 +7,7 @@ import numpy as np
 from skimage.measure import marching_cubes
 import fast_simplification
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'modeller', 'monumenter.glb')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'modeller', 'monumenter-2.glb')
 
 # --- Byggeklosser. p er x, y og z hver for seg.
 def ln(*a): return np.sqrt(sum(c * c for c in a))
@@ -116,13 +116,14 @@ def mask(x, y, z):
     # Hodet: smalt nede ved porten, bredt over, rundt på toppen.
     half = 2.42 + 1.32 * step(3.0, 4.5, y) - 0.5 * step(5.0, 6.0, y)
     top = 5.95 - 0.055 * x * x
-    front = -0.16 + 0.58 * step(2.8, 3.3, y) - 0.22 * (ax / 3.8) ** 2 * step(3, 4, y)
+    front = -0.16 + 0.58 * step(2.35, 2.9, y) - 0.22 * (ax / 3.8) ** 2 * step(3, 4, y)
     d = np.maximum(np.maximum(ax - half, y - top) * 0.8, np.maximum(z - front, -2.2 - z))
     d = smooth(d, np.maximum(ball(x, y - 4.75, z + 0.9, 3.75, 1.2, 1.5), -2.2 - z), 0.25)
     # Kinnene.
     for s in (-1, 1):
         d = smooth(d, ball(x - s * 2.45, y - 3.62, z - 0.18, 0.82, 0.5, 0.45), 0.2)
-        d = np.minimum(d, box(x - s * 2.24, y - 1.55, z + 0.1, 0.27, 1.55, 0.4, 0.1)) # huden ned langs porten
+        # Kjevene: tunge og furete, ned langs porten til sanden.
+        d = smooth(d, box(x - s * (2.02 + 0.05 * np.sin(y * 2.2)), y - 1.45, z + 0.12, 0.56, 1.75, 0.31, 0.12) + 0.05 * np.abs(np.sin(2.6 * ax + 0.5 * y + 0.4)) ** 6 * step(2.6, 2.2, y), 0.1)
         # Øyehulene: samme form som på fanene, skrådd ned mot nesa, og dype.
     # Brynet er en tung bjelke som henger over øynene.
     bow = 5.24 - 0.05 * ax ** 2 + 0.2 * np.clip(ax / 1.4, 0, 1)
@@ -136,14 +137,21 @@ def mask(x, y, z):
     nose = smooth(rod(x, y, z, (0, 5.1, 0.7), (0, 4.02, 0.62), 0.3, 0.3), ball(x, y - 3.93, z - 0.5, 0.6, 0.2, 0.36), 0.2)
     d = smooth(d, nose, 0.1)
     for s in (-1, 1): d = carve(d, box(*turn(x - s * 0.2, y - 3.95, s * 0.25), z - 0.88, 0.035, 0.17, 0.2, 0.02), 0.03) # smale spalter, ikke nesebor
-    # Overleppa, og seks butte tenner over karmen.
-    d = smooth(d, box(x, y - 3.42 + 0.035 * x * x, z - 0.32, 1.95, 0.15, 0.36, 0.13), 0.05)
-    # Åpningen, med plass til karmen.
-    d = np.maximum(d, -np.maximum(np.maximum(ax - 1.99, y - 3.12), -9.0))
-    d = np.maximum(d, np.where(y < 2.95, -0.22 - z, -9)) # bak karmen er det ingenting
+    # Åpningen: et gap i full høyde, med overleppa som en tung bue over. Gangen innenfor har plass under den.
+    lip = 2.43 - 0.06 * x * x
+    d = np.maximum(d, -np.maximum(np.maximum(ax - 1.5, y - lip), -9.0))
+    d = np.maximum(d, np.where(y < 2.95, -0.22 - z, -9)) # bak er det ingenting
+    d = smooth(d, np.maximum(ln((y - lip - 0.17) * 0.95, (z - 0.12) * 0.9) - 0.21, ax - 1.86 + 0.1 * np.abs(y - lip)), 0.07)
+    # Seks tenner i overkjeven, lengst ytterst, og to hjørnetenner som står opp av sanden. En av dem er brukket.
     for i in range(6):
-        u = (i - 2.5) * 0.56
-        d = np.minimum(d, box(x - u, y - 3.24, z - 0.34, 0.2, 0.19 - 0.03 * (i in (1, 4)), 0.17, 0.09))
+        u = (i - 2.5) * 0.49; long = (0.98, 0.72, 0.5, 0.62, 0.34, 0.98)[i]
+        t = np.clip((lip + 0.06 - y) / (long + 0.06), 0, 1.2); w = 0.235 * (1 - 0.76 * t ** 1.5)
+        tooth = box(x - u - 0.02 * np.sin(i * 5), y - lip + long / 2 - 0.06, z - 0.09 + 0.05 * t, w, long / 2 + 0.06, 0.13 * (1 - 0.5 * t), 0.03)
+        if i == 4: tooth = np.maximum(tooth, (lip - 0.26 - y + 0.3 * (x - u) + 0.03 * np.sin(x * 31)) * 0.9)
+        d = np.minimum(d, tooth * 0.85)
+    for s in (-1, 1):
+        t = np.clip(y / 0.86, 0, 1.2); w = 0.22 * (1 - 0.75 * t ** 1.6)
+        d = np.minimum(d, box(x - s * (1.3 - 0.05 * t), y - 0.36, z - 0.02, w, 0.5, 0.15 * (1 - 0.5 * t), 0.035) * 0.85)
     # Kransen av laurbærblader langs brynet. To er brukket av.
     for i in range(10):
         s = -1 if i < 5 else 1; k = i % 5 if s > 0 else 4 - i
@@ -197,7 +205,7 @@ def arch(x, y, z, until, seed):
 SHAPES = { # felt, kasse, rute, trekanter, trekanter i den lette utgaven
     'koloss': (lambda x, y, z: colossus(x, y, z, False), [(-2, 2), (-1.6, 7.9), (-0.6, 2.2)], 0.034, 5200, 1500),
     'koloss-brukket': (lambda x, y, z: colossus(x, y, z, True), [(-2, 2), (-1.6, 7.9), (-0.6, 2.2)], 0.034, 5200, 1500),
-    'maske': (mask, [(-4.2, 4.2), (-0.1, 6.7), (-2.4, 1.5)], 0.05, 6000, 2000),
+    'maske': (mask, [(-4.2, 4.2), (-0.1, 6.7), (-2.4, 1.5)], 0.045, 6400, 2400),
     'bue-lang': (lambda x, y, z: arch(x, y, z, 11.6, 0.4), [(-1, 1), (-0.4, 7), (-1.4, 12.2)], 0.055, 1100, 420),
     'bue-midt': (lambda x, y, z: arch(x, y, z, 7.4, 2.2), [(-1, 1), (-0.4, 7), (-1.4, 8.4)], 0.055, 800, 300),
     'bue-stump': (lambda x, y, z: arch(x, y, z, 3.1, 4.1), [(-1, 1), (-0.4, 5), (-1.4, 3.2)], 0.05, 450, 180),

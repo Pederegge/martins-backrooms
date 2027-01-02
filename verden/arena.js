@@ -4,7 +4,7 @@ import { CELL, HEIGHT, SAND } from './bane.js';
 import { FIRE, STEADY } from './lys.js';
 import * as look from './flater.js';
 import { BAYS, TORCH, gallery } from './galleri.js';
-import { sandstone, sheltered } from './arenastein.js';
+import { Mason, Side, boulder, grain, sandstone, sheltered } from './arenastein.js';
 import { Crowd } from './publikum.js';
 import { Stands } from './tribunelyd.js';
 import { CRATER, Tracks } from './sand.js';
@@ -15,7 +15,7 @@ import { Illusion, clearing, crumbling } from './illusjon.js';
 import { roll } from './smaatt.js';
 import { Furniture } from './moebler.js';
 import { Doors } from './arenaporter.js';
-import { STATUES, monuments, plan } from './monumenter.js';
+import { FALLEN, STATUES, carve, monuments, plan } from './monumenter.js';
 
 const MIDDLE = 16.5 * CELL;
 const FLAT = 15;                 // fra midten til de rette sidene, i meter
@@ -265,27 +265,73 @@ export class Arena {
 
   // Kantsteinen rundt vannet, og stein som har rast ned langs muren. Alt er lavt nok til å gå over, eller ligger helt inntil veggen.
   masonry(list, push, at) {
-    const chunk_ = (seed, w, h, d) => {
-      const g = new THREE.BoxGeometry(w, h, d, 2, 1, 2), p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)], k = roll(seed + Math.round(x * 40) * 3.1 + Math.round(y * 40) * 7.7 + Math.round(z * 40) * 1.3);
-        const in_ = (Math.abs(x) > w * 0.4 && Math.abs(z) > d * 0.4 ? 0.8 : 1) * (y > 0 ? 0.9 : 1) + 0.09 * (k - 0.5);
-        p.setXYZ(i, x * in_, y + (y > 0 ? 0.3 * h * (k - 0.5) : 0), z * in_);
+    // Kanten av vannet i rette strekk. Steinene er mellom en halv og to meter lange. To mangler, og tre har sklidd ut i vannet.
+    const runs = new Map();
+    for (const [x, z, ix, iz] of this.shore) { const key = ix ? `x${x}${ix}` : `z${z}${iz}`; runs.set(key, [...runs.get(key) ?? [], [x, z, ix, iz]]); }
+    const SIZES = [0.5, 1.95, 0.85, 1.35, 2, 0.6, 1.3, 0.9], [LOST, SLID] = [[6, 34], [19, 26, 31]];
+    let n = 0;
+    for (const run of runs.values()) {
+      const [, , ix, iz] = run[0], along_ = run.map(([x, z]) => (ix ? z : x)).sort((a, b) => a - b), line = ix ? run[0][0] : run[0][1];
+      for (let i = 0; i < along_.length;) { // naboer hører sammen
+        let j = i; while (along_[j + 1] - along_[j] < CELL + 0.1) j++;
+        const [from, to] = [along_[i] - CELL / 2 - 0.16, along_[j] + CELL / 2 + 0.16];
+        for (let t = from; t < to - 0.25; n++) {
+          let long = Math.min(SIZES[n % SIZES.length] * (0.92 + 0.16 * roll(n * 3.3)), to - t); if (to - t - long < 0.45) long = to - t;
+          const mid = t + long / 2, slid = SLID.includes(n), s = roll(n * 7.1), deep = 0.5 + 0.24 * s;
+          t += long + 0.03 + 0.05 * s;
+          if (LOST.includes(n)) continue;
+          const out = slid ? 0.68 : -0.1 + 0.12 * (roll(n * 2.9) - 0.5), high = (slid ? 0.36 : 0.22) + 0.16 * s;
+          const [x, z] = ix ? [line + ix * out, mid] : [mid, line + iz * out], a = slid ? 0.34 * Math.sign(roll(n * 5.3) - 0.5) : 0.1 * (roll(n * 5.3) - 0.5);
+          push(list, boulder(n * 5 + 1, long, high, deep, 0.035), at(x, slid ? -0.1 : 0.02, z, [ix * Math.cos(a) - iz * Math.sin(a), ix * Math.sin(a) + iz * Math.cos(a)], slid ? 0.3 : 0.05 * (roll(n * 9.1) - 0.5)));
+        }
+        i = j + 1;
       }
-      g.computeVertexNormals();
-      return g;
-    };
-    for (const [n, [x, z, ix, iz]] of this.shore.entries()) for (let i = 0; i < 3; i++) {
-      const t = (i - 1) * 0.66 + 0.1 * (roll(n * 3 + i) - 0.5), s = roll(n * 7 + i * 2.3);
-      push(list, chunk_(n * 5 + i, 0.64 + 0.1 * s, 0.2, 0.4 + 0.12 * s), at(x + iz * t - ix * 0.1, 0.0 + 0.03 * s, z + ix * t - iz * 0.1, [ix + 0.16 * (s - 0.5), iz + 0.16 * (roll(n + i * 5) - 0.5)]));
     }
     const wall = along(-0.28);
     for (let i = 0; i < wall.length; i++) for (let k = 0; k < 2; k++) {
       const n = i * 2 + k + 0.7;
       if (roll(n * 1.9) > 0.42 || i % (STEPS + 1) === STEPS || Math.abs(i % (STEPS + 1) - STEPS / 2) < 1.6) continue; // dørene står midt på sidene
-      const s = 0.14 + 0.26 * roll(n * 3.3) ** 2, { x, z, inward } = wall[i];
-      push(list, chunk_(n * 11, s * 1.5, s, s * 1.2), at(x + inward[0] * 0.16 * roll(n * 5) + inward[1] * k * 0.42, s * 0.36, z + inward[1] * 0.16 * roll(n * 5) - inward[0] * k * 0.42, [roll(n) - 0.5, roll(n + 3) - 0.5], 0.5 * (roll(n * 7) - 0.5)));
+      const s = 0.16 + 0.26 * roll(n * 3.3) ** 2, { x, z, inward } = wall[i];
+      push(list, boulder(n * 11, s * 1.5, s, s * 1.2), at(x + inward[0] * 0.16 * roll(n * 5) + inward[1] * k * 0.42, s * 0.36, z + inward[1] * 0.16 * roll(n * 5) - inward[0] * k * 0.42, [roll(n) - 0.5, roll(n + 3) - 0.5], 0.5 * (roll(n * 7) - 0.5)));
     }
+  }
+
+  // Muren rundt sanden. Den flate som banen kom med, byttes ut med blokker, karmer og masken, i den samme samlingen.
+  wall(parts, set, stone) {
+    const part = parts.get(stone, 0, 0), { position: p, index } = part, kept = [];
+    const old = (i) => p[i * 3 + 1] > -0.01 && p[i * 3 + 1] < HEIGHT + 0.01 && Math.abs(toWall(p[i * 3], p[i * 3 + 2])) < 0.02;
+    for (let i = 0; i < index.length; i += 3) if (![0, 1, 2].every((j) => old(index[i + j]))) kept.push(index[i], index[i + 1], index[i + 2]);
+    part.index = kept;
+    const shape = { middle: MIDDLE, flat: FLAT, slant: SLANT }, mason = new Mason(parts, part, this.light);
+    const sides = this.sides = Array.from({ length: 8 }, (_, k) => new Side(k, shape)), GATE = 5;
+    for (const side of sides) {
+      const gates = this.doors?.gates(side.k, STATUES) ?? [];
+      const masked = STATUES && side.k === GATE;
+      // Bak fanene, masken og den falne buen er muren jevnere, så ingenting stikker gjennom. Under buen er det mørkt.
+      const calm = (a, y) => {
+        const corner = masked ? a + side.half : STATUES && side.k === GATE + 1 ? side.half - a : 99; // hvor langt det er til hjørnet der buen ligger
+        if (corner < 3.2) return Math.hypot(corner, y - FALLEN.top + FALLEN.round) < FALLEN.round ? 2.6 : 1;
+        return Math.abs(Math.abs(a) - 0.46 * side.half) < 0.6 || masked && Math.abs(a) < 2.9 ? 1 : 0;
+      };
+      mason.wall(side, masked && !gates.length ? [{ half: 1.5, high: 2.6, wide: 0.9 }] : gates, calm);
+      for (const gate of gates) if (gate.frame) mason.frame(side, gate, gate.frame);
+      if (masked && !gates.length) for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) { // i Boss rush er det ingen dør, og munnen er murt igjen
+        if (!row && !i) for (const x of [-1.7, 0]) mason.face(side, [[x, -0.1, -0.25], [x + 1.7, -0.1, -0.25], [x + 1.7, HEIGHT, -0.25], [x, HEIGHT, -0.25]], 0.25);
+        const [a, b] = [i, i + 1].map((c) => Math.max(-1.66, Math.min(1.66, (c - 2 + (row % 2 ? 0.5 : 0)) * 0.9)));
+        if (b - a > 0.1) mason.block(side, [[a, row * 0.9 - (row ? 0 : 0.1)], [b, row * 0.9 - (row ? 0 : 0.1)], [b, row * 0.9 + 0.9], [a, row * 0.9 + 0.9]], -0.1 - 0.05 * ((i * 7 + row * 3) % 3), { foot: -0.24, tone: 0.7 });
+      }
+    }
+    if (STATUES) carve(mason, set.monuments, sides[GATE], sides[GATE + 1], PANS.map((b) => ({ ...b, y: b.y + 1.1, power: 26, reach: 17 })));
+    if (!this.doors) return;
+    const spare = new parts.constructor(this.light, parts.block), fill = new Mason(spare, spare.get(stone, 0, 0), this.light);
+    this.doors.plug((k, half, high) => {
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+        const [a, b] = [i, i + 1].map((c) => (c / 2 - 1) * half), [low, top] = [j, j + 1].map((c) => c / 4 * high);
+        fill.face(sides[k], [[a, low, 0], [b, low, 0], [b, top, 0], [a, top, 0]]);
+      }
+    });
+    this.doors.filled = spare.meshes(set)[0];
+    this.doors.filled.visible = false;
   }
 
   build(parts, set, flames) {
@@ -316,6 +362,9 @@ export class Arena {
     sheet(stone, BACK, BACK, TOP - RISE, WALL, [1, 0], 0, WALL - TOP + RISE, 0.6, 0.55);
     sheet(stone, BACK, BACK + 1.2, WALL, WALL, [0, 1], 0, 1.2);
     sheet(stone, BACK + 0.05, BACK + 0.05, HEIGHT - 0.1, WALL, [-1, 0], 0, WALL - HEIGHT, 0.25, 0.5); // og utsiden, som du ser fra rommet du kommer fra
+
+    this.wall(parts, set, stone);
+    set[stone].uniforms.uRelief.value = 0.75; // blokkene har ekte kanter nå, så kornene i steinen trenger ikke være så dype
 
     const meshes = [];
     const push = (list, geometry, matrix) => { geometry.applyMatrix4(matrix); list.push(geometry); };
@@ -352,9 +401,9 @@ export class Arena {
         const [fx, fz] = [0, 1].map((c) => p[c] + (q[c] - p[c]) * ((k + 1) / BAYS));
         fires.push({ place: [fx + inward[0] * TORCH.out, TOP + TORCH.up + 0.22, fz + inward[1] * TORCH.out, roll(fx)], size: [0.55, 0.85] });
       }
-      // Lange faner ned langs veggen rundt sanden.
-      const [f, g] = [ring(-0.12)[i], ring(-0.12)[(i + 1) % 8]];
-      for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2.3, 4, 9), at(f[0] + (g[0] - f[0]) * t, 1.95, f[1] + (g[1] - f[1]) * t, inward));
+      // Lange faner ned langs veggen rundt sanden. De henger under gesimsen.
+      const [f, g] = [ring(-0.13)[i], ring(-0.13)[(i + 1) % 8]];
+      for (const t of [0.27, 0.73]) push(cloth, new THREE.PlaneGeometry(1, 2, 4, 9), at(f[0] + (g[0] - f[0]) * t, 1.45, f[1] + (g[1] - f[1]) * t, inward));
     }
     const cloths = look.join(cloth);
     this.fires = fires; // de tegnes sammen med ilden i skålene, se kindle
@@ -376,16 +425,16 @@ export class Arena {
       const tall = b.y - 0.35, drums = Math.max(2, Math.round((tall - 0.62) / 0.95)), each = (tall - 0.62) / drums;
       for (let i = 0; i < drums; i++) {
         const [r0, r1] = [0.325 - 0.055 * i / drums, 0.325 - 0.055 * (i + 1) / drums], n = b.x * 3 + b.z + i;
-        push(pillars, new THREE.LatheGeometry([[r0 - 0.025, 0], [r0, 0.03], [r1, each - 0.03], [r1 - 0.025, each]].map((q) => new THREE.Vector2(...q)), 8), at(b.x + 0.022 * (roll(n) - 0.5), 0.34 + i * each, b.z + 0.022 * (roll(n + 9) - 0.5), [roll(n + 4) - 0.5, roll(n + 6) - 0.5]));
+        push(pillars, grain(new THREE.LatheGeometry([[r0 - 0.025, 0], [r0, 0.03], [r1, each - 0.03], [r1 - 0.025, each]].map((q) => new THREE.Vector2(...q)), 8), i + Math.floor(roll(n) * 4), 2), at(b.x + 0.022 * (roll(n) - 0.5), 0.34 + i * each, b.z + 0.022 * (roll(n + 9) - 0.5), [roll(n + 4) - 0.5, roll(n + 6) - 0.5]));
       }
-      push(pillars, new THREE.BoxGeometry(0.9, 0.16, 0.9), at(b.x, 0.08, b.z, inward));
-      push(pillars, new THREE.LatheGeometry([[0.44, 0.15], [0.45, 0.2], [0.42, 0.25], [0.36, 0.27], [0.38, 0.31], [0.32, 0.35]].map((q) => new THREE.Vector2(...q)), 9), at(b.x, 0, b.z, inward));
-      push(pillars, new THREE.LatheGeometry([[0.26, 0], [0.31, 0.04], [0.28, 0.08], [0.38, 0.19], [0.44, 0.2], [0.44, 0.29], [0.2, 0.3]].map((q) => new THREE.Vector2(...q)), 9), at(b.x, tall - 0.29, b.z, inward));
+      push(pillars, boulder(b.x * 7 + b.z, 0.94, 0.17, 0.94, 0.02), at(b.x, 0.08, b.z, inward));
+      push(pillars, grain(new THREE.LatheGeometry([[0.44, 0.15], [0.45, 0.2], [0.42, 0.25], [0.36, 0.27], [0.38, 0.31], [0.32, 0.35]].map((q) => new THREE.Vector2(...q)), 9), 1, 2.6), at(b.x, 0, b.z, inward));
+      push(pillars, grain(new THREE.LatheGeometry([[0.26, 0], [0.31, 0.04], [0.28, 0.08], [0.38, 0.19], [0.44, 0.2], [0.44, 0.29], [0.2, 0.3]].map((q) => new THREE.Vector2(...q)), 9), 1, 2.6), at(b.x, tall - 0.29, b.z, inward));
       push(irons, new THREE.CylinderGeometry(0.5, 0.2, 0.35, 10), at(b.x, b.y - 0.18, b.z, inward));
       flames.push({ place: [b.x, b.y + 0.55, b.z, roll(b.x)], size: [1.35, 1.7] });
     }
     const stones = pillars.reduce((n, g) => n + g.attributes.position.count, 0);
-    meshes.push(new THREE.Mesh(sheltered(look.join([...pillars, ...irons]), stones), sandstone()));
+    meshes.push(new THREE.Mesh(sheltered(look.join([...pillars, ...irons]), stones), sandstone(set[stone].uniforms.uMap.value)));
 
     // Steinen sverdet står i, midt i vannet.
     const rock = new THREE.DodecahedronGeometry(0.62, 1);
@@ -436,22 +485,22 @@ export class Arena {
     meshes.push(arcade);
     this.people.material.uniforms.uBreak = this.illusion.uBreak;
     const giants = STATUES && monuments(set.monuments, plan({
-      sides: SLANTS, top: TOP, wall: WALL, slant: SLANT, back: BACK, gated: Boolean(this.doors),
+      sides: SLANTS, top: TOP, wall: WALL, slant: SLANT, back: BACK,
       corners: ring(BACK + 0.45).map(([x, z]) => { const far = Math.hypot(MIDDLE - x, MIDDLE - z); return { x, z, inward: [(MIDDLE - x) / far, (MIDDLE - z) / far] }; }),
     }), {
       pans: PANS.map((b) => ({ ...b, y: b.y + 1.1, power: 26, reach: 17 })), bowls: this.bowls.map((b) => ({ ...b, y: b.y + 0.6, power: 12, reach: 14 })),
-      lamps: this.spotlights.lamps, stone: set[stone].uniforms.uMap.value, uBreak: this.illusion.uBreak, light: this.light,
+      lamps: this.spotlights.lamps, stone: set[stone].uniforms.uMap.value, uBreak: this.illusion.uBreak, light: this.light, middle: MIDDLE,
     });
     if (giants) { this.illusion.fallers.push(giants); meshes.push(giants); }
-    meshes.push(this.illusion.group, this.spotlights.group, ...(this.doors?.meshes ?? []));
+    meshes.push(this.illusion.group, this.spotlights.group, ...(this.doors ? [...this.doors.meshes, this.doors.filled] : []));
     return meshes;
   }
 
   // walls er flatene av stein. De byttes med noen som kan løse seg opp.
   // floors er sanden, og tiles er bildet av gulvet som egentlig er der.
   prepare(walls, material, floors, sand, tiles) {
-    for (const m of walls) m.renderOrder = -2; // før hullene til dørene, se arenaporter.js
     const falling = crumbling(material, this.illusion.uBreak);
+    if (this.doors) this.doors.filled.material = falling; // muren i døråpningene synes først når den ryker
     const clean = clearing(sand, tiles, this.illusion.uSand, this.illusion.spot);
     this.illusion.swap = (torn, bare) => {
       for (const m of walls) m.material = torn ? falling : material;

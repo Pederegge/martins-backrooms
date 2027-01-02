@@ -550,7 +550,7 @@ export function surface(map, { trim = null, dirt = 1, bright = 1, lit = 0, outdo
             float calm_ = 1.0 - smoothstep(0.05, 0.5, abs(here));
             float rake = cos(from * 17.0 + (stain.g - 0.5) * 16.0 + 2.0 * dirt);
             float blown = cos(dot(vWorld.xz, vec2(9.0, 5.0)) + (stain.b - 0.5) * 30.0);
-            tilt += calm_ * (mid / from * rake * 0.4 * (vWorld.y < -0.05 ? 0.35 : 1.0) * smoothstep(0.3, 0.5, stain.b) + vec2(0.87, 0.48) * blown * 0.26);
+            tilt += calm_ * (mid / from * rake * 0.2 * (vWorld.y < -0.05 ? 0.35 : 1.0) * smoothstep(0.3, 0.5, stain.b) + vec2(0.87, 0.48) * blown * 0.13);
             tilt *= clearly;
           }
           float soaked = smoothstep(0.02, 0.75, vPool + 0.5 * (stain.g - 0.5)) * step(-0.05, vWorld.y); // sanden er våt og mørk rundt vannet
