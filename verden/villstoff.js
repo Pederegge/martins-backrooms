@@ -47,7 +47,7 @@ export function soil({ grass, litter, sand }) {
         vec2 cell_ = floor(p * 8.0), luck = fract(sin(vec2(dot(cell_, vec2(127.1, 311.7)), dot(cell_, vec2(269.5, 183.3)))) * 437.585);
         vec2 off_ = (fract(p * 8.0) - 0.3 - 0.4 * luck) * vec2(1.0, 0.75 + 0.6 * luck.x);
         float wide_ = 0.08 + 0.2 * fract(luck.y * 7.3), stone_ = step(0.66, fract(luck.x * 5.7)) * close * smoothstep(wide_, wide_ * 0.75, length(off_)); // små steiner i jorda
-        vec3 lumpy = vec3(h0 - hx, 0.0, h0 - hz) * 2.6 + vec3(off_.x, 0.0, off_.y) / wide_ * 0.75 * stone_;
+        vec3 lumpy = vec3(h0 - hx, 0.0, h0 - hz) * 1.2 + vec3(off_.x, 0.0, off_.y) / wide_ * 0.75 * stone_;
         trod *= mix(1.0, 0.62 + 0.75 * h0, uRich);
         trod = mix(trod, vec3(0.27, 0.225, 0.175) * (0.6 + 0.8 * luck.y), stone_ * 0.85 * uRich);
         trod *= 1.0 - 0.4 * uRich * smoothstep(0.95, 0.4, worn);` : ''}
