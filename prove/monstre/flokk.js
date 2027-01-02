@@ -7,6 +7,7 @@ import { LATE, weaponOf } from './duell.js';
 import { slower } from './lemmer.js';
 import { Rocks } from './stein.js';
 import { Berth } from './fri.js';
+import { pauseOf, warningOf } from './rasende.js';
 import { rules } from '../verden/nivaa.js';
 import { clamp, wrap } from '../verden/smaatt.js';
 
@@ -216,7 +217,7 @@ export class Crowd {
     this.stop(m);
     m.rest = Math.max(m.rest ?? 0, rest);
     this.active = this.active.filter((o) => o !== m);
-    this.pause = Math.max(this.pause, BREAK * this.pace.pause * rules().pause);
+    this.pause = Math.max(this.pause, BREAK * this.pace.pause * rules().pause * pauseOf(m));
   }
 
   slam(at, far, speed) {
@@ -340,7 +341,7 @@ export class Crowd {
       if (!how || far > how.from * m.kind.size || hunter.bane.wallsBetween(hunter.x, hunter.z, player.x, player.z)) return false;
       // Et kast trenger fri bane.
       if ((how.dash || how.charge) && far > 1 && !hunter.clear(hunter.x + (player.x - hunter.x) * 0.7, hunter.z + (player.z - hunter.z) * 0.7)) return false;
-      m.attack = new Attack(m, (this.pace.windup ?? 1) * rules().warning * (this.eased ?? 1) * slower(m));
+      m.attack = new Attack(m, warningOf(m, this.pace.windup ?? 1) * rules().warning * (this.eased ?? 1) * slower(m));
       this.chosen(m);
       hunter.held = true;
       m.voice.tells(how.tell);
@@ -350,7 +351,7 @@ export class Crowd {
     const what = attack.update(delta, player, this);
     if (what) {
       const dizzy = hunter.stun > 0; // parert, eller rett i veggen
-      this.leave(m, attack.how.heave ? 0.4 : MISS * (this.pace.miss ?? 1));
+      this.leave(m, attack.how.heave ? 0.4 : MISS * (this.pace.miss ?? 1) * pauseOf(m));
       if (what === 'ferdig' && attack.how.heavy && !attack.how.heave && !dizzy) m.expose(LATE); // det tunge slaget bommet, og nå er det din tur
     }
     return what === 'treff';

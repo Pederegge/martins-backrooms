@@ -41,7 +41,7 @@ export class Spotlights {
           if (position.y > 5.0) { // stripa er sterkest når lyset peker mot deg
             vec3 lamp = place[3].xyz;
             vN = vec3(streakSeen(lamp) * mix(0.45, 1.0, smoothstep(0.3, 0.95, dot(normalize(cameraPosition - lamp), -normalize(place[1].xyz)))));
-            p.xyz = streak(lamp, position.xz, vec2(0.6, 0.022));
+            p.xyz = streak(lamp, position.xz, vec2(0.19, 0.014));
             p.xyz = cameraPosition + (p.xyz - cameraPosition) * 0.6; // den går foran publikum og muren, men ikke foran det som er nær deg
           }
           gl_Position = projectionMatrix * viewMatrix * p;
@@ -58,8 +58,9 @@ export class Spotlights {
           vec3 to = cameraPosition - vAt; float far = length(to);
           float edge = abs(dot(normalize(vN), to / max(far, 1e-3))); // myk i kanten
           // Støv og røyk fra ildfatene driver gjennom lyset.
+          float light_;
           float dust = texture2D(uNoise, vAt.xz * 0.07 + vec2(uTime * 0.008, vAt.y * 0.09 - uTime * 0.012)).b;
-          float light = edge * edge * edge * mix(1.5, 0.3, smoothstep(0.0, 0.8, vDown)) * smoothstep(1.0, 0.7, vDown) * (0.4 + 1.2 * smoothstep(0.3, 0.7, dust)) * smoothstep(0.8, 4.0, far);
+          light_ = edge * edge; float light = light_ * light_ * mix(0.85, 0.4, smoothstep(3.0, 6.5, vAt.y)) * mix(1.5, 0.3, smoothstep(0.0, 0.8, vDown)) * smoothstep(1.0, 0.7, vDown) * (0.4 + 1.2 * smoothstep(0.3, 0.7, dust)) * smoothstep(0.8, 4.0, far);
           if (vDown < 0.0) light = 40.0; // linsa
           gl_FragColor = vec4(vec3(${COLD.map((c) => c.toFixed(2))}) * light * uMuch * 0.075, 1.0);
           #include <colorspace_fragment>

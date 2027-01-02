@@ -810,7 +810,7 @@ export class Quest {
     const material = new THREE.MeshBasicMaterial({ map: this.screen, transparent: true, depthTest: false, depthWrite: false });
     this.panel = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.0894), material);
     this.panel.renderOrder = 900;
-    this.panel.add(piece('teknikk', 'klokke', { colour: ON, glow: 1, light: [0.42, 0.46, 0.45], fade: 0, renderer: this.game.renderer }));
+    this.panel.add(this.casing = piece('teknikk', 'klokke', { colour: ON, glow: 1, light: [0.42, 0.46, 0.45], fade: 0, renderer: this.game.renderer }));
   }
 
   refresh() {
@@ -874,6 +874,7 @@ export class Quest {
       panel.position.copy(grip.position);
       panel.position.y += 0.09;
       panel.lookAt(game.head);
+      for (const print of this.casing.children) print.visible = panel.position.distanceTo(game.head) < 0.6; // trykket er for smått til å se med armen nede
     } else {
       // Øverst til venstre, så den ikke ligger over våpenet du holder.
       const high = Math.tan(THREE.MathUtils.degToRad(game.camera.fov / 2)) * 0.5;

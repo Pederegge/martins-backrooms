@@ -5,6 +5,9 @@ import { CELL, LAMP_COLOURS } from './bane.js';
 import { standing } from './portaler.js';
 import { addSecrets } from './skjult.js';
 import { Terrain, bumps } from './terreng.js';
+import { facade } from './bymur.js';
+import { parted } from './naert.js';
+import { RICH } from './svake.js';
 import { shared } from './flater.js';
 import { loadMaterials } from './verden.js';
 import * as ruinlys from './ruinlys.js';
@@ -382,6 +385,14 @@ export async function build(bane, renderer) {
   for (let z = 1; z < 9; z++) for (let x = 33; x < 38; x++) low[z * WIDE + x] = Math.max(low[z * WIDE + x], 1.9);
   const shore = new Roads(low, WIDE, LONG, 1, WALL.z1 + 4);
   await rest();
+  if (RICH) { // etter at veiene til titanen er regnet ut, for den skal gå der den alltid har gått
+    const [half, mid] = [1.7, (WALL.z0 + WALL.z1) / 2], [west, east, south] = [-1.9 + half, WIDE + 1.9 - half, LONG + 1.9 - half];
+    const next = (x, z) => HOUSES.reduce((h, [x0, z0, x1, z1, floors, { high = 3.3, low = 0 } = {}]) => (floors && x > x0 - 1.2 && x < x1 + 1.2 && z > z0 - 0.8 && z < z1 + 0.8 ? Math.max(h, low + floors * high) : h), 0);
+    const gates = [[-2, GATE.x0 - 1.2 + 2, 3], [GATE.x1 + 1.2, WIDE + 2 - GATE.x1 - 1.2, 0]].flatMap(([from, long, bare]) => [1, -1].map((s) => ({ a: [from, mid + s * half], along: [1, 0], out: [0, s], long, n: Math.round(long / 8), plain: [bare], shady: s > 0 })));
+    const sides = [[west, 1], [east, -1]].map(([x, s]) => ({ a: [x, mid + 2], along: [0, 1], out: [s, 0], long: LONG + 1.9 - mid - 2, n: 15 }));
+    facade({ low: piles[0].trim = new Pile(), high: piles[0].ledge = new Pile(), iron: piles[0].bars = new Pile() }, [...gates, ...sides, { a: [-2, south], along: [1, 0], out: [0, -1], long: WIDE + 4, n: 8 }], next);
+    Object.assign(mats, { trim: mats.concrete, ledge: mats.concrete, bars: mats.iron });
+  }
   const offing = new Pile(); // for seg selv, så byen bak muren slipper å tegne det
   whale(offing);
   stacks(offing);
@@ -389,8 +400,10 @@ export async function build(bane, renderer) {
   group.add(out);
   // Smått som ligger langt unna, forsvinner i tåka uansett. Da slipper brillene å tegne det.
   const small = [];
+  // Deles formene i ruter, teller avstanden til hver rute for seg.
   const nearby = (m, c, reach) => { group.add(m); small.push({ m, z0: c * 31, z1: c < 4 ? c * 31 + 31 : LONG, reach }); };
-  for (const [c, p] of piles.entries()) for (const [kind, pile] of Object.entries(p)) if (!pile.empty) nearby(pile.mesh(mats[kind]), c, { iron: 48, cards: 48, edge: 48 }[kind] ?? 999);
+  const split = (m, reach) => { for (const part of parted(m, 11)) { part.geometry.computeBoundingBox(); const { min, max } = part.geometry.boundingBox; group.add(part); small.push({ m: part, z0: min.z, z1: max.z, reach }); } };
+  for (const [c, p] of piles.entries()) for (const [kind, pile] of Object.entries(p)) if (!pile.empty) { const reach = { iron: 48, cards: 48, edge: 48, trim: 62, bars: 34, ledge: 98 }[kind] ?? 999; if (RICH) split(pile.mesh(mats[kind]), reach); else nearby(pile.mesh(mats[kind]), c, reach); }
   group.add(sand.mesh(mats.sand), rooms(inside, puss));
   // Det folk etterlot, med bål og lykter der det er trygt.
   const things = new Things((await props).shapes, { piece: 32, near: 12, gone: 60 });
