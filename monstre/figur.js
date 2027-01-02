@@ -449,6 +449,7 @@ export class Figure {
     if (!this.now) { this.raw.length = 0; this.blend = null; this.mixer.update(delta); return; }
     if (!delta && this.raw.length && !this.fresh) return; // tiden står stille, og da står figuren også stille
     this.fresh = false;
+    this.legs?.lead(this.now, this.name);
     for (const { bone, turn, home } of this.raw) { bone.quaternion.copy(turn); bone.position.copy(home); }
     this.mixer.update(delta);
     if (!this.raw.length) for (const bone of Object.values(this.bones)) if (this.led.has(bone.name)) this.raw.push({ bone, turn: new THREE.Quaternion(), seen: new THREE.Quaternion(), home: new THREE.Vector3(), at: new THREE.Vector3() });
@@ -461,6 +462,7 @@ export class Figure {
       for (const { bone, turn, at } of blend.from) { bone.quaternion.slerp(turn, left); bone.position.lerp(at, left); }
       if (t >= 1) this.blend = null;
     }
+    this.legs?.apply(delta, this.name); // egne bein under bevegelsen, se bein.js
     for (const { bone, seen, at } of this.raw) { seen.copy(bone.quaternion); at.copy(bone.position); }
   }
 

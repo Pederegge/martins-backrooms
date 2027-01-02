@@ -19,6 +19,7 @@ const STRETCH = 1.25;    // så mye lengre enn vanlig kan armen bli i slaget
 // Treffer enten i en vifte (arc, radianer til hver side) eller i en rett stripe (wide, meter til hver side).
 // dash er et kast framover, der hele kroppen treffer. ring er en bølge langs bakken.
 // arms er hendene som slår, i tur og orden, og how de kommer: på skrå (klo), rett mot deg (stikk) eller ovenfra (ned).
+// walks er hvor nær den går mens den løfter våpenet, og hvor fort.
 // heavy er de tunge slagene, som kan gjøres ustoppelige med pace.steady.
 // Bossene har flere, se bosser.js. near er hvor langt unna du må være for at det skal lønne seg.
 // leap er et hopp som lander der du sto. whirl er å snurre rundt mens det slår. again er hvor mange ganger det stormer på nytt.
@@ -34,7 +35,7 @@ export const ATTACKS = {
   stor: { clip: 'Klor', arms: ['R', 'L'], way: 'klo', hits: [31, 43], end: 64, wind: 1.35, from: 1.3, reach: 1.45, arc: 0.85, step: 0.35, heavy: true, tell: 'sug' },
   sag: { clip: 'Sveip', arms: ['L'], way: 'klo', hits: [36], end: 64, wind: 1.45, from: 1.45, reach: 1.7, arc: 1.3, heavy: true, tell: 'sag' },
   kriger: { clip: 'Stikk', arms: ['R'], way: 'spyd', hits: [30], end: 56, wind: 1.3, from: 1.4, reach: 2.0, wide: 0.38, heavy: true, tell: 'sug' },
-  vakt: { clip: 'Angrep', hits: [16], end: 24, wind: 1.3, from: 1.4, reach: 1.9, wide: 0.38, heavy: true, tell: 'sug' },
+  vakt: { clip: 'Angrep', hits: [16], end: 24, wind: 1.3, from: 2.1, walks: { near: 1.35, speed: 1 }, reach: 1.9, wide: 0.38, heavy: true, tell: 'sug' },
   vaktstorm: { clip: 'Løp', hits: [36], end: 40, wind: 1.35, near: 1.2, from: 3.2, charge: { far: 4.2, speed: 4.2 }, wide: 0.4, heavy: true, tell: 'negler' }, // stormer med spydet foran seg
   hornet: { clip: 'Stang', hits: [36], end: 40, wind: 1.6, from: 3.6, charge: { far: 5.5, speed: 5 }, wide: 0.55, heavy: true, tell: 'negler' },
   boddel: { clip: 'Angrep', hits: [22], end: 40, wind: 1.7, from: 1.1, reach: 1.25, arc: 0.8, heavy: true, tell: 'uhyre' },
@@ -300,6 +301,7 @@ export class Attack {
       // Følger etter deg med blikket, men ikke fortere enn at du rekker å løpe rundt det.
       const turn = wrap(Math.atan2(player.x - hunter.x, player.z - hunter.z) - hunter.turn);
       hunter.turn += Math.max(-3 * delta, Math.min(3 * delta, turn));
+      if (how.walks) this.close(delta, player);
       if (how.weave) this.slide(Math.cos(hunter.turn) * how.weave * Math.cos(this.time * 9) * delta * 4, -Math.sin(hunter.turn) * how.weave * Math.cos(this.time * 9) * delta * 4);
       if (left <= LOCK) { this.locked = true; this.lockedAt = { x: hunter.x, z: hunter.z }; }
     }
@@ -360,6 +362,16 @@ export class Attack {
   ahead(far) {
     const { x, z, turn } = this.m.hunter;
     return { x: x + Math.sin(turn) * far, z: z + Math.cos(turn) * far };
+  }
+
+  // Går mot deg mens den løfter våpenet, til den er så nær som den pleide å være før den begynte.
+  close(delta, player) {
+    const { hunter } = this.m;
+    const [dx, dz] = [player.x - hunter.x, player.z - hunter.z];
+    const away = Math.hypot(dx, dz);
+    const { near, speed } = this.how.walks;
+    const go = Math.min(speed * this.size * delta, away - near * this.size);
+    if (go > 0) this.slide((dx / away) * go, (dz / away) * go);
   }
 
   // Flytter seg dit hvis det er plass. Svarer nei når det står en vegg der.

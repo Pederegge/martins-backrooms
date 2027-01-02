@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { beast } from './dotter.js';
 import { Figure } from './figur.js';
+import { Legs } from './bein.js';
+import { wrap } from '../verden/smaatt.js';
 import { CHOICES, Hunter } from './jeger.js';
 import { Shield } from './skjold.js';
 import { Voice } from './stemme.js';
@@ -51,7 +53,7 @@ export const KINDS = {
   // wet er hvor blank huden er, og dried hvor tørt og mørkt blodet på den er, der 1 er som de andre.
   sagmann: { hold: [0.36, 0.36, 0.45], health: 2, size: 1.04, pitch: 0.95, upright: true, chains: true, wet: 0.2, dried: 0.3, tricks: ['sagmann', 'sagmann', 'saghugg'], choices: { walk: 1.3, chase: 2.6, sight: 20, hearing: 8, reach: 1.1 } },
   // Vakten med spyd, den samme som går på øya og holder Bo i arenaen. Den går på to bein og har egne bevegelser.
-  vakt: { health: 2, moves: ['vakt', 'vaktstorm'], size: 1, pitch: 0.85, upright: true, wet: 0.12, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.4, chase: 1.8, sight: 20, reach: 1.0 } },
+  vakt: { health: 2, legs: true, moves: ['vakt', 'vaktstorm'], size: 1, pitch: 0.85, upright: true, wet: 0.12, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.4, chase: 1.8, sight: 20, reach: 1.0 } },
   // Skytterne i arenaen, se skyttere.js. De holder avstand og er svake når du kommer bort til dem.
   bueskytter: { health: 1, figure: 'skjelett', size: 1.04, pitch: 1.35, upright: true, throws: 'bue', wet: 0, glow: { Glød: [0.9, 2.2, 3.6] }, stride: { Gå: 0.9, Løp: 2.1 }, choices: { walk: 1.5, chase: 1.9, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
   pistolvakt: { health: 2, figure: 'vakt', size: 1.06, pitch: 1.0, upright: true, throws: 'plasma', wet: 0.12, stride: { Gå: 0.8, Løp: 2.0 }, choices: { walk: 1.3, chase: 1.6, sight: 26, memory: 30, stamina: 90, reach: 0.6 } },
@@ -85,6 +87,8 @@ const SMALL = { Pupiller: 14, Tenner: 22 }; // og så langt ser du det minste p�
 const turn = new THREE.Quaternion();
 const axis = new THREE.Vector3();
 const face = new THREE.Quaternion();
+
+const TURNS = 7; // så fort den med egne bein snur kroppen, i radianer i sekundet
 
 export class Monster {
   // files er figurene det kan bli til, ett slag i hver.
@@ -136,6 +140,7 @@ export class Monster {
       if (name === 'kriger') figure.carry(common.scene.getObjectByName('Spyd'));
     }
     figure.uniforms.uTorch.value = TORCH;
+    if (KINDS[name]?.legs) figure.legs = new Legs(figure);
     // De som ikke vises, trenger ikke regnes ut.
     const { updateMatrixWorld } = figure.root;
     figure.root.updateMatrixWorld = function (force) { if (this.visible) updateMatrixWorld.call(this, force); };
@@ -162,6 +167,7 @@ export class Monster {
     // Bamsen kommer snill, og råtner mens du ser på.
     if (this.kind.rots && this.figure.rot) { this.figure.rot.set(0); this.figure.rot.turn(this.kind.rots); }
     this.weight.reset();
+    this.figure.legs?.reset();
     this.heal();
     this.harden(this.danger);
     this.shape();
@@ -475,6 +481,16 @@ export class Monster {
     slip.z += z - hunter.z;
   }
 
+  // Den som har egne bein, snur kroppen med små skritt. Den bestemmer seg like fort som før, men du ser den ikke bytte retning i ett bilde.
+  facing() {
+    const { turn: to } = this.hunter;
+    const gone = this.time - (this.turnedAt ?? -9);
+    this.turnedAt = this.time;
+    const off = wrap(to - (this.faced ?? to));
+    this.faced = !this.figure.legs || gone < 0 || gone > 0.5 || this.tip !== null ? to : to - off + Math.max(-TURNS * gone, Math.min(TURNS * gone, off));
+    return this.faced;
+  }
+
   show() {
     const { hunter, root } = this;
     this.keepOut();
@@ -482,7 +498,7 @@ export class Monster {
     const high = this.high - (this.kind.droop ?? 0) * this.lean - DEEP * (entry ? 0 : this.sunk) * (this.kind.own ? Math.max(1, this.kind.size) : 1);
     root.position.set(hunter.x + this.slip.x + this.room.x, hunter.y + high, hunter.z + this.slip.z + this.room.z);
     if (entry) { root.position.x += entry.out.x * entry.left; root.position.z += entry.out.z * entry.left; } else hunter.bane.fence?.(root.position, this.girth);
-    root.rotation.set(0, hunter.turn, 0);
+    root.rotation.set(0, this.facing(), 0);
     this.ground();
     if (this.tip !== null && !this.limp && !this.kind.kneels) {
       // Faller fortere og fortere, og gir seg litt når det treffer bakken.
@@ -681,6 +697,8 @@ export class Monster {
     // Det som ble bøyd sist, rettes ut først. Ellers bøyes det mer for hvert bilde når bevegelsen står stille.
     for (const [bone, was] of this.bent) bone.quaternion.copy(was);
     this.bent.length = 0;
+    if (this.tip !== null) this.figure.legs?.reset(); // den går ikke mens den faller
+    else this.figure.legs?.step(delta, this.root.position.x, this.root.position.z, this.root.rotation.y, this.kind.size);
     this.figure.update(delta, eye);
     if (this.stretched) { for (const side of 'LR') this.figure.bones[`Overarm${side}`]?.scale.setScalar(1); this.stretched = false; for (const o of this.figure.meshes) if (o.userData.home) o.position.copy(o.userData.home); }
     this.slump(delta);

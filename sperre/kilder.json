@@ -393,6 +393,15 @@
     }
   },
   {
+    "navn": "Stegene til vakten med spyd",
+    "kilde": "Mesh2Motion, https://github.com/Mesh2Motion/mesh2motion-app (rifle-walk, polearm-run, walk-backwards, strafe-left), gjort om med verden/verktoy/vaktbein.cjs",
+    "lisens": "CC0",
+    "bevis": "https://github.com/Mesh2Motion/mesh2motion-app/blob/main/LICENSE-CC0.MD, sett 2.1.2027",
+    "filer": {
+      "monstre/figurer": "vaktbein-1.bin"
+    }
+  },
+  {
     "navn": "Nattlydene på gressbanen",
     "kilde": "Freesound 864872 (ugle), 500646 (ulv) og 634005 (rev), klippet",
     "lisens": "CC0",
