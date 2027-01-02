@@ -151,6 +151,7 @@ export class Game {
     this.container = container;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.xr.enabled = true;
+    this.renderer.xr.multiview = new URLSearchParams(location.search).has('multiview'); // begge øynene i ett tegnekall, der nettleseren kan det
     this.renderer.xr.setReferenceSpaceType('local-floor');
     this.around = new Reflections(this.renderer); // det metallet speiler
     follow(this.renderer); // støv og gnister er like store uansett skarphet
