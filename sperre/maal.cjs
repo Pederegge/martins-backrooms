@@ -63,7 +63,7 @@ const leave = async (s) => {
       }
       // Filer hentes i ekte tid, men spillet går fort. Derfor får hentingen tid før klokka går videre.
       for (let k = 0; k < 4; k++) { await s.page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {}); await s.run(k ? 1.5 : 0.5); await rest(120); }
-      await s.run(40, { until: '!game.trip' }); // filmene på vei inn
+      await s.run(40, { until: '!game.trip' }); await s.run(1); // filmene på vei inn, og så tones bildet inn
       const seen = await measure(s, name);
       // Den store jungelen er tyngre inne i landsbyen og ved tempelet enn der du starter.
       if (plain(title).endsWith('the-big-jungle')) for (const [spot, x, z] of [['village', 33, 72], ['temple', 36, 103]]) {
