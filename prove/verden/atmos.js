@@ -7,27 +7,30 @@ import { within as between } from './smaatt.js';
 // level er hvor høyt teppet ligger, wait er sekunder mellom hendelsene, og far er tallene avstanden deres trekkes fra, i meter.
 const PLACES = {
   bygg: { bed: 'atmos-bygg', level: 0.45, wait: [11, 26], far: [9, 17], events: ['tungeskritt', 'kjetting', 'skriklangt', 'metall', 'knirk', 'banking'] },
-  skip: { bed: 'sted-skip', level: 0.75, wait: [9, 21], far: [8, 16], events: ['skip-luft', 'skip-skrog', 'skip-luft', 'hvisking', 'skip-luke', 'skip-skrog', 'kjetting'] },
-  gang: { bed: 'sted-gang', level: 0.65, wait: [9, 22], far: [6, 15], events: ['gang-ror', 'gang-dor', 'gang-ror', 'tungeskritt', 'gang-drar', 'gang-ror', 'banking', 'skriklangt'] }, // Endless halls
-  ute: { bed: 'atmos-ute', level: 0.65, wait: [7, 15], far: [12, 22], events: ['natt-ugle', 'skriklangt', 'natt-ugle', 'tungeskritt', 'natt-rev', 'natt-ugle', 'knirk', 'natt-ulv', 'hvisking'] },
-  hav: { bed: 'sted-dyp', level: 0.9, wait: [10, 24], far: [12, 24], events: ['dyp-vrak', 'hval', 'dyp-stor', 'dyp-vrak', 'dyp-stor'] },
-  flate: { bed: 'sted-flate', level: 0.8, wait: [14, 30], far: [12, 22], events: ['flate-slag', 'flate-slag', 'hval'] },
+  skip: { bed: 'sted-skip', level: 0.5, wait: [13, 29], far: [8, 16], events: ['skip-luft', 'skip-skrog', 'skip-luft', 'hvisking', 'skip-luke', 'skip-skrog', 'kjetting'] },
+  gang: { bed: 'sted-gang', level: 0.5, wait: [13, 30], far: [6, 15], events: ['gang-ror', 'gang-dor', 'gang-ror', 'tungeskritt', 'gang-drar', 'gang-ror', 'banking', 'skriklangt'] }, // Endless halls
+  ute: { bed: 'atmos-ute', level: 0.42, wait: [10, 22], far: [12, 22], events: ['natt-ugle', 'skriklangt', 'natt-ugle', 'tungeskritt', 'natt-rev', 'natt-ugle', 'knirk', 'natt-ulv', 'hvisking'] },
+  eng: { bed: 'sted-eng', level: 0.65, wait: [14, 30], far: [10, 20], events: ['eng-gynge', 'eng-gress', 'eng-dor', 'eng-gynge', 'eng-gress'], sunny: true }, // forstaden mens sola skinner
+  celle: { bed: 'sted-celle', level: 0.55, wait: [14, 31], far: [8, 16], events: ['celle-pumpe', 'celle-glass', 'celle-gass', 'hvisking', 'celle-glass', 'celle-pumpe', 'celle-gass'] }, // hos kopiene
+  hall: { bed: 'sted-hall', level: 0.5, wait: [18, 38], far: [10, 18], events: ['hall-port', 'hall-kasse', 'knirk', 'hall-kasse'] }, // Gun Ape inne
+  hav: { bed: 'sted-dyp', level: 0.65, wait: [13, 30], far: [12, 24], events: ['dyp-vrak', 'hval', 'dyp-stor', 'dyp-vrak', 'dyp-stor'] },
+  flate: { bed: 'sted-flate', level: 0.6, wait: [14, 30], far: [12, 22], events: ['flate-slag', 'flate-slag', 'hval'] },
   arena: { bed: 'atmos-vind', level: 0.55, wait: [16, 32], far: [14, 22], events: ['kjetting', 'skriklangt', 'tungeskritt'] },
-  lobby: { bed: 'sted-lobby', level: 0.6, wait: [18, 42], far: [9, 14], events: ['lob-liv', 'lob-liv', 'knirk'] },
-  natt: { bed: 'atmos-natt', level: 0.7, wait: [6, 12], far: [10, 18], events: ['knirk', 'tungeskritt'] },
-  by: { bed: 'sted-by', level: 1.1, wait: [11, 26], far: [12, 26], events: ['by-vindu', 'by-stein', 'by-vindu', 'by-plate', 'knirk'] },
-  tre: { bed: 'atmos-jungel', level: 1.6, wait: [9, 22], far: [16, 26], events: ['papegoye', 'knirk', 'vinger-2'] },
-  dag: { bed: 'atmos-jungel', level: 1.4, wait: [9, 18], far: [14, 24], events: ['papegoye', 'vinger-2', 'papegoye'] }, // jungelen i filmene, før det mørkner
-  jungelnatt: { bed: 'atmos-natt', level: 0.75, wait: [9, 20], far: [12, 22], events: ['vinger-2', 'knirk', 'blader', 'kokos'] },
-  lek: { bed: 'atmos-lek', level: 1.4, wait: [14, 30], far: [10, 18], events: ['klossdyr'] },
+  lobby: { bed: 'sted-lobby', level: 0.5, wait: [24, 55], far: [9, 14], events: ['lob-liv', 'lob-liv', 'knirk'] },
+  natt: { bed: 'atmos-natt', level: 0.5, wait: [9, 19], far: [10, 18], events: ['knirk', 'tungeskritt'] },
+  by: { bed: 'sted-by', level: 0.75, wait: [14, 31], far: [12, 26], events: ['by-vindu', 'by-stein', 'by-vindu', 'by-plate', 'knirk'] },
+  tre: { bed: 'atmos-jungel', level: 1.0, wait: [9, 22], far: [16, 26], events: ['papegoye', 'knirk', 'vinger-2'] },
+  dag: { bed: 'atmos-jungel', level: 1.0, wait: [9, 18], far: [14, 24], events: ['papegoye', 'vinger-2', 'papegoye'] }, // jungelen i filmene, før det mørkner
+  jungelnatt: { bed: 'atmos-natt', level: 0.5, wait: [9, 20], far: [12, 22], events: ['vinger-2', 'knirk', 'blader', 'kokos'] },
+  lek: { bed: 'atmos-lek', level: 1.1, wait: [14, 30], far: [10, 18], events: ['klossdyr'] },
   kjokken: { bed: 'atmos-lobby', level: 0.35, wait: [12, 26], far: [14, 26], events: ['drypp', 'knirk', 'drypp'] },
-  tak: { bed: 'atmos-ute', level: 0.8, wait: [12, 26], far: [16, 28], events: ['vinger-2', 'metall', 'kraake'] },
+  tak: { bed: 'atmos-ute', level: 0.42, wait: [12, 26], far: [16, 28], events: ['vinger-2', 'metall', 'kraake'] },
   maane: { bed: 'atmos-skip', level: 0.3, wait: [18, 36], far: [16, 26], events: ['hval'] },
-  smelte: { bed: 'atmos-smelte', level: 1.6, wait: [7, 15], far: [14, 26], events: ['lavasprut', 'ras', 'metall', 'kjetting', 'steinklakk'] },
-  storm: { bed: 'atmos-storm', level: 0.9, wait: [6, 13], far: [20, 34], events: ['torden'] },
-  oy: { bed: 'sted-oy', level: 0.85, wait: [11, 25], far: [10, 20], events: ['oy-palme', 'oy-taarn', 'oy-palme', 'knirk', 'hval'] },
+  smelte: { bed: 'atmos-smelte', level: 1.2, wait: [7, 15], far: [14, 26], events: ['lavasprut', 'ras', 'metall', 'kjetting', 'steinklakk'] },
+  storm: { bed: 'atmos-storm', level: 0.6, wait: [6, 13], far: [20, 34], events: ['torden'] },
+  oy: { bed: 'sted-oy', level: 0.6, wait: [15, 32], far: [10, 20], events: ['oy-palme', 'oy-taarn', 'oy-palme', 'knirk', 'hval'] },
 };
-const LOUD = { hval: 2.4, skriklangt: 1.5, tungeskritt: 2, kjetting: 1.3, metall: 1, knirk: 1.1, banking: 1.1, hvisking: 1, ras: 0.7, torden: 2.2, 'natt-ugle': 1.5, 'natt-rev': 1.1, 'natt-ulv': 1.3, 'skip-luft': 1.1, 'skip-skrog': 1.8, 'skip-luke': 1.9, 'gang-ror': 0.8, 'gang-dor': 1.9, 'gang-drar': 2, 'by-stein': 1.9, 'by-plate': 1.3, 'by-vindu': 1.2, 'dyp-vrak': 1.8, 'dyp-stor': 2, 'flate-slag': 1.2, 'oy-palme': 1.1, 'oy-taarn': 1.3, 'lob-liv': 0.9 };
+const LOUD = { hval: 1.4, skriklangt: 0.9, tungeskritt: 1.5, kjetting: 0.9, metall: 0.8, knirk: 0.7, banking: 1, hvisking: 0.75, ras: 0.7, torden: 2.2, 'natt-ugle': 1.5, 'natt-rev': 1.1, 'natt-ulv': 1.3, 'skip-luft': 1.1, 'skip-skrog': 1.5, 'skip-luke': 1.6, 'gang-ror': 0.8, 'gang-dor': 1.4, 'gang-drar': 1.7, 'by-stein': 1.9, 'by-plate': 1.3, 'by-vindu': 1.2, 'dyp-vrak': 1.8, 'dyp-stor': 2, 'flate-slag': 1.2, 'oy-palme': 1.1, 'oy-taarn': 1.3, 'lob-liv': 0.9, 'eng-gynge': 1, 'eng-gress': 1, 'eng-dor': 1.1, 'celle-pumpe': 1.1, 'celle-glass': 1, 'celle-gass': 1, 'hall-port': 1.3, 'hall-kasse': 1 };
 
 export class Atmosphere {
   constructor(sound) {
@@ -48,7 +51,10 @@ export class Atmosphere {
     if (floor === LOBBY) return 'lobby';
     if (bane.sea) return position.y < -0.05 ? 'hav' : 'flate';
     if (floor === SAND) return 'arena';
+    if (bane.key === 'bum' && this.sound.day > 0.4) return 'eng';
     if (bane.floor.includes(GRASS)) return 'ute';
+    if (bane.key === 'kopiene') return 'celle';
+    if (bane.key === 'duell') return 'hall';
     return floor === SHIP ? 'skip' : 'bygg';
   }
 
@@ -84,7 +90,7 @@ export class Atmosphere {
     if (wild) return this.wild.update(delta, position, name === 'jungelnatt' ? 1 : 0);
     if (!p) return;
     if (this.sound.shining > 0.7) return; // ingen ting langt borte mens musikken er helt framme
-    if (day > 0.4) return; // i sola skjer det ikke noe skummelt
+    if (day > 0.4 && !p.sunny) return; // i sola skjer det ikke noe skummelt
     if ((this.wait -= delta) > 0) return;
     this.wait = between(p.wait);
     const others = p.events.filter((e) => e !== this.last);

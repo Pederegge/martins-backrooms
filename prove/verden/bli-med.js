@@ -103,7 +103,7 @@ export class JoinIn {
 
   cry(p, name = 'sjimp-glad') { this.game.sound?.from(name, [p.x, p.h + 0.7, p.z], { level: 0.34, rate: (p.size < 0.8 ? 1.4 : 1.02) + between(0, 0.22), reach: 4 }); }
 
-  turnTo(p, at, delta, fast = 7) { p.turn += wrap(atan2(at.x - p.x, at.z - p.z) - p.turn) * min(1, delta * fast); }
+  turnTo(p, at, delta) { p.flock.watch(p, at, delta); }
 
   // --- High five ---
 
@@ -272,7 +272,7 @@ export class JoinIn {
         const k = p.blend * p.blend * (3 - 2 * p.blend);
         const [x, z] = [p.from.x + (to.x - p.from.x) * k, p.from.z + (to.z - p.from.z) * k];
         const [dx, dz] = [x - p.x, z - p.z];
-        if (hypot(dx, dz) > 0.004) p.turn += wrap(atan2(dx, dz) - p.turn) * min(1, delta * 9); else this.turnTo(p, head, delta, 4);
+        if (hypot(dx, dz) > 0.004) p.flock.face(p, atan2(dx, dz), delta, 7); else this.turnTo(p, head, delta);
         Object.assign(p, { x, z, h: p.from.h + (to.h - p.from.h) * k + (k < 1 ? 1.4 * k * (1 - k) : 0) });
         if ((to.leaps && step > 0) || k < 1) pace = max(pace, 3);
       }
@@ -280,7 +280,7 @@ export class JoinIn {
       p.idle = p.going < 0.25 ? (p.idle ?? 0) + delta : 0;
       const joy = (p.joy = max(0, (p.joy ?? 0) - delta)) > 0;
       const clip = move ?? (joy ? 'hopp' : p.going > 2 ? 'lope' : p.going > 0.25 ? 'konga' : p.idle > 1.2 ? (i % 2 ? 'klapp' : 'dans') : 'dans');
-      p.rate = clip === 'lope' ? clamp(p.going / 2.2, 0.9, 1.8) : clip === 'konga' ? clamp(p.going / 0.9, 0.8, 1.7) : 1;
+      p.rate = clip === 'lope' ? clamp(p.going / (2.8 * p.size), 0.7, 1.8) : clip === 'konga' ? clamp(p.going / 0.9, 0.8, 1.7) : 1;
       p.flock.play(p, clip);
     }
     if (this.time > this.chats && this.time > this.talks) { this.chats = this.time + between(11, 20); this.say(pick(train), this.lost > 2 ? SAYS.lost : SAYS.along); }
@@ -350,8 +350,8 @@ export class JoinIn {
         if (this.ways.open(x, z, max(under, p.h)) && under < p.h + 0.4) { p.x = x; p.z = z; } else { f.x *= -0.3; f.z *= -0.3; } // spretter tilbake
         f.up -= PULL * delta;
         p.h += f.up * delta;
-        p.turn += wrap(f.turn - p.turn) * min(1, delta * 12);
-        p.flock.play(p, 'hjul');
+        p.flock.face(p, f.turn, delta, 9);
+        p.flock.play(p, 'rull');
         for (const o of this.all) if (o !== p && !o.fall && abs(o.h - p.h) < 0.8 && gap(o, p) < 0.62 && hypot(f.x, f.z) > 1.4) { const v = hypot(f.x, f.z); this.shove(o, f.x / v, f.z / v, 0.8); f.x *= 0.6; f.z *= 0.6; }
         const floor = this.ways.floor(p.x, p.z, p.h);
         if (p.h > floor || f.up > 0) continue;
@@ -406,7 +406,7 @@ export class JoinIn {
     const d = gap(p, goal);
     const near = gap(p, me);
     if (d < 0.3 || near < 0.7) {
-      this.turnTo(p, head, 1, 1);
+      this.turnTo(p, head, delta);
       this.say(p, SAYS.boop, 1.4);
       this.game.sound?.from('armslag', [p.x, p.h + 0.6, p.z], { level: 0.6, rate: 1.3, reach: 3 });
       for (const side of ['L', 'R']) this.game.shudder?.(0.5, 90, side);
@@ -415,7 +415,7 @@ export class JoinIn {
       const step = min(d, delta * 3.6);
       const [x, z] = [p.x + ((goal.x - p.x) / d) * step, p.z + ((goal.z - p.z) / d) * step];
       const h = this.ways.floor(x, z, p.h);
-      if (abs(h - p.h) < 0.55 && this.ways.open(x, z, h)) { Object.assign(p, { x, z, h }); this.turnTo(p, goal, delta, 9); p.flock.play(p, 'lope'); return true; }
+      if (abs(h - p.h) < 0.55 && this.ways.open(x, z, h)) { Object.assign(p, { x, z, h }); p.flock.face(p, atan2(goal.x - x, goal.z - z), delta, 7); p.flock.play(p, 'lope'); return true; }
     }
     Object.assign(p, { prank: null, from: { x: p.x, z: p.z, h: p.h }, blend: 0 });
     return false;
@@ -467,7 +467,7 @@ export class JoinIn {
       const leaps = abs(p.from.h - to.h) > 0.4;
       p.blend += (delta * 2.6) / long;
       const k = min(1, p.blend);
-      p.turn += wrap(atan2(to.x - p.from.x, to.z - p.from.z) - p.turn) * min(1, delta * 9);
+      p.flock.face(p, atan2(to.x - p.from.x, to.z - p.from.z), delta, 7);
       Object.assign(p, { x: p.from.x + (to.x - p.from.x) * k, z: p.from.z + (to.z - p.from.z) * k, h: p.from.h + (to.h - p.from.h) * k + (leaps ? 2 * k * (1 - k) : 0) });
       if (!leaps) p.h = this.ways.floor(p.x, p.z, p.h); // følger bakken
       p.flock.play(p, 'lope');
@@ -479,7 +479,7 @@ export class JoinIn {
 
   settle(p) {
     this.walkers = this.walkers.filter((o) => o !== p);
-    Object.assign(p, p.home, { turn: p.face, from: null, bare: Boolean(p.post), loose: false, fall: null, prank: null, rate: 1, light: -9 });
+    Object.assign(p, p.home, { turn: p.trail ? p.turn : p.face, from: null, bare: Boolean(p.post), loose: false, fall: null, prank: null, rate: 1, light: -9 });
     this.free(p);
   }
 

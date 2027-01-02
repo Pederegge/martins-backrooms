@@ -11,8 +11,8 @@ import { BACKDOOR, OPENING } from './plantegning.js';
 import { grounded } from './underskygge.js';
 import { mutterAt } from './venneprat.js';
 
-const { atan2, cos, hypot, max, min, random, sin } = Math;
-const FEW = { near: 2.8, most: 2, reach: 26, behind: [1.8, 0.1, 5, 0.35] }; // lettere enn i jungelen, for lobbyen er tung fra før
+const { atan2, hypot, max, random } = Math;
+const FEW = { near: 2.8, most: 2, reach: 26, behind: [1.8, 0.1, 5, 0.25] }; // lettere enn i jungelen, for lobbyen er tung fra før
 const GREETS = 2.2;                 // så nær må du være før de hilser
 const [WIDE, HIGH] = [0.5, 0.8];    // så mye plass de tar på gulvet
 const stands = (kind, clip, x, z, [tx, tz], more = {}) => ({ kind, clip, x, z, face: atan2(tx - x, tz - z), greets: GREETS, ...more });
@@ -46,7 +46,6 @@ const STRANGERS = {
 };
 const [NOTICES, LOOKS, SULKS] = [1.7, 1.9, [22, 40]]; // så nær må du være før de ser opp, så lenge ser de på deg, og så lenge bryr de seg ikke etterpå
 const SPEAKS = 0.45;                // så ofte sier de noe
-const wrap = (a) => atan2(sin(a), cos(a));
 
 const crew = () => (wasHome() ? { lounge: LOUNGE, hall: HALL } : STRANGERS);
 // Der det står noen i stua, for de andre apene.
@@ -97,11 +96,6 @@ export class LobbyFolk {
     for (const p of throng.people) {
       p.away = this.behind(you, lobby.group.worldToLocal(this.spot.set(p.x, p.h, p.z)));
       const gap = hypot(p.x - head.x, p.z - head.z);
-      if (p.path) { // den som går, stopper for deg
-        const stops = gap < 1.5;
-        p.pace ??= p.speed;
-        p.speed = stops ? 0 : p.pace;
-      }
       if (p.says) { this.ignore(p, gap, delta); continue; }
       p.quiet = max(0, (p.quiet ?? 0) - delta);
       if (gap < GREETS && !p.quiet && p.clip !== 'sove') this.cry(p);
@@ -123,7 +117,7 @@ export class LobbyFolk {
     }
     if (p.stays) return;
     p.rate = p.looks ? 0.12 : 1; // den stopper nesten opp i det den holder på med
-    p.turn += wrap((p.looks ? atan2(head.x - p.x, head.z - p.z) : p.face) - p.turn) * min(1, delta * 5);
+    if (p.looks) this.throng.watch(p, head, delta); else this.throng.face(p, p.face, delta);
   }
 
   mutter(p) {

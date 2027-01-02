@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CELL, LOBBY, SIZE } from './bane.js';
 import { fingerprint } from './gulerom.js';
 import { InView } from './innsyn.js';
+import { Doorway } from './doerglimt.js';
 import { sameJson } from './samme.js';
 
 const TALL = 2;      // veggene i kjelleren stikker opp over de gule, så dem ser man fra så mange ruter lenger unna
@@ -11,6 +12,9 @@ const OFTEN = 0.15;  // sekunder mellom hver gang det sjekkes hvor løse ting er
 const WIDEST = 40;   // det som dekker flere ruter enn dette, tegnes alltid
 
 const GLOWS = 14;    // et skjær er bredere enn ruta det står i, så nærmere enn dette, i meter, tegnes det alltid
+
+const DOOR = { x: 15, z: 16 }; // døra mellom lobbyen og de gule rommene
+const INSIDE = 7 * SIZE + 7; // ruta i lobbyen rett innenfor døra
 
 const box = new THREE.Box3();
 const spot = new THREE.Vector3();
@@ -56,6 +60,9 @@ export class BehindWalls {
     this.at = -1;     // ruta vi regnet ut for sist
     this.wait = 0;
     this.fixed = [];
+    this.door = new Doorway();
+    // Det som henger over labyrinten, synes ikke fra lobbyen før du er nesten ved døra.
+    this.above = world.children.filter((o) => o.userData.above);
     this.loose = []; // det du kan ta med deg, som banhammeren og lekene. De er merket med userData.loose
     for (const root of [...world.children.filter((g) => g !== quest), ...(lobby ? [lobby] : [])]) {
       root.updateMatrixWorld(true);
@@ -95,9 +102,13 @@ export class BehindWalls {
     return out.size ? [...out] : cells;
   }
 
-  // Kalles rett før bildet tegnes. Bare i lobbyen, for der er det mest å tegne.
+  // Kalles rett før bildet tegnes. I lobbyen sjekkes hver ting for seg, og fra labyrinten ser man lobbyen bare gjennom døra.
   face(game) {
-    if (this.at < 0 || !this.sight.lobby(this.at)) { this.view?.release(game); return; }
+    if (this.at < 0 || !this.sight.lobby(this.at)) {
+      this.view?.release(game);
+      if (this.at >= 0 && this.lobby) this.door.narrow(game, [game.world.group, this.quest], this.sight.sees(this.at, INSIDE));
+      return;
+    }
     this.lens(game).head(game);
   }
 
@@ -115,7 +126,10 @@ export class BehindWalls {
   static show(o, on) { if (!o.userData.waits) o.layers.mask = on ? 1 : 0; }
 
   update(delta, head) {
+    this.door.release();
     const here = cellOf(head.x, head.z);
+    const near = !this.sight.lobby(here) || Math.hypot(head.x - DOOR.x, head.z - DOOR.z) < 6;
+    for (const o of this.above) o.visible = near;
     this.wait -= delta;
     if (here === this.at && this.wait > 0) return;
     this.wait = OFTEN;
@@ -157,6 +171,7 @@ export class BehindWalls {
 
   // Alt synes igjen.
   release(game) {
+    this.door.release();
     this.view?.release(game);
     if (this.at < 0) return;
     this.at = -1;
