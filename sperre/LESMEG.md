@@ -24,7 +24,7 @@ Ingenting legges ut på Martins lenke før dette er grønt. Kjøres fra mappen t
 - Navn og Play: koden bruker et navn som ikke finnes, eller spillet starter ikke når man trykker Play uten lagret tur. De andre prøvene legger `game` i vinduet, så de merker det ikke. Prøves alene med `node sperre/navn.cjs` og `node sperre/trykk.cjs`. Trenger `npm install` i `sperre/` én gang.
 - Starter: Mango, Kiki eller tingene du har med deg er feil når du kommer inn med Continue, fra lobbyen eller med gongen. Prøves alene med `node sperre/starter.cjs <mappe>`.
 - Portaler: rommet synes mens du er i tunnelen, eller stedet er ikke klart når det blir lyst, så bildet stopper. Prøves alene med `node sperre/portaler.cjs 0 6` (del 0 av 6), og med `vr` bak i simulerte briller.
-- Vegger: en spiller som løper på måfå i 40 sekunder med ti bilder i sekundet på hvert sted, går gjennom noe som er tegnet, faller gjennom gulvet, får øynene under gulvet, kastes av gårde eller sitter fast, eller når en ting man skal hente ligger inne i veggen. Prøves alene med `node sperre/vegger.cjs vakt 0 1`.
+- Vegger: en spiller som løper på måfå i 40 sekunder med ti bilder i sekundet på hvert sted, går gjennom noe som er tegnet, faller gjennom gulvet, får øynene under gulvet, kastes av gårde eller sitter fast. Prøves alene med `node sperre/vegger.cjs vakt 0 1`.
 - Robust: spillet starter ikke når nettleseren ikke får lagre, bildet fryser ved en feil, det går videre uten kontrollere, hendene ses bak Meta-menyen, en reise uten nett låser seg, feilmeldingen sender noe den ikke skal, startmenyen venter på at lobbyen skal tegnes, regnskapet venter på den neste banen, eller lobbyen etter historien blir for tung eller mangler noe i bildet. Prøves alene med `node sperre/robust.cjs 12 13` (del 12 av 13).
 
 ## Hva den ikke ser
@@ -58,6 +58,6 @@ En robot ser ikke at noe er rart. Gå gjennom `LOGIKK.md` før hver utgave, og t
 
 - `blind/fremme.cjs <bane> [oppsett] [frø]`: kan alt du skal hente, nås? Er med i sperren, med fire oppsett på hver bane.
 - `blind/dytt.cjs <bane>`: blir du kastet eller sittende fast langs noen kant?
-- `vegger.cjs <sted>`: sammenligner alt som er tegnet med alt man kolliderer med, over hele stedet: ting man går gjennom, usynlige vegger, gulv man svever over eller synker i, flater som flimrer, steder øynene havner inne i noe, tak man klatrer opp gjennom, og ting man skal hente som ligger inne i en vegg. For hvert funn står det hvor stor delen er. `KLATRE=1` lar den som løper på måfå, også klatre. `BILDE=<mappe>` tar bilde av hvert funn. Usynlige vegger ved hemmelige rom og ytterst på kartet er med vilje, så se på bildene. `BRILLER=1 LANG=40` løper i simulerte briller.
+- `vegger.cjs <sted>`: sammenligner alt som er tegnet med alt man kolliderer med, over hele stedet: ting man går gjennom, usynlige vegger, gulv man svever over eller synker i, og flater som flimrer. `BILDE=<mappe>` tar bilde av hvert funn. Usynlige vegger ved hemmelige rom og ytterst på kartet er med vilje, så se på bildene. `BRILLER=1 LANG=40` løper i simulerte briller.
 - `blind/usynlig.cjs <bane>`: stoppes du av noe som ikke er tegnet? `BILDE=<mappe>` lager bilder. Det som er for langt unna spilleren, tegnes ikke, så se på bildene før du tror på tallet.
 - `blind/pause.cjs <bane>`: virker alle valgene i pausemenyen, uten at noe går tapt?

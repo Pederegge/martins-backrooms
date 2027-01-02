@@ -146,16 +146,10 @@ export async function map() {
     const x = x0 > 1 ? x1 : x0;
     solid.walls.push(Object.assign([x, z0, x, z1, -2, 42], { slick: true }));
   }
-  for (const { walls, floor } of HULLS.map(hull)) { solid.walls.push(...walls); solid.floors.push(floor); }
   // Skurene har vegger på tre sider, og åpningen vender mot porten.
   for (const [x, z, a] of SHEDS) {
     rooms.push({ x0: x - 2.4, z0: z - 2, x1: x + 2.4, z1: z + 2, high: base.at(x, z) + 2.3, open: true }); // under taket ser ikke titanen deg
     const at = (u, v) => [x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a)];
-    const roof = (px, pz) => { // taket heller litt framover
-      const [u, v] = [(px - x) * Math.cos(a) - (pz - z) * Math.sin(a), (px - x) * Math.sin(a) + (pz - z) * Math.cos(a) + 0.2];
-      return Math.abs(u) < 2.3 && Math.abs(v) < 1.7 ? base.at(x, z) + 2.4 - 0.14 * v : base.at(px, pz);
-    };
-    solid.floors.push({ x0: x - 2.9, x1: x + 2.9, z0: z - 2.7, z1: z + 2.7, at: roof });
     for (const [p, q] of [[at(-2, -1.5), at(2, -1.5)], [at(-2, -1.5), at(-2, 1.5)], [at(2, -1.5), at(2, 1.5)]]) solid.walls.push([...p, ...q, base.at(x, z) - 0.5, base.at(x, z) + 2.2]);
   }
   // Tårnene ved porten, på begge sider av muren.
@@ -166,6 +160,7 @@ export async function map() {
   const trunks = [
     ...solid.posts,
     ...rot().trunks,
+    ...HULLS.flatMap(hullPosts),
     ...cliffs().flatMap((set) => footing(...set, base.at, { top: 9 })).map((t) => ({ ...t, r: t.r + 0.2 })), // dem kommer du ikke opp på
     ...rocks().filter(([, [, , z]]) => z < WALL.z0).flatMap((set) => footing(...set, base.at)),
     ...shoreline().flatMap((set) => footing(...set, base.at)),
@@ -270,34 +265,19 @@ function ribs(x, z, a, long) {
     return new THREE.Vector3(Math.sin(b) * w, 0.35 - Math.cos(b) * 1.05 * grow * (0.45 + 0.55 * w / 1.15 / grow) + 0.3 * Math.max(0, t) ** 1.5, t * long).applyMatrix4(turn).toArray();
   };
 }
-// Skroget slik du møter det: sidene er murer du kan klatre over, og inni står du på bordene. walls og floors er som i ruin().
-const hull = ([x, z, a, long]) => {
-  const rib = ribs(x, z, a, long), ground = base.at(x, z), walls = [];
-  const out = ([px, , pz]) => (px - x) * Math.cos(a) - (pz - z) * Math.sin(a);
-  for (const side of [0, 1]) {
-    let last = null;
-    for (let i = 0; i <= HULL[0]; i += 0.5) {
-      const high = Array.from({ length: 12 }, (_, n) => rib(i, side ? HULL[1] - n / 3 : n / 3)).filter(([, y]) => y > ground + 0.42);
-      if (!high.length) { last = null; continue; }
-      const way = Math.sign(out(high[0]) - out(rib(i, HULL[1] / 2))) || 1;
-      const far = high.reduce((p, q) => (out(q) * way > out(p) * way ? q : p)), near = high.at(-1), top = Math.max(...high.map((p) => p[1]));
-      if (last) for (const [n, p] of [far, near].entries()) walls.push([last[n][0], last[n][2], p[0], p[2], ground - 1, Math.min(last[2], top)]); // utenfra, og innenfra der bordene blir for bratte
-      // Endene er åpne lavt nede, og tette der spantet er høyere enn et skritt.
-      if (!i || i === HULL[0] || !last) walls.push([near[0], near[2], far[0], far[2], ground - 1, top]);
-      last = [far, near, top];
-    }
-  }
-  // Høyden på bordene, i ruter på en desimeter.
-  const [STEP, half] = [0.1, long / 2 + 1], n = Math.ceil((half * 2) / STEP), lie = new Float32Array(n * n).fill(Infinity);
-  for (let i = 0; i <= HULL[0]; i += 0.08) for (let k = 0; k <= HULL[1]; k += 0.08) {
-    const [px, py, pz] = rib(i, k), c = Math.floor((pz - z + half) / STEP) * n + Math.floor((px - x + half) / STEP);
-    lie[c] = Math.min(lie[c], py);
-  }
-  const at = (px, pz) => {
-    const y = lie[Math.floor((pz - z + half) / STEP) * n + Math.floor((px - x + half) / STEP)], low = base.at(px, pz);
-    return y < Infinity ? Math.max(low, y + 0.03) : low;
-  };
-  return { walls, floor: { x0: x - half + STEP, x1: x + half - STEP, z0: z - half + STEP, z1: z + half - STEP, at } };
+// Det av skroget som er i veien, ett spant om gangen: fra den ene siden til den andre av det som er høyere enn du skritter.
+const hullPosts = ([x, z, a, long]) => {
+  const rib = ribs(x, z, a, long);
+  const ground = base.at(x, z);
+  return Array.from({ length: HULL[0] * 2 + 1 }, (_, i) => {
+    const all = Array.from({ length: 22 }, (_, k) => rib(i / 2, k / 3)).filter(([, y]) => y > ground + 0.42 && y < ground + 1.6);
+    if (!all.length) return null;
+    const side = all.map(([px, , pz]) => (px - x) * Math.cos(a) - (pz - z) * Math.sin(a));
+    const [low, high] = [Math.min(...side), Math.max(...side)];
+    const along = all.reduce((sum, [px, , pz]) => sum + (px - x) * Math.sin(a) + (pz - z) * Math.cos(a), 0) / all.length;
+    const [u, r] = [(low + high) / 2, Math.max(0.1, (high - low) / 2 - 0.05)];
+    return { x: x + u * Math.cos(a) + along * Math.sin(a), z: z - u * Math.sin(a) + along * Math.cos(a), r, top: Math.max(...all.map(([, y]) => y)) };
+  }).filter(Boolean);
 };
 
 // Steinene, klippene og drivveden på stranden: navn, sted og hvordan de står. Det som tegnes og det du støter mot, er det samme.
@@ -326,7 +306,6 @@ export async function build(bane, renderer) {
     soaked: surface({ map: (await props).map, bump: 0.05, bright: 1.25, dust: 0, wet: 0.9 }), // det samme bildet, gjennomvått
     wall: surface({ map: puss, relief: pussR, bright: 1.55, streaks: 0.5, dust: 0.35, side: THREE.DoubleSide }),
     concrete: surface({ map: betong, relief: betongR, bright: 1.9, streaks: 0.45, dust: 0.35, side: THREE.DoubleSide }),
-    cliff: surface({ map: betong, relief: betongR, bright: 1.9, deep: 1.6, clear: 0.42, side: THREE.DoubleSide }),
     edge: surface({ map: grus, relief: grusR, bright: 1.5, deep: 1.3, dust: 0.15, side: THREE.DoubleSide }),
     chips: surface({ map: betong, relief: betongR, bright: 1.8, dust: 0.4, copies: true }),
     posts: surface({ map: rust, relief: rustR, bright: 1.7, dust: 0.3, copies: true }),
@@ -377,15 +356,12 @@ export async function build(bane, renderer) {
   // Hvor titanen har plass. Ledninger, gress og bakken teller ikke.
   const high = tallest(piles.flatMap((p) => [p.wall, p.concrete, p.edge, ...(p === piles[0] ? [p.wood] : [])]), WIDE, LONG);
   const roads = new Roads(high, WIDE, LONG);
-  // Og på stranden, når den har kommet ut. Den vasser i vannkanten, så brygga er ikke trygg. I båten setter den aldri foten.
-  const low = high.slice();
-  for (let z = 1; z < 9; z++) for (let x = 33; x < 38; x++) low[z * WIDE + x] = Math.max(low[z * WIDE + x], 1.9);
-  const shore = new Roads(low, WIDE, LONG, 1, WALL.z1 + 4);
+  const shore = new Roads(high, WIDE, LONG, 13, WALL.z1 + 4); // og på stranden, når den har kommet ut
   await rest();
   const offing = new Pile(); // for seg selv, så byen bak muren slipper å tegne det
   whale(offing);
   stacks(offing);
-  const out = offing.mesh(mats.cliff);
+  const out = offing.mesh(mats.concrete);
   group.add(out);
   // Smått som ligger langt unna, forsvinner i tåka uansett. Da slipper brillene å tegne det.
   const small = [];
@@ -718,59 +694,21 @@ function whale(pile) {
   pile.add(lump(4, 1), new THREE.Matrix4().makeScale(0.85, 0.72, 0.95).setPosition(...at(-4.5, 1.2, 0)), bone(3), 0.6);
 }
 
-// Klippesøyler ute i havet på hver side av leia, og en bue av stein. De står langt unna i disen, så lagene, sprekkene og skyggen er malt i hjørnene.
+// Klippesøyler ute i havet på hver side av leia, og en bue av stein. De er bare omriss i disen.
 function stacks(pile) {
-  const AROUND = 17;
-  const smooth = (v) => v * v * (3 - 2 * v);
-  const noise = (v, seed) => { const [i, f] = [Math.floor(v), v - Math.floor(v)]; return roll(i * 1.7 + seed) + (roll((i + 1) * 1.7 + seed) - roll(i * 1.7 + seed)) * smooth(f); };
-  // Rundt hele søyla, uten skjøt.
-  const ring = (a, many, seed) => { const v = (a / (Math.PI * 2)) * many, i = Math.floor(v), at = (k) => roll(((k % many) + many) % many * 2.3 + seed); return at(i) + (at(i + 1) - at(i)) * smooth(v - i); };
-  // En søyle fra vannet og opp. lean er hvor langt toppen er flyttet.
-  const cliff = (x, z, tall, wide, seed, { lean = [0, 0], slim = 0.5 } = {}) => {
-    const [place, tint, index] = [[], [], []];
-    const levels = Math.round(8 + tall * 0.3);
-    for (let r = 0; r <= levels; r++) {
-      const h = r / levels;
-      const shelf = noise(h * levels * 0.55, seed + 40); // harde lag stikker ut, og de myke under er gnagd vekk
-      const body = (1.12 - (1.12 - slim) * h ** 0.8) * (0.74 + 0.46 * smooth(shelf)) * (h > 0.86 ? Math.sqrt(Math.max(0, 1 - ((h - 0.86) / 0.15) ** 2)) : 1) * (1 - 0.16 * Math.exp(-((h - 0.07) ** 2) * 900));
-      for (let k = 0; k < AROUND; k++) {
-        const a = (k / AROUND) * Math.PI * 2;
-        const cleft = ring(a + h * 0.5, 7, seed + 3) * 0.6 + ring(a - h * 0.25, 11, seed + 9) * 0.4;
-        const rough = roll(k * 3.1 + r * 7.7 + seed) - 0.5;
-        const out = wide * body * (0.5 + 0.86 * cleft + 0.16 * rough);
-        place.push(x + lean[0] * h * h + Math.cos(a) * out, h * tall - 1 + rough * tall * 0.03, z + lean[1] * h * h + Math.sin(a) * out);
-        // Mørkt i sprekkene og under hyllene, vått nederst, og lyst av fugl på toppen og hyllene.
-        const deep = 0.22 + 1.15 * smooth(Math.min(1, Math.max(0, cleft * 1.5 - 0.25)));
-        const wet = smooth(Math.min(1, Math.max(0, h * tall * 0.28 - 0.2)));
-        const pale = Math.max(smooth(Math.max(0, h * 3.2 - 2.2)), shelf > 0.72 ? 0.45 : 0) * (0.5 + 0.5 * roll(k + r * 5 + seed));
-        const l = deep * (0.45 + 0.75 * shelf) * (0.4 + 0.6 * wet) * (0.85 + 0.3 * rough + 0.75 * pale);
-        tint.push(0.6 * l, 0.52 * l, 0.46 * l);
-        if (r < levels) { const [p, q] = [r * AROUND + k, r * AROUND + ((k + 1) % AROUND)]; index.push(p, p + AROUND, q, q, p + AROUND, q + AROUND); }
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(place, 3));
-    g.setIndex(index);
-    g.computeVertexNormals();
-    pile.add(g, new THREE.Matrix4(), tint, 0.12);
-  };
+  const rock = (x, y, z, a, b, c, seed, lean = 0) => pile.add(lump(seed, 1), new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, seed, lean * 0.6)).scale(new THREE.Vector3(a, b, c)).setPosition(x, y, z), [0.5, 0.45, 0.42], 0.12);
   for (const [x, z, tall, wide] of [[-13, -16, 17, 4.6], [-21, -30, 26, 6], [-6, -44, 12, 4], [80, -20, 22, 6], [90, -40, 30, 7.5], [73, -46, 11, 4.4]]) {
-    cliff(x, z, tall, wide, x * 0.7, { lean: [wide * 0.3 * Math.sign(roll(x) - 0.5), 0], slim: 0.4 });
-    if (tall > 14) cliff(x + wide * 1.15, z + 1.5, tall * 0.5, wide * 0.6, x * 0.7 + 21, { slim: 0.45 });
+    for (const [k, [up, high, out]] of [[0.1, 0.34, 1.25], [0.36, 0.42, 0.92], [0.66, 0.4, 0.62], [0.2, 0.36, 0.7]].entries()) rock(x + (k > 2 ? wide * 1.05 : (roll(x + k) - 0.5) * wide * 0.3), tall * up, z, wide * out, tall * high, wide * out, x * 0.7 + k * 5 + 40, 0.07);
   }
-  // Buen: to søyler som lener seg mot hverandre og møtes.
-  cliff(-39, -60, 18, 4.4, 5.3, { lean: [8.5, 0], slim: 0.62 });
-  cliff(-23, -60, 17, 4, 8.1, { lean: [-7.5, 0], slim: 0.66 });
+  for (const [x, y, a, b] of [[-34, 6, 4, 11], [-20, 5, 3.6, 10]]) rock(x - 4, y, -60, a, b, 4.5, x + 60);
+  for (let k = 0; k < 4; k++) rock(-36 + k * 4, 14.5 + 1.6 * Math.sin(k * 1.05), -60, 3.6, 2.7, 3.8, k * 9 + 71, 0.2);
 }
-
-// Toppen av strømstolpene. De heller litt hver sin vei.
-const topOf = (n) => [POSTS[n][0] + (roll(n) - 0.5) * 1.6, 7.6, POSTS[n][1] + (roll(n + 3) - 0.5) * 1.6];
-export const tops = () => POSTS.map((_, n) => topOf(n));
 
 function wires(piles) {
   const tops = [];
   for (const [n, [x, z]] of POSTS.entries()) {
-    const top = topOf(n);
+    const lean = [(roll(n) - 0.5) * 1.6, (roll(n + 3) - 0.5) * 1.6];
+    const top = [x + lean[0], 7.6, z + lean[1]];
     const { iron } = piles[chunk(z)];
     iron.rod([x, base.at(x, z) - 0.3, z], top, 0.13, [0.42, 0.33, 0.27], 6);
     iron.rod([top[0] - 1.1, 7, top[2] - 0.2], [top[0] + 1.1, 7.2, top[2] + 0.2], 0.06, [0.42, 0.33, 0.27], 4);

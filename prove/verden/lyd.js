@@ -39,7 +39,7 @@ export function load(context, name) {
 }
 
 const BRIEF = 2.6;      // så lenge varer en lyd som ellers går i ring, når den bare skal høres én gang
-const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || name.startsWith('sted-') || ['publikum-sorl', 'pub-murr', 'pub-varm', 'pub-vill', 'pub-stamp', 'jun-bakke', 'jun-krone', 'jun-topp', 'jun-natt', 'jun-lagune', 'orevind', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor', 'energi', 'regn', 'skurr', 'nottsveiv'].includes(name);
+const isLoop = (name) => LOOPING.has(name) || name.startsWith('musikk-') || name.startsWith('atmos-') || name.startsWith('sted-') || ['publikum-sorl', 'pub-murr', 'pub-varm', 'pub-vill', 'pub-stamp', 'jun-bakke', 'jun-krone', 'jun-topp', 'jun-natt', 'jun-lagune', 'orevind', 'vifte', 'foss', 'susing', 'lavaelv', 'ild', 'vann', 'portal', 'felt', 'straalejakt', 'laser', 'sirene', 'motor', 'energi', 'regn', 'skurr', 'nottsveiv', 'flammekaster'].includes(name);
 
 export function play(context, buffer, name, output) {
   const source = context.createBufferSource();

@@ -4,10 +4,8 @@
 import * as THREE from 'three';
 import { ATTACKS, Attack, Shock, attackOf } from './angrep.js';
 import { LATE, weaponOf } from './duell.js';
-import { slower } from './lemmer.js';
 import { Rocks } from './stein.js';
 import { Berth } from './fri.js';
-import { pauseOf, warningOf } from './rasende.js';
 import { rules } from '../verden/nivaa.js';
 import { clamp, wrap } from '../verden/smaatt.js';
 
@@ -19,6 +17,7 @@ const TURN = 6;          // så lenge kan én holde på før neste får prøve
 const BREAK = 1.6;       // pusterom mellom to angripere
 const MISS = 1.9;        // så lenge står det og tar seg inn etter en bom
 const STAGGER = 0.7;     // så lenge etter den første kan neste begynne, når de er flere om det
+const APART = 1.3;       // så langt holder de seg fra hverandre
 const QUICK = 0.68;      // varselet i historien, der bare ett monster er etter deg, er så mye kortere
 const PICKY = 4;         // så lenge venter en boss på å bruke det neste angrepet sitt før den tar et annet
 const HOLD = 0.95;       // så nær går det før det slår, ganget med størrelsen. Alle slag når fram herfra
@@ -85,10 +84,10 @@ export class Crowd {
       const how = this.choose(m, far, delta);
       if (!how || (far > how.from * m.kind.size && !reached)) return false;
       if (hunter.bane.wallsBetween(hunter.x, hunter.z, player.x, player.z)) return false;
-      m.attack = new Attack(m, QUICK * rules().warning * (this.eased ?? 1) * slower(m));
+      m.attack = new Attack(m, QUICK * rules().warning);
       this.chosen(m);
       hunter.held = true;
-      m.voice.tells(how.tell);
+      m.voice.once(how.tell, 1);
     }
     m.windup = m.attack.time + 0.0001;
     const what = m.attack.update(delta, player, this);
@@ -217,7 +216,7 @@ export class Crowd {
     this.stop(m);
     m.rest = Math.max(m.rest ?? 0, rest);
     this.active = this.active.filter((o) => o !== m);
-    this.pause = Math.max(this.pause, BREAK * this.pace.pause * rules().pause * pauseOf(m));
+    this.pause = Math.max(this.pause, BREAK * this.pace.pause * rules().pause);
   }
 
   slam(at, far, speed) {
@@ -299,8 +298,19 @@ export class Crowd {
         if (behind) this.warn(delta, m, away);
       } else hunter.ring = null;
     });
-    // Den som venter, viker når du kommer mot den. At de ikke går oppå hverandre, står i avstand.js.
+    // De går ikke oppå hverandre.
     for (const a of up) {
+      for (const b of up) {
+        if (a === b) continue;
+        const [dx, dz] = [a.hunter.x - b.hunter.x, a.hunter.z - b.hunter.z];
+        const d = Math.hypot(dx, dz) || 0.01;
+        const room = APART * (a.kind.size + b.kind.size) / 2;
+        if (d >= room || this.active.includes(a)) continue;
+        const push = Math.min(room - d, delta * 2.5);
+        const [x, z] = [a.hunter.x + (dx / d) * push, a.hunter.z + (dz / d) * push];
+        if (a.hunter.clear(x, z)) { a.hunter.x = x; a.hunter.z = z; }
+      }
+      // Den som venter, viker når du kommer mot den.
       if (!this.active.includes(a) && a.hunter.ring && !shy(a)) {
         const [dx, dz] = [a.hunter.x - player.x, a.hunter.z - player.z];
         const d = Math.hypot(dx, dz) || 0.01;
@@ -341,17 +351,17 @@ export class Crowd {
       if (!how || far > how.from * m.kind.size || hunter.bane.wallsBetween(hunter.x, hunter.z, player.x, player.z)) return false;
       // Et kast trenger fri bane.
       if ((how.dash || how.charge) && far > 1 && !hunter.clear(hunter.x + (player.x - hunter.x) * 0.7, hunter.z + (player.z - hunter.z) * 0.7)) return false;
-      m.attack = new Attack(m, warningOf(m, this.pace.windup ?? 1) * rules().warning * (this.eased ?? 1) * slower(m));
+      m.attack = new Attack(m, (this.pace.windup ?? 1) * rules().warning);
       this.chosen(m);
       hunter.held = true;
-      m.voice.tells(how.tell);
+      m.voice.once(how.tell, 1);
     }
     m.windup = m.attack.time + 0.0001;
     const { attack } = m;
     const what = attack.update(delta, player, this);
     if (what) {
       const dizzy = hunter.stun > 0; // parert, eller rett i veggen
-      this.leave(m, attack.how.heave ? 0.4 : MISS * (this.pace.miss ?? 1) * pauseOf(m));
+      this.leave(m, attack.how.heave ? 0.4 : MISS * (this.pace.miss ?? 1));
       if (what === 'ferdig' && attack.how.heavy && !attack.how.heave && !dizzy) m.expose(LATE); // det tunge slaget bommet, og nå er det din tur
     }
     return what === 'treff';

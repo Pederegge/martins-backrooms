@@ -142,7 +142,7 @@ export class Antics {
       if (a?.y > head.y + 0.05 || b?.y > head.y + 0.05) return 'vink';
       if (a && b && hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.16) return 'klapp';
     }
-    return { wave: 'vink', five: 'vink', heart: 'vink', clap: 'klapp', chest: 'bryst', itch: 'dans', dab: 'dans' }[game.signs?.now?.id] ?? (this.pace > 0.8 ? 'dans' : null);
+    return { wave: 'vink', clap: 'klapp', chest: 'bryst' }[game.signs?.now?.id] ?? (this.pace > 0.8 ? 'dans' : null);
   }
 
   // Slår du deg på brystet med begge hender? Hånda må ut igjen mellom hvert slag.

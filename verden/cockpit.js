@@ -378,7 +378,7 @@ export class Cockpit {
   }
 
   // Skjermen: hva du skal gjøre nå, og hvor langt du er kommet. icon er et lite bilde ved siden av.
-  draw(words, { icon = null, done = 0, of = 0, colour = '#7dffb8', label = null } = {}) {
+  draw(words, { icon = null, done = 0, of = 0, colour = '#7dffb8' } = {}) {
     const { pen, map } = this.screen;
     pen.fillStyle = '#020806';
     pen.fillRect(0, 0, 768, 400);
@@ -390,7 +390,7 @@ export class Cockpit {
     pen.textAlign = 'left';
     pen.fillText('FIGHTER 03', 30, 34);
     pen.textAlign = 'right';
-    pen.fillText(label ?? (of ? `START SEQ ${Math.min(done + 1, of)}/${of}` : 'SYS CHECK'), 738, 34);
+    pen.fillText(of ? `START SEQ ${Math.min(done + 1, of)}/${of}` : 'SYS CHECK', 738, 34);
     pen.fillRect(24, 56, 720, 3);
     pen.globalAlpha = 1;
     pen.textAlign = 'center';

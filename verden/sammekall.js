@@ -10,7 +10,6 @@ const AWAY = new THREE.Sphere(new THREE.Vector3(0, -1e7, 0), 0); // en kule inge
 const STILL = new THREE.Matrix4();
 const { onBeforeRender: PLAIN } = THREE.Object3D.prototype;
 const frustum = new THREE.Frustum();
-const pair = new THREE.FrustumArray(); // begge øynene, når de tegnes i ett (?multiview)
 const view = new THREE.Matrix4();
 const turn = new THREE.Matrix3();
 const spot = new THREE.Vector3();
@@ -148,12 +147,12 @@ class Together extends THREE.Mesh {
       for (const p of this.parts) p.far = p.ball.center.distanceTo(eye) - p.ball.radius;
       this.parts.sort((a, b) => a.far - b.far);
     }
-    const seen = camera.isArrayCamera ? pair.setFromArrayCamera(camera) : frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+    frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
     let n = 0;
     let left = this.parts.length;
     for (const { o, g, ball, from, count } of this.parts) {
       left--;
-      if (!(o.layers.test(camera.layers) && seen.intersectsSphere(ball) && this.shown(o))) continue;
+      if (!(o.layers.test(camera.layers) && frustum.intersectsSphere(ball) && this.shown(o))) continue;
       const { runs } = o.userData;
       if (runs) {
         const few = runs.length > RUNS || n + runs.length + left > this._multiDrawStarts.length ? [[runs[0][0], runs.at(-1)[1]]] : runs;

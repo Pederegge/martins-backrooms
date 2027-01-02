@@ -23,13 +23,13 @@ const plain = (a) => (a.isInterleavedBufferAttribute || a.normalized ? Float32Ar
 function gather(what, body) {
   const all = what.reduce((sum, { mesh }) => sum + mesh.geometry.attributes.position.count, 0);
   const out = blank(all);
-  const index = new Uint32Array(what.reduce((sum, { mesh: { geometry: g } }) => sum + (g.userData.base ?? (g.index ?? g.attributes.position).count), 0));
+  const index = new Uint32Array(what.reduce((sum, { mesh: { geometry: g } }) => sum + (g.index ?? g.attributes.position).count, 0));
   const { bones, boneInverses } = body.skeleton;
   let [from, last] = [0, 0];
   for (const { mesh, part } of what) {
     const { geometry: { index: list, attributes: at } } = mesh;
     const many = at.position.count;
-    const three = mesh.geometry.userData.base ?? (list ?? at.position).count; // uten dottene i pelsen, se dotter.js
+    const three = (list ?? at.position).count;
     for (let i = 0; i < three; i++) index[last + i] = from + (list ? list.array[i] : i);
     last += three;
     out.position.set(plain(at.position), 3 * from);

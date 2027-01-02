@@ -121,7 +121,7 @@ class Twin {
     const { m, i, turn } = this;
     const { hunter: h, attack: a } = m;
     return [i, turn, m.away > 0 ? 0 : m.name, short(h.x), short(h.z), short(h.turn), Math.max(0, STATES.indexOf(h.state)), short(m.sunk), short(m.health), short(m.opened), short(h.stun), m.armour, m.shield, (m.armed ? 1 : 0) + 2 * lossOf(m), // armene som er borte, følger med
-       short(m.roar), m.fury ? 1 : 0, m.whole ?? 0, short(h.fear),
+       short(m.roar), m.wild ? 2 : m.fury ? 1 : 0, m.whole ?? 0, short(h.fear),
       ...(a ? [NAMES_OF.get(a.how) ?? 'vanlig', short(a.time), short(a.wind), a.done, short(a.lift)] : [])];
   }
 
@@ -148,7 +148,7 @@ class Twin {
     if (lost !== lossOf(m)) ['L', 'R'].forEach((side, i) => { if ((lost >> i) & 1) game.sever(m, side, null, true); });
     if (roar > 0 && m.roar <= 0) m.voice.once('uhyre', 1, undefined, 0.8 * m.kind.pitch + 0.3);
     if (fury && !m.fury && m.kind.molten) for (const o of m.figure.meshes) if (o.name === 'Glød') o.material.userData.glow.setRGB(...m.kind.molten);
-    Object.assign(m, { health, armour, shield, roar, fury: fury === 1, whole: whole || null, opened, wide: Math.max(m.wide ?? 0, opened) });
+    Object.assign(m, { health, armour, shield, roar, fury: fury > 0, wild: fury > 1, whole: whole || null, opened, wide: Math.max(m.wide ?? 0, opened) });
     if (whole) m.full = whole;
     if (stun > 0) m.shaking = true;
     this.stun = m.hunter.stun = number(stun, 0, 20);

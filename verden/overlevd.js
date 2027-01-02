@@ -50,8 +50,7 @@ export class Survived {
     pen.arc(88, 232, 66, 0, 2 * Math.PI);
     Object.assign(pen, { strokeStyle: style.LEAF, lineWidth: 5 });
     pen.stroke();
-    style.write(pen, 'ACE THE APE', 398, 34, 38, style.LEAF, { align: 'center', weight: 900, room: 400 }); // de vet hvem du er
-    style.write(pen, clock(this.time), 398, 100, 80, style.PALE, { align: 'center', weight: 900, room: 400 });
+    style.write(pen, clock(this.time), 398, 74, 104, style.PALE, { align: 'center', weight: 900, room: 400 });
     const [from, room, most] = [244, 350, Math.max(LEAST, this.time * 1.12)];
     [...BEFORE.map((s) => [s, style.SOFT]).reverse(), [this.time, style.LEAF, true]].sort((a, b) => b[0] - a[0]).forEach(([s, colour, you], i) => {
       const [y, to] = [158 + i * 42, from + room * (s / most)];

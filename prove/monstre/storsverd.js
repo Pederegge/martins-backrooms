@@ -125,8 +125,33 @@ function hilt(k) {
   }
 }
 
-// Hele sverdet. Skaftet er i origo, og bladet peker langs Y.
-export function swordMesh() {
+// Syr deler som står i ro sammen til én form, der de står nå, så sverdet tegnes i færre kall. Hver del har sin egen skala, og normalene får den samme.
+function joined(list) {
+  const many = list.reduce((n, m) => n + m.geometry.attributes.position.count, 0);
+  const out = { position: new Float32Array(many * 3), normal: new Float32Array(many * 3), at: new Float32Array(many * 3), tint: new Float32Array(many * 3), gloss: new Float32Array(many) };
+  let first = 0;
+  for (const m of list) {
+    const from = m.geometry.attributes;
+    const e = m.userData.all.elements;
+    for (let i = 0; i < from.position.count; i++) {
+      const [p, n, k] = [from.position.array, from.normal.array, i * 3];
+      for (let j = 0; j < 3; j++) {
+        out.position[(first + i) * 3 + j] = e[j] * p[k] + e[4 + j] * p[k + 1] + e[8 + j] * p[k + 2] + e[12 + j];
+        out.normal[(first + i) * 3 + j] = e[j] * n[k] + e[4 + j] * n[k + 1] + e[8 + j] * n[k + 2];
+      }
+    }
+    out.at.set(from.position.array, first * 3);
+    out.tint.set(from.tint.array, first * 3);
+    out.gloss.set(from.gloss.array, first);
+    first += from.position.count;
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, values] of Object.entries(out)) g.setAttribute(name, new THREE.BufferAttribute(values, name === 'gloss' ? 1 : 3));
+  return g;
+}
+
+// Hele sverdet. Skaftet er i origo, og bladet peker langs Y. loose er for den som skal ha delene hver for seg.
+export function swordMesh({ loose = false } = {}) {
   const root = new THREE.Group();
   const uniforms = { ...MIRROR_UNIFORMS, uTime: { value: 0 }, uPower: { value: 0 }, uFlash: { value: 0 }, uLive: { value: 0 }, uColour: { value: new THREE.Color() } };
   const steel = new THREE.ShaderMaterial({
@@ -231,7 +256,12 @@ export function swordMesh() {
   });
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 1.08, 1, 6).translate(0, 0.55, 0), bolts);
   glow.frustumCulled = false;
-  root.add(glow, dark, golden); // sist, for delene hentes ut etter plassen sin
+  // Når kraften står stille, tegnes alle delene som én. Mens en ny del glir på plass, tegnes de løse.
+  const still = new THREE.Mesh(new THREE.BufferGeometry(), paint({ at: true }));
+  still.material.uniforms = material.uniforms;
+  still.frustumCulled = still.visible = false;
+  let level = -1;
+  root.add(glow, dark, golden, still); // sist, for delene hentes ut etter plassen sin
 
   let look = null; // et utseende fra butikken, eller null når det er strømsverdet
   const state = { power: 0, long: 0.7 };
@@ -280,6 +310,17 @@ export function swordMesh() {
       line.scale.set(wide, long, 1.2);
       guard.scale.set(1 / wide, 1 / long, 1 / 1.2);
       look?.blade.scale.set(0.9 + 0.05 * p, long, 1 + 0.05 * p);
+      still.visible = !loose && !look && p === power && Number.isInteger(p);
+      if (!still.visible) { if (!look) grip.visible = true; return; }
+      const list = [grip, dark, golden, ...parts].filter((m) => m === grip || m.visible);
+      if (level !== p) {
+        level = p;
+        if (line.visible) list.push(guard);
+        for (const m of list) { m.updateMatrix(); m.userData.all = m.parent === root ? m.matrix.clone() : m.parent.matrix.clone().multiply(m.matrix); }
+        still.geometry.dispose();
+        still.geometry = joined(list);
+      }
+      for (const m of [grip, dark, golden, ...parts]) m.visible = false;
     },
     dispose() { root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); },
   };
@@ -288,7 +329,7 @@ export function swordMesh() {
 // Å bygge et helt sverd for å ta ut én del av det er tungt. Der delene skal deles ut midt i en kamp, bygges de derfor på forhånd og ligger her.
 const made = new Map();
 export function readySwordParts() {
-  const whole = swordMesh();
+  const whole = swordMesh({ loose: true });
   whole.update(100, 4);
   whole.root.children.slice(2, 2 + MOST).forEach((mesh, level) => made.set(level, swordPart(mesh)));
   return [...made.values()];
@@ -299,7 +340,7 @@ export function swordPartMesh(level = 1) {
   const which = THREE.MathUtils.clamp(level, 0, MOST - 1);
   const ready = made.get(which);
   if (ready) { made.delete(which); return ready; }
-  const whole = swordMesh();
+  const whole = swordMesh({ loose: true });
   whole.update(100, 4);
   return swordPart(whole.root.children[2 + which]);
 }

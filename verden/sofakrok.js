@@ -228,7 +228,7 @@ export class SofaCorner {
     game.shudder?.(0.5, 60);
     this.console.join(side, { name: 'YOU', ape: chosenApe(), human: true, read: () => this.read() });
     this.invite(1 - side);
-    if (!this.told) { this.told = true; game.say(game.inVR ? 'Y to get up.' : 'WASD, J and K.\nP to get up.', 5); }
+    if (!this.told) { this.told = true; game.say(game.inVR ? 'Y to get up.' : 'WASD, J and K.\nX to get up.', 5); }
   }
 
   // Setter deg et sted med ansiktet mot TV-en.

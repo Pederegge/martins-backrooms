@@ -52,8 +52,6 @@ function keepNumber(material) {
 
 // Et lite bilde ingen ser, med samme fargeregning som i brillene. Ellers lages programmene på nytt der.
 export function hiddenPicture(renderer) {
-  const both = renderer.xr.isMultiview && renderer.createMultiviewRenderTarget(16, 16); // brillene tegner begge øynene i ett, og det er egne programmer
-  if (both) return both;
   const target = new THREE.WebGLRenderTarget(16, 16);
   target.texture.colorSpace = renderer.outputColorSpace;
   target.isXRRenderTarget = true;

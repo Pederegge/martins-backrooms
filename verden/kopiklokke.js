@@ -61,9 +61,8 @@ export class CopyClock {
     this.time += delta;
     const { left } = this;
     // I det siste minuttet blinker den, og hele tiden når tiden er ute.
-    this.angry = Math.max(0, (this.angry ?? 0) - delta); // etter et feil valg
-    const hot = (left <= 60 || this.angry > 0) && this.time % 1 < 0.5;
-    if (left > 0) this.draw(clock(Math.ceil(left)), this.angry > 0 ? 'WRONG BO  -30 SEC' : 'COPIES GET OUT IN', hot); else this.draw('THEY ARE OUT', 'WARNING', hot);
+    const hot = left <= 60 && this.time % 1 < 0.5;
+    if (left > 0) this.draw(clock(Math.ceil(left)), 'COPIES GET OUT IN', hot); else this.draw('THEY ARE OUT', 'WARNING', hot);
     if (game.trip || game.scare || quest.finale) return;
     const pip = chapter.friends.mates[0];
     // Pip forklarer den i det første rommet.

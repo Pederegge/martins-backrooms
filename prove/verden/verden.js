@@ -598,7 +598,7 @@ export async function buildWorld(bane, renderer, behind = false) {
       const { rgb } = LAMP_COLOURS[t.colour];
       const item = { place: [x, low + middleOf(bane), z - backOf(bane), doors.seed(t.to, Math.random())], size: bane.sea ? [3.7, 4.0] : [2.3, 3.1], tint: [...rgb, t.locked || sealed(t) ? 1 : 0] };
       if (t.locked || sealed(t)) {
-        const mesh = look.billboards([item], doors);
+        const mesh = look.billboards([item], doors, 6);
         locked.set(t, { mesh, shut: 1, opening: false });
         group.add(mesh);
       } else {
@@ -655,9 +655,10 @@ export async function buildWorld(bane, renderer, behind = false) {
     arena.prepare(made(stone), stone, made(sand), sand, set[`floor${SHIP}`].uniforms.uMap.value);
   }
   if (made) group.add(...made.flatMap((r) => r.meshes), look.billboards(bane.glows.map((g) => ({ place: [g.x, g.y, g.z, 0], size: g.under ? [1.5, 1.1] : [2.2, 1.8], tint: [...g.rgb, STEADY] })), set.halo));
-  group.add(...surfaces, ...buildLamps(bane, set));
+  const shining = buildLamps(bane, set);
+  group.add(...surfaces, ...shining);
   const flying = flames.length ? look.billboards(sparks, set.embers) : null;
-  if (arena) { arena.sparks = flying; arena.barrels = bane.things.filter((t) => t.type === 'ild').map((t) => [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]); for (const at of arena.barrels) arena.cast?.light(...at); }
+  if (arena) { arena.sparks = flying; if (!bane.things.some((t) => t.type === 'lampe')) arena.coals = shining.find((m) => m.material === set.lamp); arena.barrels = bane.things.filter((t) => t.type === 'ild').map((t) => [(t.x + 0.5) * CELL, (t.y + 0.5) * CELL]); for (const at of arena.barrels) arena.cast?.light(...at); }
   if (flying) group.add(arena ? arena.kindle(flames, set.flame) : look.billboards(flames, set.flame), flying);
   if (portals.length) group.add(look.billboards(portals, doors, 6));
   if (feet.length) group.add(look.contacts(feet));

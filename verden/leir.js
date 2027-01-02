@@ -10,7 +10,7 @@ const PIECE = 6;                // og så lange biter er de delt i, så toppen f
 const ROOM = 0.42;              // så mye plass trenger en vakt fra midten av muren
 
 // Et hus uten tak: x0, z0, x1, z1 og åpningene, som [side, fra, til]. n og s er veggene mot nord og sør, v og o mot vest og øst.
-export const HOUSES = [
+const HOUSES = [
   [23, 33.5, 31, 38.5, [['s', 26, 27.8], ['o', 34.7, 36.4]]],
   [37.5, 33.5, 43.5, 37.7, [['n', 39.4, 41.2], ['v', 35, 36.7]]],
   [19.5, 23, 26, 27.2, [['s', 21.4, 23.2], ['o', 24.4, 26]]],

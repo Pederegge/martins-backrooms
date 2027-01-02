@@ -101,15 +101,6 @@ export function skylight({ gloss, glass }, shadows, [x0, x1, z0, z1, h, thick], 
   shadows.push({ at: [cx, h - thick, cz], wide: [w / 2, d / 2], soft: 0.4, much: 0.6 });
 }
 
-// Bananplantene i en kasse: foten og hvor høye de er. Banen gjør stammene faste.
-export function stems([x0, x1, z0, z1], seed) {
-  const [cx, cz, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0], long = Math.max(w, d), plants = Math.round(long / 0.95);
-  return Array.from({ length: plants }, (_, k) => {
-    const s = ((k + 0.5) / plants - 0.5) * (long - 0.5), off = 0.2 * (roll(k + seed) - 0.5);
-    return { x: w > d ? cx + s : cx + off, z: w > d ? cz + off : cz + s, high: k % 2 ? 0 : 0.75 + 0.5 * roll(seed * 3 + k) };
-  });
-}
-
 // En plantekasse med jord, bananplanter og bregner.
 export function bed({ wood, gloss, green }, shadows, [x0, x1, z0, z1, h, thick], seed) {
   const [cx, cz, w, d] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
@@ -123,7 +114,12 @@ export function bed({ wood, gloss, green }, shadows, [x0, x1, z0, z1, h, thick],
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) wood.box([cx + a * (w / 2 - 0.03), h - thick / 2 + 0.03, cz + b * (d / 2 - 0.03)], [0.14, thick + 0.06, 0.14], { tint: [0.75, 0.55, 0.4], scale: 0.5 });
   gloss.box([cx, h - 0.09, cz], [w - 0.18, 0.08, d - 0.18], { tint: EARTH, under: false });
   shadows.push({ at: [cx, low, cz], wide: [w / 2, d / 2], soft: 0.4, much: 0.65 });
-  for (const [k, { x, z, high }] of stems([x0, x1, z0, z1], seed).entries()) {
+  const long = Math.max(w, d);
+  const plants = Math.round(long / 0.95);
+  for (let k = 0; k < plants; k++) {
+    const s = ((k + 0.5) / plants - 0.5) * (long - 0.5);
+    const [x, z] = w > d ? [cx + s, cz + 0.2 * (roll(k + seed) - 0.5)] : [cx + 0.2 * (roll(k + seed) - 0.5), cz + s];
+    const high = k % 2 ? 0 : 0.75 + 0.5 * roll(seed * 3 + k);
     if (high) gloss.tube([x, h - 0.1, z], [x + 0.05, h + high, z], 0.075, [0.42, 0.5, 0.22], 10, 0.05);
     const many = high ? 9 : 11;
     for (let i = 0; i < many; i++) {
