@@ -82,10 +82,10 @@ export function growth(jungle, middle) {
       if (extra.y < 0.0) { // et blad på bakken. Det krøller seg, så lyset tar kanten
         float long_ = (0.042 + 0.05 * pick) * near, lie = up - 0.5;
         vec2 at = place.xz + out_ * (0.03 + 0.24 * pick) + out_ * lie * long_ * 2.0 + side * position.x * long_ * 0.5 * (up > 0.1 && up < 0.9 ? 1.05 : 0.2);
-        w = vec3(at.x, place.y + 0.014 + 0.5 * long_ * (lie * lie * 2.4 + 0.4 * pick * position.x * position.x), at.y);
+        w = vec3(at.x, place.y + 0.01 + 0.5 * long_ * (lie * lie * 1.3 + 0.25 * pick * position.x * position.x), at.y);
         vN = normalize(vec3(-out_.x * lie * 1.9 + side.x * position.x * 0.4, 1.0, -out_.y * lie * 1.9 + side.y * position.x * 0.4));
         float kind = fract(pick * 5.0);
-        vTint = (kind < 0.45 ? vec3(0.2, 0.085, 0.022) : kind < 0.8 ? vec3(0.3, 0.18, 0.05) : vec3(0.34, 0.12, 0.03)) * (0.6 + 0.6 * fract(pick * 11.0));
+        vTint = (kind < 0.5 ? vec3(0.15, 0.08, 0.032) : kind < 0.75 ? vec3(0.25, 0.17, 0.06) : kind < 0.88 ? vec3(0.13, 0.15, 0.03) : vec3(0.3, 0.11, 0.03)) * (0.5 + 0.7 * fract(pick * 11.0)) * mix(0.75, 1.15, abs(position.x));
       } else {
         float tall = (0.1 + 0.2 * pick * pick + 0.2 * extra.y) * near * (0.6 + 0.4 * extra.y), lean = (0.3 + 0.5 * fract(pick * 3.7)) * tall;
         vec2 root = place.xz + out_ * 0.05 * (0.4 + b * 0.35);
@@ -108,7 +108,7 @@ export function growth(jungle, middle) {
 
 // Røtter som ligger over stien, med de samme tallene som stammene har, og mosegrodde steiner langs den.
 export function litter(bane, middle) {
-  const [parts, stones] = [[], []];
+  const [parts, stones, spots] = [[], [], []]; // spots er der det blir mørkt inntil bakken
   const done = (g, bare) => { g.setAttribute('ao', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(bare), 1)); parts.push(g); };
   const trees = bane.trunks.filter((t) => t.tree);
   trees.forEach((t, i) => {
@@ -152,7 +152,8 @@ export function litter(bane, middle) {
       p.setXYZ(n, a * s * big * 1.25, b * s * big * 0.72, c * s * big);
     }
     g.rotateY(i * 2.4).computeVertexNormals();
-    stones.push(g.translate(x, bane.earthAt(x, z) + big * 0.22, z));
+    stones.push(g.translate(x, bane.earthAt(x, z) + big * 0.1, z));
+    spots.push({ x, z, r: big * 2.1 });
   }
-  return { roots: parts, stones };
+  return { roots: parts, stones, spots };
 }

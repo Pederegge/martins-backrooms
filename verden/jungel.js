@@ -299,13 +299,13 @@ export class Jungle {
     return this.make('varying vec3 vIn, vUp; void main() { vUv = uv; vSeed = 0.0; vIn = position; vUp = normal; vec4 w = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', `varying vec3 vIn, vUp; void main() {
       vec3 k = abs(normalize(vUp)); vec2 q = k.y > max(k.x, k.z) ? vIn.xz : k.x > k.z ? vIn.zy : vIn.xy;
       vec4 t = texture2D(uBark, q.yx * 0.55 + 0.2), f = texture2D(uBark, q * 1.3);
-      float big = texture2D(uNoise, q * 0.35).r, fine = texture2D(uNoise, q * 2.3).b, fur = texture2D(uNoise, q * 4.1).g;
+      float big = texture2D(uNoise, q * 0.35).r, fine = texture2D(uNoise, q * 2.3).b, fur = mix(texture2D(uNoise, q * 4.1).g, texture2D(uNoise, q * 13.0 + 0.2).b, 0.45);
       float h = 0.6 * t.a + 0.4 * f.a;
       vec3 c = mix(vec3(0.085, 0.088, 0.085), vec3(0.19, 0.187, 0.165), h) * (0.55 + 0.6 * big + 0.5 * fine);
       c = mix(c, vec3(0.3, 0.32, 0.22), 0.55 * smoothstep(0.58, 0.66, fine * 0.6 + big * 0.5)); // lav
       c *= mix(0.4, 1.0, smoothstep(0.15, 0.3, h)); // sprekker
-      float moss = smoothstep(0.35, 0.62, vUp.y * 0.75 + 0.9 * (big - 0.35) + 0.25 * (fine - 0.5));
-      c = mix(c, mix(vec3(0.03, 0.055, 0.008), vec3(0.13, 0.2, 0.025), clamp(2.2 * (fur - 0.3) + 0.9 * (fine - 0.3), 0.0, 1.0)), moss);
+      float moss = smoothstep(0.3, 0.72, vUp.y * 0.75 + 0.7 * (big - 0.35) + 0.6 * (fur - 0.4) + 0.3 * (fine - 0.5));
+      c = mix(c, mix(vec3(0.022, 0.042, 0.009), vec3(0.085, 0.145, 0.026), clamp(2.2 * (fur - 0.3) + 0.9 * (fine - 0.3), 0.0, 1.0)), moss);
       vec3 n = normalize(vN + (1.0 - moss) * 0.5 * vec3(t.a - 0.45, f.a - 0.45, t.a - f.a) + moss * 0.5 * vec3(fur - 0.45, 0.1, fine - 0.45));
       vec3 s = shadeAt(vP);
       c = lit(c * 1.3, vP, n, 0.0, 0.015, vec2(s.x, mix(s.y, 1.0, 0.3)), mix(0.4, 1.0, smoothstep(-0.5, 0.25, vIn.y))); ${DONE} }`);
@@ -351,7 +351,7 @@ export class Jungle {
     for (const { x, z, r } of tables) this.roots.push(r === TABLE ? { x, z, r: 0.95, soft: true } : { x, z, r: r * 2.4, trunk: r });
     const low = tables.map((t) => trunkShape({ ...t, r: t.r * 0.9, tall: t.high, sides: 20, rows: t.high > 1 ? 7 : 5, broken: 1 }));
     const extra = this.wild ? litter(this.bane, MIDDLE) : null;
-    if (extra) this.add(new THREE.Mesh(mergeGeometries(extra.stones), this.stone()));
+    if (extra) { this.add(new THREE.Mesh(mergeGeometries(extra.stones), this.stone())); this.roots.push(...extra.spots); }
     const g = mergeGeometries([...near, ...far, ...limbs, ...(cut ? [stump] : []), ...low, ...(extra?.roots ?? [])]);
     this.barkCode = `
       vec4 t = texture2D(uBark, vUv), big = texture2D(uBark, vUv * 0.31 + 0.4);
@@ -411,7 +411,7 @@ export class Jungle {
     // I starten går dere rett gjennom løvet her.
     if (bane.trunks.includes(TREE)) for (let i = 0; i < 150; i++) hang(MIDDLE + (roll(i + 0.2) - 0.5) * 15, 0.1 + 5.4 * roll(i + 0.4), CURTAIN - 0.9 - 1.3 * roll(i + 0.8), 1.5 + 1.1 * roll(i + 0.7), i + 900);
     const at = (tile, v = 'uv') => `vUv = ${vec(TILE[tile].slice(0, 2))} + ${v} * ${vec(TILE[tile].slice(2))};`;
-    this.add(ahead(instanced(bunch, places, this.make(`attribute vec4 place, extra;
+    this.add(ahead(instanced(bunch, places, this.make(`attribute vec4 place, extra; uniform float uRich;
       void main() {
         ${at('branch')} vSeed = place.w;
         float s = sin(extra.y), c = cos(extra.y);
@@ -426,7 +426,8 @@ export class Jungle {
         vec4 t = texture2D(uLeaves, vUv); ${EDGE}
         vec3 c = t.rgb * mix(vec3(0.8, 0.95, 0.7), vec3(1.25, 1.1, 0.75), vSeed);
         c *= vLight; ${LEAFY} }`, { ...CUT, light: `float sun = smoothstep(0.35, 0.6, texture2D(uNoise, vP.xz * 0.05 + vP.y * 0.03).r + 0.12);
-        vLight = lit(vec3(1.0), vP, vN, 0.9, 0.0, vec2(sun, 1.0), 0.75 + 0.25 * sun);` }), extra)));
+        float deep = mix(1.0, 0.24 + 1.0 * smoothstep(0.12, 0.62, length(position)) + 0.12 * vN.y, uRich); // mørkt inne i klasen, lyst ytterst
+        vLight = deep * lit(vec3(1.0), vP, vN, 0.9, 0.0, vec2(sun, 1.0), 0.75 + 0.25 * sun);` }), extra)));
 
     // Et blad: en bue ut fra midten av planten. position.z er hvilket blad det er, og uv er stedet på det.
     const plant = (many, rows = 5) => {
@@ -752,7 +753,7 @@ export class Jungle {
       day = mix(day, mist * 0.95, smoothstep(0.012, -0.012, w.y - close));
       night = mix(night, vec3(0.012, 0.022, 0.03), smoothstep(0.012, -0.012, w.y - far));
       if (uRich > 0.0) { // ordentlig skog innover: tre rekker stammer med løv over, blekere jo lenger unna
-        vec3 seen = day;
+        vec3 seen = mix(day, mist * 1.5, 0.75 * smoothstep(0.55, 0.2, w.y));
         for (int i = 0; i < 3; i++) {
           float k = float(i), many = 190.0 - 55.0 * k, q = turn * many + k * 0.37, id = floor(q), luck = fract(sin(id * 12.98 + k * 7.7) * 43758.5);
           float bend = 0.1 * sin(w.y * 7.0 + luck * 20.0), wide = 0.07 + 0.13 * luck * luck + 0.02 * k;
@@ -842,7 +843,7 @@ export class Jungle {
         vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), -f)), u = cross(-f, r);
         float beat = extra.y > 0.5 ? 9.0 + 5.0 * place.w : 6.0 + 9.0 * uFlee;
         float flap = extra.y > 0.5 ? 0.15 + 1.1 * (0.5 + 0.5 * sin(uTime * beat + place.w * 9.0)) : 0.65 * sin(uTime * beat + place.w * 20.0) * (0.35 + 0.65 * smoothstep(-0.2, 0.5, sin(uTime * 0.8 + place.w * 9.0) + uFlee * 2.0));
-        vec3 p = position; float on = step(0.5, uv.y) * step(uv.y, 1.5);
+        vec3 p = position * (extra.y > 0.5 ? smoothstep(0.45, 1.1, distance(c, cameraPosition)) : 1.0); float on = step(0.5, uv.y) * step(uv.y, 1.5); // sommerfuglene flyr aldri opp i øynene
         if (extra.y > 0.5) { p.z *= on > 0.5 ? 2.6 : 0.7; if (uv.y > 1.5) p *= 0.0; }
         p.y += on * abs(p.x) * sin(flap) * (1.0 + 0.5 * uv.x); p.x *= mix(1.0, cos(flap), on);
         vP = c + (r * p.x + u * p.y - f * p.z) * extra.x;
