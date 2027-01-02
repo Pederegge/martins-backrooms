@@ -112,6 +112,14 @@ export class Furniture {
     return ok;
   }
 
+  // Står man alt tett inntil et møbel, går det an å gå dit det er bedre plass. Ellers finnes det ingen vei ut derfra.
+  eases(bane, i, j, ni, nj, room) {
+    const [x, z] = [ni * FINE, nj * FINE];
+    const tight = (a, b) => Math.min(room, ...this.around(a, b).map((o) => Furniture.distance(o, a, b)));
+    const now = tight(i * FINE, j * FINE);
+    return now < room && tight(x, z) > now && bane.isInside(x, z) && !bane.holeAt(Math.floor(x / CELL), Math.floor(z / CELL)) && !bane.wallsBetween(i * FINE, j * FINE, x, z);
+  }
+
   // Veien rundt et møbel det siste stykket fram til noen, i små skritt. Svarer med neste sted å gå, eller null. close er så nær det må.
   way(bane, from, to, close, room) {
     if (Math.hypot(to.x - from.x, to.z - from.z) > NEARBY) return null;
@@ -133,7 +141,7 @@ export class Furniture {
       for (let side = 0; side < 4; side++) {
         const [ni, nj] = [i + AROUND[side][0], j + AROUND[side][1]];
         const key = nj * WIDE + ni;
-        if (came.has(key) || Math.hypot(ni * FINE - from.x, nj * FINE - from.z) > NEARBY || !this.step(bane, i, j, side, room)
+        if (came.has(key) || Math.hypot(ni * FINE - from.x, nj * FINE - from.z) > NEARBY || !(this.step(bane, i, j, side, room) || this.eases(bane, i, j, ni, nj, room))
           || bane.sheltered(Math.floor((ni * FINE) / CELL), Math.floor((nj * FINE) / CELL))) continue;
         came.set(key, [i, j]);
         queue.push([ni, nj]);
