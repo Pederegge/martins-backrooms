@@ -10,7 +10,7 @@ const [WIDE, HIGH, LOW] = [9.3, 0.73, 2.68]; // skjermen på hver side, i meter,
 const OUT = 0.66;                 // så langt foran brystningen står den
 const [W, H] = [2048, 160];       // punktene i bildet på båndet
 // Fire tavler i stedet for et bånd hele veien rundt. Sett false her, så er båndet tilbake.
-export const BOARDS = true;
+export const BOARDS = false;
 const SIGN = { wide: 8.4, high: 2.1, w: 1024, h: 256, y: 4.78 }; // skiltet, og høyden til midten av det
 const BAR = { x: 752, y: 110, w: 560, h: 32 };                    // måleren i båndet, i punkter
 export const GIFT = 65;           // så godt likt må du være før de kaster ned noe
