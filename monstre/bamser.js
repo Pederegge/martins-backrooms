@@ -6,7 +6,6 @@
 import * as THREE from 'three';
 import { CELL, SIZE } from '../verden/bane.js';
 import { Drops } from '../verden/vann.js';
-import { beast } from './dotter.js';
 import { Figure } from './figur.js';
 import { Hunter } from './jeger.js';
 import { KINDS, Monster } from './monster.js';
@@ -30,6 +29,7 @@ const CLOSEST = 3.4;         // nærmere enn dette kommer de aldri av seg selv
 const ROTS = 7;              // sekunder den bruker på å råtne
 const HEALS = 2.5;           // og på å bli hel igjen
 const STANDS = 8;            // nærmere enn dette står den med armene ute
+const SHINE = [0.62, 0.7, 0.5]; // øynene i mørket
 
 // Jakten
 const HUNTERS = 2;           // så mange kan jage deg samtidig
@@ -49,7 +49,7 @@ const HOLDS = 1.4;           // og så lenge etter hylet venter den minst før d
 const DONE = 4;              // har den ikke sett deg på så lenge, går den ned i gresset igjen
 KINDS.bamsejeger = {
   hold: [0.46, 0.5, 0.55],
-  figure: 'bamse', own: true, health: 3, size: BIGGER, pitch: 0.75, moves: ['bamseklem'], stride: { Gå: 0.5, Løp: 0.75 },
+  figure: 'bamse', own: true, health: 3, size: BIGGER, pitch: 0.75, moves: ['bamseklem'], glow: { RåttenØyne: [1.3, 1.45, 0.95] }, stride: { Gå: 0.5, Løp: 0.75 },
   choices: { walk: 1.5, chase: 2.9, sight: 18, hearing: 9, memory: 5, stamina: 18, reach: 1.0 },
 };
 
@@ -67,13 +67,12 @@ export class Bears {
     this.bears = COLOURS.map((colour, i) => {
       const figure = new Figure(file, light, { own: true });
       figure.uniforms.uPlush.value = 1;
-      beast(figure, 'bamse');
       const part = (name) => figure.meshes.find((m) => m.name === name).material;
       part('Kropp').color.setRGB(...colour.map((c) => 0.10 + 0.88 * c), THREE.LinearSRGBColorSpace).multiplyScalar(1.5);
       part('Råtten').color.setRGB(...colour.map((c) => 1.35 + 0.35 * c), THREE.LinearSRGBColorSpace); // litt av fargen er igjen
       figure.uniforms.uTorch.value = 0.25;
       this.group.add(figure.root);
-      return { figure, shadow: new GroundShadow(this.group), size: SIZES[i], x: 0, z: 0, turn: 0, state: 'borte', clock: 0, sunk: 1, colour };
+      return { figure, shadow: new GroundShadow(this.group), eyes: [part('RåttenØyne').userData.glow], shine: 0, size: SIZES[i], x: 0, z: 0, turn: 0, state: 'borte', clock: 0, sunk: 1, colour };
     });
     scene.add(this.group);
     this.paths = new Hunter(bane); // veien ut av husene
@@ -461,6 +460,9 @@ export class Bears {
     const torch = figure.uniforms.uTorch;
     torch.value = mix(torch.value, bear === this.turning ? LIT : 0.25, soft(delta, 1.6));
     figure.update(delta, head);
+    // Øynene fanger lyset i mørket, som på et dyr.
+    bear.shine = mix(bear.shine, (bear.state === 'sitter' && bear.clock > 2) || (bear.state === 'råtner' && figure.rot.value > 0.6) ? 1 : 0, soft(delta, bear.state === 'råtner' ? 2.5 : 0.7));
+    for (const eye of bear.eyes) eye.setRGB(...SHINE).multiplyScalar(bear.shine);
     // Den råtne løfter hodet, så du ser munnen.
     if (!bear.open && !bear.woken) figure.bones.Hode.rotateX(-0.42 * figure.rot.value);
     // Bare hodet følger etter deg, sakte, og så langt rundt at det ikke stemmer helt.

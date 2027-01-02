@@ -5,7 +5,6 @@ const STORE = 'chimps.innstillinger';
 // steps er navnet på trinnet og tallet det gir. usual er trinnet man begynner på.
 const LOUD = [['Off', 0], ['Low', 0.4], ['Normal', 1], ['Loud', 1.5]];
 export const SETTINGS = [
-  { id: 'help', name: 'HELP FROM MANGO', steps: [['Off', 0], ['Asks first', 1], ['Always', 2]], usual: 1 },
   { id: 'music', name: 'MUSIC', steps: LOUD, usual: 2 },
   { id: 'sound', name: 'SOUNDS', steps: LOUD, usual: 2 },
   { id: 'look', name: 'LOOK SPEED', steps: [['Slow', 0.6], ['Normal', 1], ['Fast', 1.6], ['Very fast', 2.4], ['Very slow', 0.35]], usual: 1, screen: true },

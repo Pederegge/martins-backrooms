@@ -29,7 +29,7 @@ const { open } = require('../lib.cjs');
   if (map !== 'storm' && await pick("I'M STUCK")) { await s.run(5); const m = await menu(); need(m.key === map && !m.light, "I'M STUCK"); need(await s.ev(() => !T.game.trip && T.game.bane.isInside(T.game.head.x, T.game.head.z)), 'satt fast etter STUCK'); need(m.lives === first.lives, 'STUCK kostet liv'); }
   if (await pick('RESTART')) { for (let i = 0; i < 30; i++) { await s.run(1); await new Promise((r) => setTimeout(r, 100)); if (await s.ev(() => !T.game.trip && !T.game.travelling)) break; } const m = await menu(); need(m.key === map, `RESTART havnet i ${m.key}`); need(m.lives === first.lives, 'RESTART kostet liv'); need(m.taken >= first.taken, `mistet ting: ${first.taken} ble ${m.taken}`); }
   for (let i = 0; i < 40; i++) { if (await s.ev(() => !T.game.trip && !T.game.quest.finale)) break; await press('Enter'); await s.run(1); }
-  if (await pick('LEAVE')) {
+  if (await pick('LOBBY')) {
     const there = async (key) => { for (let i = 0; i < 60; i++) { await s.run(1); await new Promise((r) => setTimeout(r, 200)); if (await s.ev((key) => T.game.bane.key === key && !T.game.trip && !T.game.travelling && !T.game.quest.finale, key)) return true; await press('Enter'); } return false; };
     need(await there('martins-kart'), 'kom ikke til lobbyen');
     if (await s.ev(() => Boolean(T.game.quest.parked))) {

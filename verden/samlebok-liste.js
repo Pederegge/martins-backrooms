@@ -1,6 +1,6 @@
 // Alt som kan samles, side for side, og premiene. Vil man ha noe mer i boka, er det bare å legge til en linje her. Sperren (sperre/boka.cjs) sier fra når noe i spillet mangler.
 // name står under bildet, og hint er hjelpen du får når du mangler det. have svarer med hvor mange du har, og of er hvor mange det finnes.
-// Bildene ligger i bilder/bokbilder-24.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
+// Bildene ligger i bilder/bokbilder-19.webp og lages med verktoy/bokbilder.cjs. Mangler et bilde, står det et spørsmålstegn der til det er laget.
 import { FRIENDS } from './apeliv.js';
 import { PARTS } from './byggedeler.js';
 import { BUILDING } from './bygging.js';
@@ -33,7 +33,7 @@ const FOES = [
   ['vanlig', 'The thin one', 'It walks the yellow rooms.'], ['liten', 'The creep', 'Small and fast. Try Gladiator.'], ['stor', 'The big one', 'It sees you from far away.'],
   ['sag', 'The saw', 'You hear it before you see it.'], ['kriger', 'The warrior', 'It waits in the arena.'], ['boddel', 'The executioner', 'He waits in the arena. Take his sword.'], ['mester', 'The champion', 'The last fight. Protect Pip.'], ['skjold', 'The shield', 'Block it. Then strike.'],
   ['kryper', 'The crawler', 'Fastest of them all.'], ['hornet', 'The horned', 'Break the bones it wears.'], ['spytter', 'The spitter', 'Hit its spit back.'],
-  ['kjempe', 'The giant', 'It comes late in Gladiator.'], ['mutant', 'The mutant', 'It waves like a friend.'], ['sagmann', 'Sword-Saw', 'Gladiator, after wave 6.'], ['bueskytter', 'The bone archer', 'Hide behind a pillar. Gladiator, wave 6.'], ['pistolvakt', 'The plasma guard', 'It wears your shield down.'], ['lavakaster', 'The lava thrower', 'Keep moving. The shield will not help.'], ['rakettbamse', 'The rocket teddy', 'Hit the rocket back.'], ['ildmaker', 'The Fire Maker', 'Circle around the flames. Hit the tank.'],
+  ['kjempe', 'The giant', 'It comes late in Gladiator.'], ['mutant', 'The mutant', 'It waves like a friend.'], ['sagmann', 'Sword-Saw', 'Gladiator, after wave 6.'], ['bueskytter', 'The bone archer', 'Hide behind a pillar. Gladiator, wave 6.'], ['pistolvakt', 'The plasma guard', 'It wears your shield down.'], ['lavakaster', 'The lava thrower', 'Keep moving. The shield will not help.'], ['rakettbamse', 'The rocket teddy', 'Hit the rocket back.'],
   ['bamsejeger', 'The rotten teddy', 'It waves when the sun goes down.'], ['kopi', 'The mimic', 'It looks like your friend.'], ['vakt', 'The guard', 'Bonk one on the island.'], ['miniboss', 'The gunner', 'He shoots in the arena.'], ['aal', 'The deep eel', 'Take all the pearls. Then swim!', { wide: true }],
 ];
 // Pokalen er din for alltid, også når runden faller ut av lista over de fem beste. De beste rundene fra før pokalene kom i tre trinn, teller også.
@@ -77,7 +77,7 @@ export const CHAPTERS = [
     ]),
   ] },
   { key: 'venner', name: 'FRIENDS', colour: '#d0568a', items: [
-    ...PALS, { id: 'venn-max', name: 'Max', hint: 'Pick him in the treetops after the story.', of: 1, have: () => Number(owns('max')) },
+    ...PALS, { id: 'venn-max', name: 'Max', hint: 'He waits in the lobby.', of: 1, have: () => Number(owns('max')) },
     // Den som hentes i arenaen etterpå, teller også.
     once('venn-alle', 'All together', 'Bring every friend home.', { have: () => Number(noted('venn-alle') || PALS.every((p) => p.have())) }),
     ...[...MEMORIES.filter((kind) => KEPT[kind]), 'radio'].map((kind) => once(`minne-${kind}`, KEPT[kind]?.[0] ?? 'A memory', KEPT[kind]?.[1] ?? 'Something a friend has lost.', KEPT[kind]?.[2])),

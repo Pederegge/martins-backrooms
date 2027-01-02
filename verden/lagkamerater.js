@@ -7,7 +7,7 @@ import { Bot, Squad, between, gap, wrap } from './medspillere.js';
 import { litMaterial } from '../monstre/figur.js';
 import { attackOf } from '../monstre/angrep.js';
 import { along } from './flokk.js';
-import { callPartner, hasPartner } from './kampdyr.js';
+import { Max, hasMax } from './max.js';
 import { pick } from './smaatt.js';
 
 const HEALTH = 3;        // så mange slag tåler de før de blir liggende
@@ -114,7 +114,7 @@ class Fighter extends Bot {
     const side = act.side ??= Math.random() < 0.5 ? 1 : -1;
     const hand = this.at(-0.24 + side * 0.32 * (go - 0.4), 0.45 + 0.5 * back - 0.55 * go * back, 0.2 + 0.32 * go * back);
     this.aim = this.at(-0.1 + side * 0.5 * (go - 0.3), 1.2 - 1.05 * go, -0.35 + 1.2 * go).sub(V(this.x, this.chimp.ground, this.z));
-    if (act.time > WIND && !act.swung) { act.swung = true; this.squad.game.hitVoice(hand)?.once(this.armed ? 'fsus' : 'sving', 0.25, undefined, 1.2); if (Math.random() < 0.3) this.cry('sjimp-rop', 0.8); }
+    if (act.time > WIND && !act.swung) { act.swung = true; this.squad.game.hitVoice(hand)?.once(this.armed ? 'sverdsus' : 'sving', 0.25, undefined, 1.2); if (Math.random() < 0.3) this.cry('sjimp-rop', 0.8); }
     if (act.time > SWING && !act.done) { act.done = true; this.squad.land(this, m); }
     const at = V(m.hunter.x, m.root.position.y + 0.9 * m.kind.size, m.hunter.z);
     return { look: at, hands: { R: hand, L: this.at(0.26, 0.4 + 0.1 * back, 0.24) } };
@@ -195,12 +195,12 @@ class Part {
 }
 
 export class Team extends Squad {
-  // Har du med Max eller et dyr som er stort nok, er det med i stedet for den ene av dem. Da er dere like mange uansett.
-  constructor(chapter, count = Math.max(hasPartner() ? 1 : 2, along().length)) {
+  // Har du med Max, er han med i stedet for den ene av dem. Da er dere like mange uansett.
+  constructor(chapter, count = Math.max(hasMax() ? 1 : 2, along().length)) {
     const { game, quest } = chapter;
     super(game, quest.group, { count, door: { x: 16.5 * CELL, z: 21.4 * CELL }, Kind: Fighter });
     this.chapter = chapter;
-    this.maxed = hasPartner() && count < 3; // er alle tre vennene med, er laget fullt
+    this.maxed = hasMax() && count < 3; // er alle tre vennene med, er laget fullt
     this.place.yields = true;
     this.place.perches = (game.world.arena?.bowls ?? []).map(({ x, z }) => ({ x, z, r: 0.33, top: 2.2 }));
     this.block = (x, z) => this.place.perches.some((p) => gap(p, { x, z }) < p.r + 0.12);
@@ -211,7 +211,7 @@ export class Team extends Squad {
   }
 
   async whistle() {
-    const max = await callPartner(this.game, this.group, this.place, this.spawn());
+    const max = await Max.make(this.game, this.group, this.place, this.spawn());
     if (this.gone) { max.dispose(); return; }
     this.max = max;
     max.cheer();
@@ -469,7 +469,6 @@ export class Team extends Squad {
     const dull = m.blocks(b.x, b.z) || m.armour > 0 || m.roar > 0;
     if (dull) game.spark(at, 10); else game.glint(at, 9);
     m.voice.once(dull ? 'dunk' : 'slag', 0.6, undefined, 1.2);
-    if (!dull && Math.random() < 0.15) game.world.arena?.react('hei');
     const { gift } = b;
     const dead = m.aid(b.x, b.z, game.sword.power, FORCE * gift.force);
     if (gift.shove && !dead && !dull && b.trick < 0 && !(m instanceof Part)) { b.trick = between(...gift.every); m.shove(b.x, b.z, m.kind.health >= BIG ? 0.5 : gift.shove); this.stagger(m, gift.stun); b.cry('sjimp-rop', 1); }
@@ -535,7 +534,7 @@ export class Team extends Squad {
     b.floored = true;
     b.helped = 0;
     b.leave();
-    game.world.arena?.react('gisp');
+    game.world.arena?.react('stor');
     game.say(`${b.name} is down!${this.told ? '' : '\nGo and help.'}`, 3);
     this.told = true;
   }

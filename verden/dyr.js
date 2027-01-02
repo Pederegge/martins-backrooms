@@ -158,7 +158,7 @@ export class Parrots {
         const stomped = threat && Math.hypot(x - threat.at.x, z - threat.at.z) < threat.reach;
         if (bird.wait < 0 && (far < noisy || stomped) && this.scare(bird, stomped ? threat.at : head)) {
           game.sound?.from(this.call, [x, y, z], { level: 0.9, rate: 0.9 + 0.3 * bird.seed, reach: 5 });
-          game.sound?.from('vinger-2', [x, y, z], { level: 0.8, reach: 3 });
+          game.sound?.from('vinger', [x, y, z], { level: 0.8, reach: 3 });
           if (far < 1.8) game.shudder?.(0.25, 60);
         }
       }

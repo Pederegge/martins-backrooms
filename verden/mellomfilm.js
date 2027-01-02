@@ -62,6 +62,15 @@ const smooth = THREE.MathUtils.smoothstep;
 const middle = (t) => ({ x: (t.x + 0.5) * CELL, z: (t.y + 0.5) * CELL });
 const gateOf = (bane) => middle(bane.things.find((t) => t.type === 'portal'));
 
+// Kopiene stirrer på deg. Den ekte Bo ser en annen vei.
+function sits(f, delta) {
+  const { chapter } = f.game.quest;
+  const [room] = chapter.rooms;
+  room.group.visible = true;
+  chapter.time += delta;
+  for (const b of room.booths) chapter.sit(delta, room, b, {});
+}
+
 // Du tumler ut av portalen, sett utenfra. Er pals gitt, kommer de etter deg.
 const comesOut = ({ long = 3.6, far = 3.6, high = 0.85, colour = 'gronn', pals = [], hum = 'portal' } = {}) => ({ long, go(f) {
   const { game } = f;
@@ -82,8 +91,8 @@ const comesOut = ({ long = 3.6, far = 3.6, high = 0.85, colour = 'gronn', pals =
 } });
 
 // Hvem som går hvor, målt til siden og framover: du først, og de to andre litt bak, i hver sin takt.
-const FILE = [[-0.05, 1.3], [1.25, -0.3], [-0.85, -1.05]]; // Ace er et par skritt foran
-const RHYTHM = [[1, 0, 0.8], [0.72, 0.45, 0.05], [1.4, 0.2, 0.3]]; // hvor fort de går i gang, forsprang i sekunder, og hvor mye de ser seg om
+const FILE = [[0, 0.3], [1, -0.5], [-0.95, -0.85]];
+const RHYTHM = [[1, 0, 0.8], [0.84, 0.45, 0.05], [1.22, 0.2, 0.3]]; // hvor fort de går i gang, forsprang i sekunder, og hvor mye de ser seg om
 
 // Vaktene fører dere inn, med spydene i ryggen. back er hvor langt bak der du skal stå dere begynner.
 function parade(f, back) {
@@ -121,8 +130,8 @@ function march(f, t, delta, pace, moods = ['scared', 'brave', 'horror']) {
     if (!h) continue;
     const [rate, ahead, sway] = RHYTHM[i];
     if (!h.stepped) { h.stepped = true; for (let k = 0; k < 4; k++) h.pose(ahead / 4, { moving: true, mood: 'scared' }); }
-    const lags = [0.06, 0.2, 0.26][i] * Math.sin(t * [0.9, 0.65, 1.3][i] + 2 * i); // henger etter og tar igjen
-    const aside = [0.04, 0.09, 0.14][i] * Math.sin(t * [1.1, 0.7, 1.9][i] + i); // Bo går rett og tungt, og Pip vingler
+    const lags = 0.1 * Math.sin(t * (1.1 + 0.3 * i) + 2 * i); // henger etter og tar igjen
+    const aside = 0.05 * Math.sin(t * 1.4 * rate + i);
     Object.assign(h.chimp, { x: h.x + (gone + lags) * s + aside * c, z: h.z + (gone + lags) * c - aside * s });
     h.to = new THREE.Vector3(h.x + 9 * s + (3 + 4 * sway) * Math.sin(t * (0.8 + 0.35 * i) + 2.4 * i), h.y + [3.5, 1.2, 4.5][i], h.z + 9 * c);
     h.pose(delta * rate, { moving: true, mood: moods[i] });
@@ -263,9 +272,39 @@ const FILMS = {
   ruinbyen: [
     comesOut({ long: 3.4 }),
   ],
-  // Rett inn i laben. De fire kopiene av Bo ser du selv når du går inn (Peder 31.12.2026: filmen om dem forvirret mer enn den hjalp).
+  // Fire Bo, og bare én av dem er vennen din.
   kopiene: [
     comesOut({ pals: [2], long: 3.4, colour: 'bla' }), // Pip er med deg nå
+    // Først ser det ut som han sitter der helt alene.
+    { long: 3.4, go(f) {
+      const { booths } = f.game.quest.chapter.rooms[0];
+      const { middle: c } = booths.find((b) => !b.real);
+      f.stand(c.x, c.z + 2.9, c, -0.1);
+    }, play(f, t, delta) {
+      sits(f, delta);
+      if (f.at(1.3)) f.think('Bo?', 1.6);
+    } },
+    { long: 5.2, go(f) {
+      const { booths } = f.game.quest.chapter.rooms[0];
+      const c = booths.reduce((s, b) => s.add(b.middle), new THREE.Vector3()).divideScalar(booths.length);
+      f.stand(c.x, c.z + 7.4, c, -0.04);
+    }, play(f, t, delta) {
+      sits(f, delta);
+      if (f.at(0.7)) f.think('And Bo? And Bo?', 2);
+      if (f.at(2.8)) f.think('Which one is\nour friend?', 2.2);
+    } },
+    // Pip regner på det. Øynene hopper mellom de fire, og så ser han på deg.
+    portrait({ long: 3, far: [1, 0.85], turn: 25, high: 0.12, who(f) {
+      const { booths } = f.game.quest.chapter.rooms[0];
+      f.bos = booths.map((b) => b.middle.clone().setY(b.middle.y + 0.8));
+      const c = f.bos.reduce((s, b) => s.add(b), new THREE.Vector3()).divideScalar(f.bos.length);
+      return f.hero({ x: c.x, z: c.z + 4.6, heading: Math.PI, who: FRIENDS[2] });
+    }, beats: [
+      [0, { mood: 'busy', to: (f) => f.bos[[0, 2, 1, 3][Math.floor(f.t / 0.35) % 4] % f.bos.length] }],
+      [1.6, { mood: 'scared' }],
+      [2, { to: (f) => f.star.at(-1.6, 1.3, 1.6) }],
+      [2.2, { mood: 'brave' }],
+    ], play(f, t, delta) { sits(f, delta); } }),
   ],
   // Dere føres inn i arenaen som gladiatorer. Publikum jubler, og Kiki henger i kjettinger over sverdet.
   arena: [
@@ -456,13 +495,13 @@ const FILMS = {
       f.stand(x, z, pod.position, 0);
       f.raise(bane.groundAt(x, z) + 1.5);
       f.moves(0.22, 0, 0.3);
-    }, play(f) { if (f.at(0.7)) f.think('“It is locked.\nI can hack it!”', 2.6); } },
+    }, play(f) { if (f.at(0.7)) f.think('It needs\n2 fuel cells.', 2.6); } },
     // Bak ryggene deres der du begynner. Alarmen går, og innerst i gangen kommer de.
     { long: 5, go(f) {
       const hall = hallOf(f);
       const heading = Math.atan2(f.start.forward.x, f.start.forward.z);
       f.outs = [null, ...(f.game.quest.friends?.ids ?? [])].map((id, i) => f.hero({ ...hall([0.95, -1.05, 1.75, -1.95][i], [0.6, 0.9, 1.1, 0.4][i]), heading, who: FRIENDS[id] }));
-      patrol(f, hall, [[-0.3, 13], [-1.3, 14.2]]);
+      patrol(f, hall, [[-0.3, 15.2], [-1.3, 16.8]]);
       f.stand(hall(0, -2.4).x, hall(0, -2.4).z, hall(0, 12), 0);
       f.raise(f.floor + 1.3);
     }, play(f, t, delta) {
@@ -484,7 +523,7 @@ export const hasFilm = (key) => key in FILMS;
 export class Between extends Cuts {
   // dark er sant når det alt er mørkt.
   constructor(game, key, done, { dark = false } = {}) {
-    super(game, FILMS[key], done, { clear: !dark });
+    super(game, FILMS[key], done, { clear: !dark, reel: key === 'arena' ? 'arena-2' : undefined });
     Object.assign(this, { key, waited: 0 });
   }
 

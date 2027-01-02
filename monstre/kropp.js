@@ -4,8 +4,6 @@ import { Figure } from './figur.js';
 import { MARKS, mark } from './kjennetegn.js';
 import { Alive, faceOf } from './liv.js';
 import { grow } from './pels.js';
-import { fuzz } from './dotter.js';
-import { RICH } from '../verden/svake.js';
 import { Strokes } from './svommetak.js';
 import { chosenApe } from './valgt.js';
 
@@ -78,7 +76,7 @@ export function bendArm(bones, side, hand, facing, big = 1, lean = false) {
   let l2 = b.distanceTo(palm.getWorldPosition(c));
   const dir = c.copy(hand.position).sub(shoulder);
   // Når ikke armen fram, blir den lengre. Da er hånden alltid der kontrolleren er.
-  const more = THREE.MathUtils.clamp((dir.length() * (hand.slack ?? 1)) / (l1 + l2 - 0.01), 1, hand.most ?? LONGEST);
+  const more = THREE.MathUtils.clamp((dir.length() * (hand.slack ?? 1)) / (l1 + l2 - 0.01), 1, LONGEST);
   if (more > 1) {
     if (lean) { lower.position.multiplyScalar(more); palm.position.multiplyScalar(more); upper.updateWorldMatrix(false, true); }
     else upper.scale.setScalar(big * more);
@@ -179,46 +177,6 @@ export function thinned(geometry, { bones, boneInverses }, { arm, hand = Infinit
   return { geometry: copy, thin, full: copy.attributes.position };
 }
 
-// Husker hvordan hendene og fingrene står i Blender. Der peker fingrene ned og tommelen fram.
-export function handsOf(figure) {
-  const [rest, at] = [{}, {}];
-  for (const { skeleton } of figure.meshes) {
-    skeleton?.bones.forEach((bone, i) => {
-      if (rest[bone.name]) return;
-      rest[bone.name] = new THREE.Quaternion().setFromRotationMatrix(frame.copy(skeleton.boneInverses[i]).invert());
-      at[bone.name] = new THREE.Vector3().setFromMatrixPosition(frame);
-    });
-  }
-  const home = (way) => basis(way, new THREE.Vector3(0, 0, 1), new THREE.Quaternion()).invert();
-  const hands = { rest: {}, curls: { L: [], R: [] } };
-  for (const side of ['L', 'R']) {
-    if (!rest[`Hånd${side}`]) continue;
-    hands.rest[`Underarm${side}`] = home(at[`Hånd${side}`].clone().sub(at[`Underarm${side}`]).normalize()).multiply(rest[`Underarm${side}`]);
-    hands.rest[`Hånd${side}`] = home(new THREE.Vector3(0, -1, 0)).multiply(rest[`Hånd${side}`]);
-    for (const [name, angle] of Object.entries(CURL)) {
-      const bone = figure.bones[name + side];
-      if (!bone) continue;
-      const above = rest[bone.parent.name].clone().invert();
-      // Fingrene bøyes rundt tommelens retning. Tommelen legger seg over dem.
-      const axis = new THREE.Vector3(0, name === 'Tommel' ? -1 : 0, name === 'Tommel' ? 0.35 : 1).normalize().multiplyScalar(side === 'R' ? 1 : -1).applyQuaternion(above);
-      const lift = name === 'Tommel' ? new THREE.Vector3(1, 0, 0).applyQuaternion(above) : null; // og denne veien stikker den rett opp
-      hands.curls[side].push({ bone, angle, axis, lift, home: above.multiply(rest[bone.name]) });
-    }
-  }
-  return hands;
-}
-
-// Vrir hånden rundt noe den holder i, og lukker fingrene. hands er fra handsOf, much er hvor mye av vridningen den har tatt, og hold hvor lukket den er.
-export function gripWith({ bones }, hands, side, { fingers, thumb }, much, hold) {
-  const palm = bones[`Hånd${side}`];
-  if (!palm || !hands.rest[palm.name]) return;
-  const was = palm.quaternion.clone();
-  setWorld(palm, basis(fingers, thumb, r).multiply(hands.rest[palm.name]));
-  palm.quaternion.slerpQuaternions(was, palm.quaternion.clone(), much);
-  for (const { bone, angle, axis, home } of hands.curls[side]) bone.quaternion.setFromAxisAngle(axis, angle * hold).multiply(home);
-  palm.updateWorldMatrix(false, true);
-}
-
 export class PlayerBody {
   // guest er en venn som er med over nett. Da synes hodet, og delene er sydd sammen så den er lett å tegne.
   // ape er hvem kroppen er. Uten er det den du har valgt.
@@ -230,7 +188,6 @@ export class PlayerBody {
     faceOf(this.figure, ape);
     mark(this.figure, ape, legs);
     grow(this.figure);
-    if (RICH) fuzz(this.figure, guest ? {} : { many: 1750, size: 0.47 });
     this.alive = new Alive(this.figure); // ansiktet ser du bare i speil
     this.root = this.figure.root;
     const { meshes } = this.figure;
@@ -279,7 +236,35 @@ export class PlayerBody {
   // Tynne armer når du ser dem selv, og de ekte i speilet.
   slim(on) { for (const { geometry, thin, full } of this.arms ?? []) geometry.setAttribute('position', on ? thin : full); }
 
-  learnHands() { Object.assign(this, handsOf(this.figure), { closed: { L: LOOSE, R: LOOSE } }); }
+  // Husker hvordan hendene og fingrene står i Blender. Der peker fingrene ned og tommelen fram.
+  learnHands() {
+    const [rest, at] = [{}, {}];
+    for (const { skeleton } of this.figure.meshes) {
+      skeleton?.bones.forEach((bone, i) => {
+        if (rest[bone.name]) return;
+        rest[bone.name] = new THREE.Quaternion().setFromRotationMatrix(frame.copy(skeleton.boneInverses[i]).invert());
+        at[bone.name] = new THREE.Vector3().setFromMatrixPosition(frame);
+      });
+    }
+    const home = (way) => basis(way, new THREE.Vector3(0, 0, 1), new THREE.Quaternion()).invert();
+    this.rest = {};
+    this.curls = { L: [], R: [] };
+    this.closed = { L: LOOSE, R: LOOSE };
+    for (const side of ['L', 'R']) {
+      if (!rest[`Hånd${side}`]) continue;
+      this.rest[`Underarm${side}`] = home(at[`Hånd${side}`].clone().sub(at[`Underarm${side}`]).normalize()).multiply(rest[`Underarm${side}`]);
+      this.rest[`Hånd${side}`] = home(new THREE.Vector3(0, -1, 0)).multiply(rest[`Hånd${side}`]);
+      for (const [name, angle] of Object.entries(CURL)) {
+        const bone = this.figure.bones[name + side];
+        if (!bone) continue;
+        const above = rest[bone.parent.name].clone().invert();
+        // Fingrene bøyes rundt tommelens retning. Tommelen legger seg over dem.
+        const axis = new THREE.Vector3(0, name === 'Tommel' ? -1 : 0, name === 'Tommel' ? 0.35 : 1).normalize().multiplyScalar(side === 'R' ? 1 : -1).applyQuaternion(above);
+        const lift = name === 'Tommel' ? new THREE.Vector3(1, 0, 0).applyQuaternion(above) : null; // og denne veien stikker den rett opp
+        this.curls[side].push({ bone, angle, axis, lift, home: above.multiply(rest[bone.name]) });
+      }
+    }
+  }
 
   // Med bein er det slik apen var før romvesenene tok ham. Uten er det to stubber med bandasje.
   get legs() { return this.whole; }
@@ -339,8 +324,7 @@ export class PlayerBody {
     this.small += (small - this.small) * soon;
     this.bent += (bent - this.bent) * soon;
     this.root.scale.setScalar(this.small);
-    const { lie, roll } = this.strokes; // på skjerm ligger kroppen framover når du svømmer
-    this.root.rotation.set(this.bent + lie, this.turn, roll, 'YXZ');
+    this.root.rotation.set(this.bent, this.turn, 0, 'YXZ');
     // Kroppen henger under hodet.
     this.trail ??= new THREE.Vector3();
     this.trail.lerp(hang ? e.set(hang.up.x, 0, hang.up.z).multiplyScalar(HANGS).addScaledVector(hang.sway, -SWAYS) : e.set(0, 0, 0), 1 - Math.exp(-(hang ? 9 : 5) * delta));
@@ -362,7 +346,7 @@ export class PlayerBody {
     for (const side of ['L', 'R']) this.figure.bones[`Overarm${side}`]?.scale.setScalar(big);
     this.walk(delta);
     this.alive.update(delta);
-    this.figure.bones.Hode?.rotateX(-this.bent - lie).scale.setScalar((this.headed ?? 1) / this.small); // i speilet er hodet like stort og ser fortsatt fram
+    this.figure.bones.Hode?.rotateX(-this.bent).scale.setScalar((this.headed ?? 1) / this.small); // i speilet er hodet like stort og ser fortsatt fram
     this.root.updateWorldMatrix(true, true);
     this.raised = {};
     for (const side of ['L', 'R']) if (hands[side]) { this.raise(side, hands[side], big); if (!(hands[side].on < 1)) this.raised[side] = { hand: hands[side], big }; }
@@ -411,12 +395,11 @@ export class PlayerBody {
     const { Hofte: hips, Rygg: spine } = this.figure.bones;
     for (const [bone, k] of [[hips, -HIPS], [spine, HIPS * 0.35]]) if (bone && Math.abs(this.loose.twist.at) > 1e-3) bone.rotateY(k * this.loose.twist.at);
     this.step = ((this.step ?? 0) + this.speed * delta * 3.2) % (2 * Math.PI);
-    const { on, legs } = this.strokes; // svømmer du, er det takene som bestemmer hva beina gjør
-    const much = Math.min(1, this.speed / 1.5) * (this.whole ? 1 : 0.35) * (1 - on);
+    const much = Math.min(1, this.speed / 1.5) * (this.whole ? 1 : 0.35);
     for (const [side, half] of [['L', 0], ['R', Math.PI]]) {
       const w = this.step + half;
       const { [`Lår${side}`]: thigh, [`Legg${side}`]: shin, [`Fot${side}`]: foot } = this.figure.bones;
-      for (const [bone, angle, more] of [[thigh, 0.42 * Math.sin(w), this.loose[side].at + legs[side][0]], [shin, 0.5 * Math.max(0, Math.cos(w)), -Math.max(0, this.loose[`knee${side}`].at) - legs[side][1]], [foot, -0.3 * Math.max(0, Math.cos(w)), 0]]) {
+      for (const [bone, angle, more] of [[thigh, 0.42 * Math.sin(w), this.loose[side].at], [shin, 0.5 * Math.max(0, Math.cos(w)), -Math.max(0, this.loose[`knee${side}`].at)], [foot, -0.3 * Math.max(0, Math.cos(w)), 0]]) {
         if (!bone) continue;
         if (!homes.has(bone)) homes.set(bone, bone.quaternion.clone());
         const home = homes.get(bone);

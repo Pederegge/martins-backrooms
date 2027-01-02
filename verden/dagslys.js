@@ -258,7 +258,7 @@ export function leafy(map, { bright = 1.5, sway = 1, more = null } = {}) {
 }
 
 // Stråler av sol gjennom støvet. list er { at, wide, long }: stedet de treffer, bredden og hvor langt opp de går.
-export function shafts(list, way, tint = [1, 0.8, 0.5], much = 0.2, clear = 0) { // clear: så mange meter fra øynene er strålen borte
+export function shafts(list, way, tint = [1, 0.8, 0.5], much = 0.2) {
   const up = new THREE.Vector3(...way).normalize();
   const [position, at, index] = [[], [], []];
   list.forEach(({ at: foot, wide, long }, i) => {
@@ -273,21 +273,19 @@ export function shafts(list, way, tint = [1, 0.8, 0.5], much = 0.2, clear = 0) {
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...air, uNoise: shared.uNoise, uTint: { value: new THREE.Vector3(...tint) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
-      attribute vec4 at; uniform vec3 uWay; varying vec3 vAt; varying float vNear;${clear ? ' varying vec3 vP;' : ''}
+      attribute vec4 at; uniform vec3 uWay; varying vec3 vAt; varying float vNear;
       void main() {
         vec3 side = normalize(cross(position - cameraPosition, uWay) + 1e-5);
         vec3 p = position + side * at.x * at.z * (0.6 + 0.5 * at.y);
         vAt = vec3(at.xy, at.w); vNear = smoothstep(1.5, 6.0, length(position + uWay * 3.0 - cameraPosition));
-        ${clear ? 'vP = p;' : ''}
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uNoise; uniform float uTime, uDim; uniform vec3 uTint; varying vec3 vAt; varying float vNear;${clear ? ' varying vec3 vP;' : ''}
+      uniform sampler2D uNoise; uniform float uTime, uDim; uniform vec3 uTint; varying vec3 vAt; varying float vNear;
       void main() {
         float edge = 1.0 - vAt.x * vAt.x;
         float streak = texture2D(uNoise, vec2(vAt.x * 0.16 + vAt.z + uTime * 0.004, vAt.z * 3.0 + vAt.y * 0.03)).r;
         float a = edge * edge * smoothstep(0.3, 0.75, streak) * smoothstep(0.0, 0.12, vAt.y) * smoothstep(1.0, 0.45, vAt.y) * vNear * uDim;
-        ${clear ? `a *= smoothstep(${clear.toFixed(1)}, ${(clear * 3.5).toFixed(1)}, distance(vP, cameraPosition));` : ''}
         gl_FragColor = vec4(uTint * a * ${much.toFixed(2)}, 1.0);
         #include <colorspace_fragment>
       }`,

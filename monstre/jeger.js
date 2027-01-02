@@ -346,7 +346,7 @@ export class Hunter {
       this.spotted = this.goal && this.next(this.goal);
     }
     const spot = this.goal && this.spotted;
-    let wanted = this.state === 'lusker' && this.tired <= 0 ? (this.stalks ? HASTE * walk : walk) : chase * (this.haste ?? 1); // haste er for en rasende boss
+    let wanted = this.state === 'lusker' && this.tired <= 0 ? (this.stalks ? HASTE * walk : walk) : chase;
     // Er du langt foran, tar det igjen noe av det. På nært hold er farten som før, så du rekker å svinge unna.
     if (this.choices.rush && this.state === 'jager') wanted *= 1 + this.choices.rush * Math.min(1, Math.max(0, (Math.hypot(player.x - this.x, player.z - this.z) - RUSHES[0]) / (RUSHES[1] - RUSHES[0])));
     this.y += (this.depth() - this.y) * Math.min(1, delta * (this.swimming ? 4 : 9));

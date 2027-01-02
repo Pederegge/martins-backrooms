@@ -147,7 +147,7 @@ export class Mallet {
     }
     this.place();
     game.club = this.held && !game.inVR && this.k > 0.5 ? { at: V(0, GRIP, 0).applyQuaternion(this.turn).add(this.at), way: UP.clone().applyQuaternion(this.turn) } : null; // neven på skjerm, se skjermhender.js
-    this.mesh.visible = this.gong.group.visible && !(this.held && (game.trip || game.quest?.finale)); // hendene er ikke med i filmene
+    this.mesh.visible = !(this.held && (game.trip || game.quest?.finale)); // hendene er ikke med i filmene
   }
 
   // I brillene: klemmer du rundt den, har du den. Slipper du, går den tilbake på kroken. keeps er sant i starten, da blir den i hånden.

@@ -2,7 +2,6 @@
 // Armene løftes og slår ned der merket er. De blir liggende litt, og da kan du hugge dem av ved det såre, lysende stedet.
 // Mister det tre armer, synker det sammen, og hodet er der du når det. Når det reiser seg, har det armene igjen.
 import * as THREE from 'three';
-import { LAST, pauseOf, warningOf } from './rasende.js';
 import { ARMS, SORE, glide, makeKraken } from './blekksprut.js';
 import { ARENA, Colossus } from './kjempekamp.js';
 import { wrap } from '../verden/smaatt.js';
@@ -175,7 +174,7 @@ export class Deep extends Colossus {
     for (const arm of this.arms) if (arm.strike) this.swing(arm, delta);
     if (busy) return;
     const striking = this.arms.filter((o) => o.strike).length;
-    if (this.rest <= 0 && striking < 1 + this.mad) { this.strike(); this.rest = (REST[this.mad] + (this.mad && striking === 0 ? -0.6 : 0)) * pauseOf(this.boss); }
+    if (this.rest <= 0 && striking < 1 + this.mad) { this.strike(); this.rest = REST[this.mad] + (this.mad && striking === 0 ? -0.6 : 0); }
     if (this.spitting) {
       this.spitting -= delta;
       if (this.spitting <= 0) { this.spitting = 0; this.spit(); }
@@ -196,9 +195,8 @@ export class Deep extends Colossus {
     if (!arm) return;
     const far = Math.max(2.6, Math.min(REACH, Math.hypot(head.x - this.x, head.z - this.z)));
     const [x, z] = [this.x + Math.sin(to) * far, this.z + Math.cos(to) * far];
-    const warn = WARN[this.mad] * warningOf(this.boss);
-    arm.strike = { time: 0, warn, x, z, to, far, lies: false };
-    this.rocks.mark(x, z, WIDE, warn);
+    arm.strike = { time: 0, warn: WARN[this.mad], x, z, to, far, lies: false };
+    this.rocks.mark(x, z, WIDE, WARN[this.mad]);
     this.game.sound.from('titanloft', [x, 3, z], { level: 0.9, rate: 1.5, reach: 7 });
   }
 
@@ -333,7 +331,6 @@ export class Deep extends Colossus {
     for (const arm of this.arms) Object.assign(arm, { gone: false, cuts: 0 });
     this.rest = 1;
     if (!this.boss.fury && this.boss.health < this.boss.whole / 2) this.boss.fury = true;
-    if (!this.boss.wild && this.boss.health < LAST * this.boss.whole) { this.boss.wild = true; this.game.say?.('Now it is furious!\nWatch out!', 2.5); }
     this.roar();
   }
 

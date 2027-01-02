@@ -8,13 +8,8 @@ import { LIGHT } from './svake.js';
 const KINDS = ['senator', 'soldat', 'hette', 'patrisier'];
 const NEAR = LIGHT ? 6 : 10;   // så nær må de være for å tegnes med alle detaljene, i meter
 const MOST = LIGHT ? 10 : 26;   // men aldri flere enn så mange, ellers blir det for tungt når du står inntil benkene
-const [CLOSE, MANY] = [17, 60]; // og når det ekstra til Quest 3 er på, se svake.js
-const FEW = 5;
 const STRIDE = 0.8; // og så langt går du før det regnes ut på nytt
-const [ASIDE, TURNED] = [Math.cos(75 * Math.PI / 180), Math.cos(8 * Math.PI / 180)]; // i brillene tegnes de som er innenfor 75 grader fra der du ser, og det regnes ut på nytt når du har snudd deg åtte
-const ALWAYS = 2.5;  // og de som er nærmere enn dette, uansett
 
-const eye = new THREE.Vector3(), ahead = new THREE.Vector3();
 let file = null;
 export function loadCrowd() {
   return (file ??= new GLTFLoader().loadAsync(new URL('./modeller/publikum.glb', import.meta.url).href)
@@ -143,24 +138,19 @@ function material() {
           glow = hue * vBlink * (0.34 + 0.35 * uCheer) * (0.06 + 2.2 * pow(1.0 - vRim, 1.6)) * (1.0 + 0.04 * d);
         } else { c = vec3(0.62, 0.56, 0.38); shine = 0.4; }
 
-        float open = vOpen * vOpen, level = uLevels.w * vFire.w, dark = smoothstep(0.35, 0.08, vFire.w);
-        glow *= mix(1.0, step(fract(vSeed * 53.7), 0.167), dark); // i mørket lyser bare ett av seks øyepar
+        float open = vOpen * vOpen, level = uLevels.w * vFire.w;
         // Myke folder i tøyet, som små bølger i flaten.
         if (vMatter > 0.5 && vMatter < 2.5 && uFine > 0.5) {
           float fold = cos((vAt.x * 0.8 + vAt.y * 0.35 + vAt.z * 0.4) * 88.0 + 5.0 * rough.r);
           n = normalize(n + vec3(0.2, 0.05, 0.12) * fold); open *= 0.86 + 0.14 * fold;
         }
-        vec3 warm = vec3(1.0, 0.5, 0.2), l = vFire.xyz;
-        vec3 light = warm * level * open * (1.15 * smoothstep(-0.15, 1.0, dot(n, l)) + 0.06);
-        light = light / (1.0 + 0.55 * dot(light, vec3(0.5))); // de nærmest ilden skal ikke bli hvite
-        light += vec3(0.055, 0.065, 0.08) * vOpen * (0.6 + 0.4 * n.y) * (1.0 - 0.35 * dark); // natta over kuppelen
+        vec3 warm = vec3(1.0, 0.56, 0.27), l = vFire.xyz;
+        vec3 light = warm * level * open * (0.75 * smoothstep(-0.35, 1.0, dot(n, l)) + 0.12);
+        light += vec3(0.055, 0.065, 0.08) * vOpen * (0.6 + 0.4 * n.y);            // natta over kuppelen
         float edge = pow(1.0 - max(dot(n, view), 0.0), 3.0) * vOpen;
-        c = mix(vec3(dot(c, vec3(0.33))), c, 0.72) * 0.68; // støvete og slitt, så de ikke ser ut som leker
         c *= light;
         c += (0.5 * warm * level + vec3(0.02, 0.05, 0.05)) * edge * (0.12 + 0.1 * shine); // faklene bak dem tegner en kant
         c += warm * level * open * shine * 0.55 * pow(max(dot(n, normalize(l + view)), 0.0), tight) * mix(vec3(1.0), vec3(1.0, 0.8, 0.5), step(1.0, shine));
-        // Svakt lys bakfra fra buegangen: bare hodet og skuldrene får en kant.
-        c += dark * uLevels.w * vec3(0.17, 0.135, 0.11) * vOpen * smoothstep(0.25, 0.95, dot(n, l)) * (0.3 + 0.7 * pow(1.0 - max(dot(n, view), 0.0), 1.5));
         c += glow;
         c = mix(c, vec3(0.0012, 0.0022, 0.003) * (1.0 + 1.6 * smoothstep(2.0, 7.0, d)) + (vec3(0.045, 0.08, 0.095) * edge + warm * 0.03 * open * vFire.w * pow(max(n.y, 0.0), 2.0)) * smoothstep(0.1, 0.9, n.y), uHide);
         // Når illusjonen ryker, er de bare lys, og så er de borte.
@@ -183,7 +173,7 @@ export class Crowd {
     this.material = material();
     this.at = new THREE.Vector3(Infinity, 0, 0);
     this.flocks = KINDS.map((name, kind) => {
-      const members = people.filter((p, i) => p.kind === kind && (p.keep || !(LIGHT && i % 3 === 1)));
+      const members = people.filter((p, i) => p.kind === kind && !(LIGHT && i % 3 === 1));
       const [near, far] = [name, `${name}-fjern`].map((shape) => {
         const geometry = new THREE.InstancedBufferGeometry();
         geometry.index = shapes[shape].index;
@@ -196,47 +186,16 @@ export class Crowd {
       });
       return { members, near, far };
     });
-    // Rett før hvert bilde vet vi hvem som ser. three spør bare det som har isLOD om det, og denne har ingen form selv.
-    const watch = Object.assign(new THREE.Object3D(), { isLOD: true, autoUpdate: true, update: (camera) => this.seen(camera) });
-    this.group.children.unshift(watch);
-    watch.parent = this.group;
     this.sort(new THREE.Vector3());
-  }
-
-  // Bare de du ser mot, tegnes i brillene. Alle andre kameraer, som kartet, filmene og reprisen, får alle sammen.
-  seen(camera) {
-    if (!camera.isArrayCamera) {
-      if (this.way) { this.way = null; this.sort(this.at); }
-      return;
-    }
-    const e = camera.matrixWorld.elements;
-    eye.set(e[12], e[13], e[14]);
-    ahead.set(-e[8], -e[9], -e[10]).normalize();
-    if (this.rich === look.shared.uRich.value > 0.5 && this.way && this.way.dot(ahead) > TURNED && this.at.distanceToSquared(eye) < STRIDE * STRIDE) return;
-    (this.way ??= new THREE.Vector3()).copy(ahead);
-    this.at.copy(eye);
-    this.sort(eye);
-  }
-
-  // Er noen på dette stedet utenfor det du ser?
-  behind(p) {
-    const [x, y, z] = [p.place[0] - this.at.x, p.place[1] + 0.8 - this.at.y, p.place[2] - this.at.z];
-    const far = Math.hypot(x, y, z);
-    return far > ALWAYS && x * this.way.x + y * this.way.y + z * this.way.z < ASIDE * far;
   }
 
   // De nærmeste får alle detaljene, resten den enkle utgaven.
   sort(eye) {
-    this.rich = look.shared.uRich.value > 0.5;
-    const [reach, most] = this.rich ? [CLOSE, Math.round(this.most * MANY / MOST)] : [NEAR, this.most];
     const far2 = (p) => (p.place[0] - eye.x) ** 2 + (p.place[1] - eye.y) ** 2 + (p.place[2] - eye.z) ** 2;
-    const closest = new Set(this.flocks.flatMap(({ members }) => members.map((p) => [far2(p), p]).filter(([d]) => d < reach * reach)).sort((a, b) => a[0] - b[0]).slice(0, most).map(([, p]) => p));
+    const closest = new Set(this.flocks.flatMap(({ members }) => members.map((p) => [far2(p), p]).filter(([d]) => d < NEAR * NEAR)).sort((a, b) => a[0] - b[0]).slice(0, this.most).map(([, p]) => p));
     for (const { members, near, far } of this.flocks) {
-      // En fin utgave av hver slags er to tegnekall. Er det bare et par av dem langt unna, holder den enkle.
-      if (this.rich && this.way) { const few = members.filter((p) => closest.has(p) && !this.behind(p)); if (few.length < FEW && few.every((p) => far2(p) > NEAR * NEAR)) for (const p of few) closest.delete(p); }
       const counts = [0, 0];
       for (const p of members) {
-        if (this.way && this.behind(p)) continue;
         const close = closest.has(p);
         const { attributes } = (close ? near : far).geometry;
         const i = 4 * counts[close ? 0 : 1]++;
@@ -254,9 +213,9 @@ export class Crowd {
 
   update(delta, cheering, booing, eye) {
     const { uCheer, uBoo } = this.material.uniforms;
-    uCheer.value += (Number(cheering) - uCheer.value) * Math.min(1, delta * 2.5);
+    uCheer.value += ((cheering ? 1 : 0) - uCheer.value) * Math.min(1, delta * 2.5);
     uBoo.value += ((booing ? 1 : 0) - uBoo.value) * Math.min(1, delta * 2.5);
-    if (!eye || this.way || !this.group.visible || this.at.distanceToSquared(eye) < STRIDE * STRIDE) return;
+    if (!eye || !this.group.visible || this.at.distanceToSquared(eye) < STRIDE * STRIDE) return;
     this.at.copy(eye);
     this.sort(eye);
   }

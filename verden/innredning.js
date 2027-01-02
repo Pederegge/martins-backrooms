@@ -20,8 +20,8 @@ const APART = { vindu: 5, vifte: 15, skap: 11, konsoll: 9, kasser: 9, seng: 11, 
 const roll = (n) => { const v = Math.sin(n * 12.9898 + 3.7) * 43758.5453; return v - Math.floor(v); };
 
 // keep er ruter som skal være tomme. watched er hvor mange av vinduene det står noen bak, fra 0 til 1.
-// bare er hvor mye oftere veggen er tom enn på skipet, roof hvor stor del av taket som er der, og open(x, y) hvor det er åpent oppover.
-export function dressShip(bane, { keep = [], watched = 0.3, bare = 1, roof = 1, open = () => false } = {}) {
+// bare er hvor mye oftere veggen er tom enn på skipet, og roof hvor stor del av taket som er der.
+export function dressShip(bane, { keep = [], watched = 0.3, bare = 1, roof = 1 } = {}) {
   const shut = new Set(keep.map(([x, y]) => cellIndex(x, y)));
   const near = (x, y) => bane.things.some((t) => CLEAR.includes(t.type) && t.x === x && t.y === y);
   const ship = (x, y) => bane.floorAt(x, y) === SHIP;
@@ -34,7 +34,7 @@ export function dressShip(bane, { keep = [], watched = 0.3, bare = 1, roof = 1, 
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     if (!ship(x, y)) continue;
     const [cx, cz] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
-    if (roll(x * 5.7 + y * 2.9) <= roof && !open(x, y)) places.push({ name: x % 3 ? 'tak-b' : 'tak-a', x: cx, y: ROOF, z: cz, turn: 0, out: 0, own: 1.05 + 0.9 * roll(x * 3.1 + y * 17.3) });
+    if (roll(x * 5.7 + y * 2.9) <= roof) places.push({ name: x % 3 ? 'tak-b' : 'tak-a', x: cx, y: ROOF, z: cz, turn: 0, out: 0, own: 1.05 + 0.9 * roll(x * 3.1 + y * 17.3) });
     if (shut.has(cellIndex(x, y))) continue;
     // Hver side: veien inn i rommet, og streken på kartet.
     for (const [dx, dy, turn, vertical, ex, ey] of [[1, 0, Math.PI / 2, true, x, y], [-1, 0, -Math.PI / 2, true, x + 1, y], [0, 1, 0, false, x, y], [0, -1, Math.PI, false, x, y + 1]]) {

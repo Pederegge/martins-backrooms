@@ -5,8 +5,6 @@ import * as THREE from 'three';
 import { bendArm, setWorld } from './kropp.js';
 import { passes } from './blaster.js';
 import { rules } from '../verden/nivaa.js';
-import { shared } from '../verden/flater.js';
-import { Flame, aimGun } from './flamme.js';
 import { LONGEST, REST, arrow, boneBow, boulder, launcher, pistol, rocket } from './skyttervaapen.js';
 
 // aims: så lenge sikter den. locks: så lenge før skuddet følger den deg ikke lenger, og da kan du gå til siden. rests: ventetid etterpå. near og far: så nær og så langt unna kan den skyte.
@@ -16,16 +14,12 @@ export const WEAPONS = {
   plasma: { aims: 1.35, locks: 0.28, rests: [4.2, 5.6], near: 2, far: 12, keeps: [7.5, 6.4, 5.2], speed: 7.5, hits: 0.3, weighs: 0.7, lane: 0.55, size: 1.5, again: 0.5, shots: 3, gap: 0.24, glow: [1.1, 0.7, 0.55], says: 'Plasma guard!\nMove or block!', sounds: ['lad', 0.8] },
   rakett: { aims: 2.2, locks: 0.25, rests: [6.4, 8], near: 3.4, far: 17, keeps: [10, 8.5, 7], speed: 5.6, hits: 0.34, weighs: 3, lane: 0.6, size: 0.74, again: 2.2, turns: 0.55, wide: 2.1, glow: [1.2, 0.9, 0.7], tail: [1, 0.5, 0.14], says: 'Rocket!\nRun or hide!', sounds: ['lad', 0.55] },
   stein: { aims: 1.7, locks: 0.3, rests: [5, 6.4], near: 2.4, far: 14, keeps: [8.5, 7, 5.8], flies: 1.35, wide: 1.15, pool: 3.2, size: 0.27, again: 1.4, over: true, glow: [1.25, 0.75, 0.5], tail: [1, 0.36, 0.08], says: 'Lava rock!\nKeep moving!', sounds: ['uhyre', 1.5] },
-  // The Fire Maker. burns: så lenge spruter den, reach: så langt når ilden, turns: så fort følger den deg, i radianer i sekundet.
-  flamme: { aims: 1.5, locks: 0.2, rests: [3.4, 4.6], near: 0.9, far: 5.6, keeps: [4.4, 3.9, 3.4], burns: 2.3, reach: 5.6, turns: 0.16, weighs: 0.7, lane: 0.45, again: 0.9, open: 1.5, glow: [1.3, 0.75, 0.4], says: 'Flamethrower!\nCircle or block!', sounds: ['lad', 0.5] },
 };
 const FIRST = [1.6, 2.8];      // sekunder fra den er oppe til den sikter første gang
 const BETWEEN = 1.5;           // sekunder mellom to skudd, også når de er flere
 const [STEP, STALE] = [0.35, 2.2]; // hvor mye den flytter seg om gangen i radianer, og hvor lenge den venter bak en søyle før den går et annet sted
 const [FALLS, LIES, MOST] = [0.9, 5, 4]; // så mye pila faller, så lenge sitter den der den traff, og så mange får sitte
-const [POST, HOLDS] = [4, 6000]; // så nær må du for at en som er satt ut, flytter seg, og så mange tusendels sekunder den venter når den ikke ser deg
 const BURNS = 0.75;            // så lenge kan du stå i lavaen
-const SINGED = 0.5;            // og så lenge i ilden fra flammekasteren
 const [at, way, side, elbow, hand, b, c] = Array.from({ length: 7 }, () => new THREE.Vector3());
 const [turn, face] = [new THREE.Quaternion(), new THREE.Quaternion()];
 const aim = new THREE.Matrix4();
@@ -54,7 +48,6 @@ function bareOf(mesh) {
 const MAKE = {
   bue: boneBow, plasma: pistol, rakett: launcher,
   stein: () => { const root = boulder(); return { root, dispose() {} }; },
-  flamme: () => ({ root: new THREE.Group(), dispose() {} }), // den er en del av figuren
 };
 
 // Fire ting i ett kall: glørne i sanden fra den som sikter og til deg, glimtet i det den sikter med, lyset etter det som flyr, og gløden på det.
@@ -138,14 +131,12 @@ export class Shooters {
   reset() {
     for (const s of [...this.flying, ...this.stuck]) this.away(s);
     this.flying.length = this.stuck.length = this.rest = this.hot = 0;
-    this.quench();
     for (const o of this.hands.values()) this.forget(o);
     this.hands.clear();
     if (this.sight) this.sight.mesh.visible = false;
   }
 
   forget(o) {
-    this.untank(o);
     o.model.root.removeFromParent();
     o.model.dispose();
     if (o.form) o.mesh.geometry = o.form.whole;
@@ -168,7 +159,7 @@ export class Shooters {
     const model = MAKE[arm]();
     model.root.visible = false;
     this.game.scene.add(model.root);
-    if (arm === 'rakett' || arm === 'flamme') this.game.readyBazooka(); // røyken og ilden er de samme
+    if (arm === 'rakett') this.game.readyBazooka(); // røyken og ilden er de samme
     const o = { figure: m.figure, arm, how: WEAPONS[arm], model, mesh, form: mesh ? bareOf(mesh) : null, raise: 0, aims: 0, near: 0, kick: 0, gone: 0, blind: 0, left: 0, wait: 0, to: new THREE.Vector3(), tip: new THREE.Vector3() };
     if (o.form) mesh.geometry = o.form.bare;
     this.hands.set(m, o);
@@ -205,7 +196,6 @@ export class Shooters {
     }
     this.fly(delta);
     this.scorch(delta);
-    this.fire(delta);
     for (const s of [...this.stuck]) {
       s.left -= delta;
       s.mesh.scale.setScalar(s.big * Math.min(1, Math.max(0.01, s.left * 2.5)));
@@ -248,7 +238,7 @@ export class Shooters {
     o.gone = Math.max(0, o.gone - delta);
     o.kick = Math.max(0, o.kick - delta * 3.2);
     const up = m.root.visible && m.sunk === 0 && m.away <= 0 && m.tip === null && !m.entry;
-    const stop = (wait) => { if (o.aims || o.left) { hunter.held = false; m.reload = wait; } m.aims = o.aims = o.left = 0; o.burn = undefined; o.locked = false; };
+    const stop = (wait) => { if (o.aims || o.left) { hunter.held = false; m.reload = wait; } m.aims = o.aims = o.left = 0; o.locked = false; };
     if (o.left && !m.twin && up && !(hunter.stun > 0)) { this.volley(delta, m, o); return; }
     if (!up || m.twin) { if (!m.twin) { stop(0); m.reload = between(FIRST); } else if (o.left) this.volley(delta, m, o); m.aims = o.aims; return; }
     const eye = m.prey?.eye ?? game.head;
@@ -297,7 +287,6 @@ export class Shooters {
 
   // Pistolen skyter flere ganger på rad, mot det samme stedet. Går du til siden, bommer alle.
   volley(delta, m, o) {
-    if (o.how.burns) { this.blaze(delta, m, o); return; }
     this.faces(delta, m, o);
     o.wait -= delta;
     if (o.wait > 0) return;
@@ -346,124 +335,6 @@ export class Shooters {
     this.aimed(s);
   }
 
-  // --- Flammekasteren ---
-
-  // Ilden står ut i et par sekunder og følger deg sakte. Går du rundt den, kommer den ikke etter. Skjoldet og søylene stopper den.
-  blaze(delta, m, o) {
-    const { game } = this;
-    const { how, ghost } = o;
-    const { bane, kite } = game;
-    if (o.burn === undefined) Object.assign(o, { burn: how.burns, heat: 0, held: 0, felt: 0, singed: new Set() });
-    o.burn -= delta;
-    const eye = m.prey?.eye ?? game.head;
-    const { x, z } = m.hunter;
-    // Siktet dreier, men ikke så fort som du kan gå.
-    const now = Math.atan2(o.to.x - x, o.to.z - z);
-    const off = Math.atan2(eye.x - x, eye.z - z) - now;
-    const turned = now + THREE.MathUtils.clamp(Math.atan2(Math.sin(off), Math.cos(off)), -how.turns * delta, how.turns * delta);
-    o.to.set(x + Math.sin(turned) * 4, THREE.MathUtils.damp(o.to.y, eye.y - 0.2, 2, delta), z + Math.cos(turned) * 4);
-    this.faces(delta, m, o);
-    // Hvor langt den kommer før noe står i veien.
-    const from = o.tip.clone();
-    const along = (o.along ?? way.copy(o.to).sub(from).normalize()).clone();
-    let long = 0.4;
-    while (long < how.reach && !bane.wallsBetween(from.x, from.z, from.x + along.x * long, from.z + along.z * long) && bane.isInside(from.x + along.x * long, from.z + along.z * long)) long += 0.3;
-    const end = from.clone().addScaledVector(along, Math.min(long, how.reach));
-    let blocked = false;
-    if (!ghost && !m.prey && kite.stops(from, end, passes, 0.12)) {
-      blocked = true;
-      long = Math.min(long, from.distanceTo(kite.middle) + 0.1);
-      if ((o.held -= delta) <= 0) {
-        o.held = 0.8;
-        if (game.shielded(kite.middle.clone(), how.weighs)) { this.end(m, o); game.throwOff(m); m.reload = Math.max(m.reload, 3); return; } // løftet akkurat i tide: ilden slår tilbake
-      }
-    }
-    o.long = long;
-    if (!ghost) {
-      // Du kjenner varmen før den tar deg.
-      const d = c.copy(game.head).setY(game.head.y - 0.25).sub(from);
-      const out = d.dot(along);
-      const in_ = !blocked && !m.prey && !game.laidDown && out > 0 && out < long && how.burns - o.burn > out / 14 && d.addScaledVector(along, -out).length() < 0.14 + 0.13 * out;
-      o.heat = Math.max(0, o.heat + (in_ ? delta : -2 * delta));
-      if (in_ && (o.felt -= delta) <= 0) { o.felt = 0.12; game.shudder(0.45, 90); }
-      if (o.heat > SINGED) { this.end(m, o); game.flat('damp', 0.9); this.strikes(m); return; }
-      // De andre som står i den, mister balansen.
-      for (const n of game.monsters) {
-        if (n === m || n.twin || o.singed.has(n) || !n.root.visible || n.away > 0 || n.sunk > 0.4 || n.tip !== null || n.kind.title) continue;
-        const [dx, dz] = [n.hunter.x - from.x, n.hunter.z - from.z];
-        const far = dx * along.x + dz * along.z;
-        if (far < 0.3 || far > long || Math.abs(dx * along.z - dz * along.x) > 0.25 + 0.15 * far) continue;
-        o.singed.add(n);
-        game.spark(c.set(n.hunter.x, n.root.position.y + 1.1 * n.kind.size, n.hunter.z), 24);
-        game.throwOff(n);
-      }
-    }
-    if (o.burn <= 0) this.end(m, o, true);
-  }
-
-  // Den er tom. tired er at den må hente seg inn, og da står den åpen.
-  end(m, o, tired = false) {
-    this.quench(o);
-    o.gone = o.how.again;
-    if (m.twin) return;
-    m.hunter.held = false;
-    if (o.ghost || !o.long) return;
-    const [x, z] = [o.tip.x + o.along.x * Math.min(3, 0.7 * o.long), o.tip.z + o.along.z * Math.min(3, 0.7 * o.long)];
-    this.game.world?.arena?.crater(x, z, 0.9);
-    if (tired) m.expose(o.how.open);
-  }
-
-  quench(o = null) { for (const h of o ? [o] : this.hands.values()) { h.left = 0; h.burn = undefined; } if (!o) { this.flame?.clear(); this.roar?.stop(); this.roar = null; if (this.glows) shared.uBlast.value.w = this.glows = 0; } }
-
-  // Ilden slik den ser ut. Mens den sikter, er det bare en liten flamme som vokser.
-  fire(delta) {
-    let who = null;
-    for (const o of this.hands.values()) if (o.how.burns && o.along && ((o.burn !== undefined && o.left) || o.aims > 0)) { who = o; if (o.left) break; }
-    if (!who && !this.flame?.mesh.visible && !this.glows) return;
-    const { game } = this;
-    this.flame ??= new Flame(game.scene, { most: shared.uFine.value ? 76 : 44 });
-    if (!this.flame.mesh.parent) game.scene.add(this.flame.mesh);
-    const full = Boolean(who?.left);
-    const power = who ? (full ? 1 : 0.06 + 0.2 * who.near) : 0;
-    const floor = who ? game.bane.groundAt?.(who.tip.x, who.tip.z) ?? 0 : 0;
-    this.flame.update(delta, who?.tip, who?.along, power, full ? who.how.reach * 0.9 : 0.5, floor, game.head, full ? who.long - 0.25 : Infinity);
-    // Lyset på sanden og på alle rundt.
-    const shines = full ? 0.42 + 0.05 * Math.sin(this.flame.time * 11) : who ? 0.05 * who.near : 0;
-    this.glows = Math.max(0, THREE.MathUtils.damp(this.glows ?? 0, shines, full ? 9 : 5, delta) - 0.0004);
-    if (who) this.warm = (this.warm ?? new THREE.Vector3()).copy(who.tip).addScaledVector(who.along, full ? 1.5 : 0.2).setY(floor + 1.1);
-    if (this.warm) shared.uBlast.value.set(this.warm.x, this.warm.y, this.warm.z, this.glows);
-    if (full && !this.roar) { this.roar = game.sound?.hold('flammekaster', who.tip.toArray(), { reach: 5 }) ?? null; game.sound?.from('bazooka', who.tip.toArray(), { level: 0.7, rate: 0.6, reach: 5 }); }
-    if (full) this.roar?.set({ level: 1.5, rate: 1, at: who.tip.toArray() });
-    else if (this.roar) { this.roar.stop(); this.roar = null; }
-  }
-
-  flammePose(o, m, { bones, k, ahead }) {
-    const { figure: { meshes } } = m;
-    const point = way.copy(o.to).addScaledVector(UP, o.left ? 0.05 * Math.sin(m.time * 37) : 0).clone();
-    o.along = aimGun(meshes[0], bones, point, k, ahead, o.tip, o.tank ??= new THREE.Vector3());
-    if (m.twin || m.sunk > 0.2 || m.away > 0) { this.untank(o); return; }
-    if (o.target) return;
-    // Tanken er det svake punktet. Går den i lufta, tar den med seg alle som står nær.
-    this.game.targets = [...this.game.targets, o.target = { position: o.tank, radius: 0.15 * m.kind.size, hit: () => this.bursts(m, o) }];
-  }
-
-  untank(o) { if (o.target) this.game.targets = this.game.targets.filter((t) => t !== o.target); o.target = null; }
-
-  bursts(m, o) {
-    if (!o.target) return;
-    const { game } = this;
-    const p = o.tank.clone();
-    this.untank(o);
-    this.end(m, o);
-    const { launcher: own, bane } = game;
-    if (own) { own.blasts.burst(p, 1.7, false, bane.groundAt?.(p.x, p.z) ?? 0); own.lent = 3; }
-    this.smoke(p, 7, 2);
-    game.world?.arena?.crater(p.x, p.z, 1.3);
-    game.world?.arena?.react?.('stor');
-    m.health = Math.min(m.health, 0.5);
-    game.explode(p);
-  }
-
   // En venn over nett har den etter seg. Her vises bare skuddet.
   copy(m, to) {
     if (!m.kind.throws) return;
@@ -485,11 +356,11 @@ export class Shooters {
   // --- Armene. Etter at figuren er flyttet ---
 
   hold(delta, m, o) {
-    const { figure: { bones }, hunter } = m;
+    const { figure: { bones, meshes }, hunter } = m;
     const { model: { root }, arm } = o;
-    const shown = m.figure.shown && m.root.visible && m.sunk < 0.9;
+    const shown = Boolean(meshes[0]?.visible) && m.root.visible && m.sunk < 0.9;
     root.visible = shown;
-    if (!shown) { this.untank(o); return; }
+    if (!shown) return;
     const busy = o.aims > 0 || o.left > 0 || o.kick > 0;
     o.raise += ((busy ? 1 : 0) - o.raise) * (1 - Math.exp(-(busy ? 7 : 4) * delta));
     m.root.updateWorldMatrix(true, true);
@@ -508,7 +379,6 @@ export class Shooters {
   // Den som faller, mister våpenet. Det velter ned i sanden og synker sammen med den.
   lies(o, m, s) {
     const { root } = o.model;
-    if (o.arm === 'flamme') { this.untank(o); return; }
     if (o.arm === 'stein') { root.visible = false; return; }
     o.fell ??= { at: root.position.clone(), turn: root.quaternion.clone(), age: 0, flat: points(new THREE.Quaternion(), way.copy(AHEAD).applyQuaternion(root.quaternion).setY(0.02).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(AHEAD, o.arm === 'rakett' ? 0.4 : 1.5)) };
     const { at: was, turn: had, flat } = o.fell;
@@ -807,10 +677,7 @@ export class Shooters {
   // En som blir felt, slutter å sikte.
   fell(m) {
     const o = this.hands.get(m);
-    if (!o) return;
-    o.aims = o.left = m.aims = 0;
-    o.burn = undefined;
-    this.untank(o);
+    if (o) o.aims = o.left = m.aims = 0;
   }
 
   // Et sted langt nok unna, der den ser deg. Svarer med stedet.
@@ -820,14 +687,6 @@ export class Shooters {
     const { keeps, over } = WEAPONS[m.kind.throws];
     const [dx, dz] = [hunter.x - player.x, hunter.z - player.z];
     const far = Math.hypot(dx, dz);
-    // Produsenten kan ha satt den på et bestemt sted. Der blir den til du kommer nær, eller til den ikke ser deg derfra. Se verden/tvarena.js.
-    if (m.post && far < POST) m.post = null;
-    if (m.post) {
-      const { post } = m;
-      post.lost = over || !hunter.bane.wallsBetween(post.x, post.z, player.x, player.z) ? 0 : post.lost || performance.now();
-      if (post.lost && performance.now() - post.lost > HOLDS) m.post = null;
-      else if (hunter.clear(post.x, post.z) && Math.hypot(post.x - player.x, post.z - player.z) < WEAPONS[m.kind.throws].far) return { x: post.x, z: post.z };
-    }
     if (far > keeps[2] - 0.8 && far < keeps[0] + 1.5 && !((o?.blind ?? 0) > STALE)) return { x: hunter.x, z: hunter.z };
     if (m.spot && (m.spotted ?? 0) > performance.now() && hunter.clear(m.spot.x, m.spot.z)) return m.spot;
     const now = Math.atan2(dx, dz);

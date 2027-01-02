@@ -4,24 +4,11 @@ import * as THREE from 'three';
 import { DUSTY, air } from './ruinlys.js';
 import { SHADE, shading } from './dagslys.js';
 import { shared } from './flater.js';
-import { RICH } from './svake.js';
-import { CAMP, CLIFFS, FALLS, FIRE, FORT, GIANTS, HOMES, HUTS, GLADE, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, PIECES, RUIN, TEMPLE, TREES, WIDE, crafts, ground, lagoonAt, roll, smooth, toPath } from './villmark.js';
+import { CLIFFS, FALLS, FIRE, GIANTS, HOMES, GLADE, LAGOON, LOGS, LONG, MUSHROOMS, PALMS, TEMPLE, TREES, WIDE, ground, lagoonAt, roll, smooth } from './villmark.js';
 
 // Kartet over bakken, sett ovenfra: høyden, hvor åpent det er (1) eller hvor nær noe som skygger (0), og hvor tett skogen er.
 const FINE = 256;
-export const land = { uLand: { value: null }, uRich: shared.uRich };
-export const field = { grows: () => 0, slabs: [], mow: () => {} }; // hva som vokser et sted, se grows() under, og hellene i landsbyen, der ingenting skal vokse
-
-// Hva som vokser på bakken: over 0 er det gress, og under 0 ligger det løv der det er tråkket. Bare til gresset i jungelgress.js.
-function grows(x, z) {
-  const shore = lagoonAt(x, z);
-  if (shore < 1.2 || crafts(x, z) || PIECES.some((p) => p.solid && x > p.x0 - 0.2 && x < p.x1 + 0.2 && z > p.z0 - 0.2 && z < p.z1 + 0.2) || HUTS.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 0.3)) return 0;
-  const [path, camp, fire] = [toPath(x, z), Math.hypot(x - CAMP.x, z - CAMP.z + 1), Math.hypot(x - FIRE.x, z - FIRE.z)];
-  if (fire < 1.6) return 0;
-  const trod = Math.max(smooth(2.3, 0.8, path), smooth(6.4, 3.6, camp), smooth(FORT.room + 1, FORT.room - 1, Math.hypot(x - FORT.x - 1, z - FORT.z - 0.7)), smooth(18, 15, Math.hypot(x - RUIN.x, z - RUIN.z)));
-  const lawn = 1 - 0.2 * smooth(15, 9, Math.hypot(x - 32, z - 72)); // kort og glissent der folk holder til i landsbyen
-  return trod > 0.72 ? -0.5 * smooth(1.6, 3, fire) : (1 - trod / 0.72) * smooth(1.2, 1.5, shore) * lawn;
-}
+export const land = { uLand: { value: null } };
 
 export function survey() {
   if (land.uLand.value) return;
@@ -51,38 +38,22 @@ export function survey() {
   const half = THREE.DataUtils.toHalfFloat;
   for (let j = 0; j < FINE; j++) for (let i = 0; i < FINE; i++) {
     const [k, x, z] = [j * FINE + i, (i + 0.5) * cell, (j + 0.5) * cell];
-    data.set([half(ground.at(x, z)), half(open[k]), half(dense[k] * smooth(1.0, 1.35, lagoonAt(x, z))), half(RICH ? grows(x, z) : 1)], k * 4);
+    data.set([half(ground.at(x, z)), half(open[k]), half(dense[k] * smooth(1.0, 1.35, lagoonAt(x, z))), half(1)], k * 4);
   }
-  field.grows = (x, z) => THREE.DataUtils.fromHalfFloat(data[(Math.min(FINE - 1, Math.floor(z / cell)) * FINE + Math.min(FINE - 1, Math.floor(x / cell))) * 4 + 3]);
   const map = new THREE.DataTexture(data, FINE, FINE, THREE.RGBAFormat, THREE.HalfFloatType);
   Object.assign(map, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
   land.uLand.value = map;
-  // Nye stier, som i Build to survive: trod sier hvor tråkket det er, fra 0 til 1. Uten den er alt som det var.
-  const first = Float32Array.from({ length: FINE * FINE }, (_, k) => THREE.DataUtils.fromHalfFloat(data[k * 4 + 3]));
-  field.mow = (trod) => {
-    if (!RICH) return;
-    for (let j = 0; j < FINE; j++) for (let i = 0; i < FINE; i++) {
-      const k = j * FINE + i;
-      const worn = trod ? trod((i + 0.5) * cell, (j + 0.5) * cell) : 0;
-      data[k * 4 + 3] = half(worn > 0.72 ? Math.min(first[k], -0.5) : Math.max(0, first[k]) * (1 - worn / 0.72) + Math.min(0, first[k]));
-    }
-    map.needsUpdate = true;
-  };
 }
 
 // Lys som slipper gjennom løvet i flekker, og flytter seg når det blåser. thick er hvor tett skogen er.
 export const LAND = /* glsl */`
-  uniform sampler2D uLand; uniform float uRich;
+  uniform sampler2D uLand;
   vec4 landAt(vec3 p) { return texture2D(uLand, p.xz / vec2(${WIDE.toFixed(1)}, ${LONG.toFixed(1)})); }
   float fleck(sampler2D noise, vec3 p, float thick) {
     vec2 q = p.xz - uWay.xz * (p.y / max(uWay.y, 0.3));
     q += 0.16 * vec2(sin(uTime * 0.6 + q.y * 0.4), cos(uTime * 0.47 + q.x * 0.5));
     float a = texture2D(noise, q * 0.105).r * 0.62 + texture2D(noise, q * 0.31 + 0.4).g * 0.38;
-    float soft_ = mix(1.0, 0.22 + 1.45 * smoothstep(0.46, 0.6, a), thick);
-    if (uRich <= 0.0) return soft_;
-    // Det ekstra: store flekker av sol mellom mørk skygge, også der det er åpent, så lyset er noe du går inn i.
-    float wide_ = texture2D(noise, q * 0.05 + 0.13).g * 0.66 + a * 0.34;
-    return mix(soft_, 0.1 + 1.75 * smoothstep(0.47, 0.56, wide_), uRich * max(thick, 0.85));
+    return mix(1.0, 0.22 + 1.45 * smoothstep(0.46, 0.6, a), thick);
   }
   // Sola som treffer gresset, lyser opp undersiden av alt som er like over.
   vec3 bounced(vec3 n, float foot) { return (uSunny * vec3(0.052, 0.082, 0.02) + uSoft * vec3(0.02, 0.05, 0.0)) * (0.65 - 0.5 * n.y) * exp(-max(foot, 0.0) * 0.16); }`;
@@ -98,12 +69,8 @@ export const jungly = ({ creep = 0, cap = 0, sparse = 0, wet = false, boards = f
     vec2 blot = texture2D(uNoise, vP.zy * 0.33).rg * face.x + texture2D(uNoise, vP.xz * 0.33).rg * face.y + texture2D(uNoise, vP.xy * 0.33).rg * face.z;
     vec2 tuft = texture2D(uNoise, vP.zy * 1.9).rg * face.x + texture2D(uNoise, vP.xz * 1.9).rg * face.y + texture2D(uNoise, vP.xy * 1.9).rg * face.z;
     ${creep || cap ? `float moss = smoothstep(0.48, 0.68, blot.r * 0.56 + tuft.g * 0.2 + texture2D(uNoise, vUv * 6.3).r * 0.24 - ${sparse.toFixed(3)} + ${(cap * 0.3).toFixed(3)} * smoothstep(0.1, 0.8, flat_.y) + ${creep.toFixed(3)} * exp(-max(foot, 0.0) * 0.55) - 0.35 * (h - 0.3) - 0.07);
-    ${RICH ? `float fine = texture2D(uNoise, vP.zy * 7.3).g * face.x + texture2D(uNoise, vP.xz * 7.3).g * face.y + texture2D(uNoise, vP.xy * 7.3).g * face.z;
-    float ragged = smoothstep(0.16, 0.62, moss + (fine - 0.5) * 0.9 * smoothstep(16.0, 5.0, far) * smoothstep(0.0, 0.25, moss)); // tuster i kanten i stedet for en klippet flekk
-    c *= 1.0 - 0.45 * uRich * smoothstep(0.02, 0.3, moss) * (1.0 - ragged); // mørkt der mosen ligger mot barken
-    moss = mix(moss, ragged, uRich);` : ''}
     moss *= smoothstep(1.4, 3.2, distance(vP.xz, vec2(${FIRE.x.toFixed(1)}, ${FIRE.z.toFixed(1)}))); // ikke på steinene rundt bålet
-    vec3 fur = mix(vec3(0.045, 0.1, 0.018), vec3(0.26, 0.36, 0.05), smoothstep(0.3, 0.75, tuft.r)) * (0.75 + 0.7 * blot.g)${RICH ? ' * mix(1.0, (0.5 + 0.9 * fine) * (0.72 + 0.34 * smoothstep(0.3, 1.0, moss)), uRich)' : ''};
+    vec3 fur = mix(vec3(0.045, 0.1, 0.018), vec3(0.26, 0.36, 0.05), smoothstep(0.3, 0.75, tuft.r)) * (0.75 + 0.7 * blot.g);
     c = mix(c, fur, moss * 0.93); grown = moss * 0.93;` : ''}
     ${boards ? `float rim = abs(fract(vUv.x * 8.0) - 0.5) * 2.0 + (tuft.r - 0.5) * 0.35;
     c = mix(c, c * 1.55 + 0.035, smoothstep(0.66, 0.86, rim) * smoothstep(9.0, 3.0, far) * 0.75); // kantene er slitt lyse` : ''}

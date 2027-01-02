@@ -5,14 +5,14 @@
 import * as THREE from 'three';
 import * as look from './flater.js';
 import { BAD, DIM, ON, blank, write } from './teknikk.js';
-import { Laptop, typing } from './laptop.js';
+import { Laptop } from './laptop.js';
 import { gap } from './smaatt.js';
 import { CALM } from '../monstre/flokk.js';
 
 const PLACE = { x: 33, z: 18.02 };             // inntil muren, midt imot der du kom inn
 const DESK = { x: 33, z: 19.06 };              // der Pip står
 const OPENS = 1.2;                             // sekunder Pip bruker på å åpne den
-export const RIG = { y: 0.4, z: 0.46, legs: 0.4, wire: [0.32, 0.2, -0.6] }; // der laptopen står, målt fra PLACE, og der den er koblet til muren
+export const RIG = { y: 0.54, z: 0.5, legs: 0.54, wire: [0.32, 0.2, -0.6] }; // der laptopen står, målt fra PLACE, og der den er koblet til muren
 const TYPES = [14, 18, 24];                    // så lenge hacker Pip i hver omgang
 const SLIPS = 2.5;                             // og så mye går tapt når Pip blir slått over ende
 const BEGINS = 4.2;                            // sekunder før de første kommer, så Pip rekker å si hva som skal skje
@@ -27,8 +27,7 @@ const TORN = [0, 0.16, 0.34, 0.5];             // så mye av himmelen er borte e
 const [MOST, KEPT] = [3, 2];                   // så mange er oppe samtidig, og så mange i køen blir med til neste omgang
 const MERCY = 3;                               // for hvert liv du mister, kommer det én færre, til det er så få igjen
 const EMPTY = 2.5;                             // sekunder det er tomt før det kommer en vakt til
-const PACE = { pause: 1.15, windup: 1.35, steady: 1 };
-const SPARED = 0.7;                            // sekunder etter at Pip er trygg igjen, før en ny går etter deg. Du skal kunne løpe bort og hjelpe uten å bli tatt bakfra
+const PACE = { pause: 0.8, windup: 1.15, steady: 1 };
 const FLICKERS = 1.1;                          // så lenge varer hvert flimmer
 const [W, H] = [512, 358];
 const V = (...a) => new THREE.Vector3(...a);
@@ -49,7 +48,6 @@ export class Hack {
     this.laptop = new Laptop(this.map, RIG);
     this.laptop.group.position.set(0, RIG.y, RIG.z);
     this.laptop.open(0);
-    this.keys = this.group.position.clone().add(this.laptop.group.position);
     // Et grønt skinn, så du finner den fra andre siden av arenaen.
     this.halo = look.billboards([{ place: [0, 1.2, 0.5, 0], size: [7, 7], tint: [0.2, 1.3, 0.65, 3] }], look.halo());
     this.group.add(this.laptop.group, this.halo);
@@ -80,7 +78,7 @@ export class Hack {
   // Bare Pip har en fast plass. De andre slåss.
   post(mate) {
     if (mate.id !== 2) return null;
-    return { ...DESK, close: 0.2, slack: 0.25, speed: 4.4, act: 'type', more: { keys: (time) => typing(this.keys, time), at: V(PLACE.x, RIG.y + 0.04, PLACE.z + RIG.z), screen: V(PLACE.x, RIG.y + 0.25, PLACE.z + RIG.z - 0.2) } };
+    return { ...DESK, close: 0.2, slack: 0.25, speed: 4.4, act: 'type', more: { at: V(PLACE.x, RIG.y + 0.04, PLACE.z + RIG.z), screen: V(PLACE.x, RIG.y + 0.25, PLACE.z + RIG.z - 0.2) } };
   }
 
   // Slipper løs fiendene i denne omgangen.
@@ -91,7 +89,7 @@ export class Hack {
     const busy = Boolean(this.sent && this.boss); // han er her fortsatt, eller på vei
     const all = ROUNDS[round].filter((k) => k !== BOSS || !busy).map((k) => (k === BOSS && !can ? 'kjempe' : k));
     const kinds = all.slice(0, Math.max(MERCY, all.length - falls));
-    const most = falls ? MOST - 1 : MOST;
+    const most = falls > 1 ? MOST - 1 : MOST;
     if (!this.sent) game.wave(kinds.length, kinds, most); else game.queue.splice(0, Infinity, ...kinds, ...game.queue.slice(0, KEPT));
     this.sent = true;
     this.big = round === ROUNDS.length - 1;    // den store er på vei, og den skal rett mot Pip
@@ -124,7 +122,6 @@ export class Hack {
       const [m] = friends.able().sort((a, b) => gap(a.hunter, pip) - gap(b.hunter, pip));
       if (m) friends.chase(m, pip);
     }
-    if (pip?.hunter && game.crowd) game.crowd.pause = Math.max(game.crowd.pause, SPARED);
     const down = pip?.act?.name === 'knocked';
     if (down && !this.down) { game.say('Pip is down!\nProtect Pip!', 2.5); this.typed = Math.max(0, this.typed - SLIPS); }
     if (down) pip.health = 2;                     // så Pip reiser seg fort igjen hver gang

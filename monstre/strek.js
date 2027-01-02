@@ -25,17 +25,15 @@ export function toon(shader) {
 // Streken er baksiden av den samme formen, litt større. Den blir tykkere på avstand, så den ikke forsvinner.
 function hull(shader) {
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute float _strek;\nattribute vec3 inked;\nvarying vec3 vInked;\nvarying float vMine;')
+    .replace('#include <common>', '#include <common>\nattribute float _strek;\nvarying float vMine;')
     .replace('#include <project_vertex>', `#include <project_vertex>
-      vInked = inked;
-      mvPosition.xyz -= normalize(transformedNormal) * _strek * (1.0 + 1.3 * max(dott, 0.0)) * clamp(-mvPosition.z * 0.0026, 0.0012, 0.0090); // tuppen av en dott trenger mer for at streken skal bli hel
+      mvPosition.xyz -= normalize(transformedNormal) * _strek * clamp(-mvPosition.z * 0.0026, 0.0012, 0.0090);
       gl_Position = projectionMatrix * mvPosition;
       // Ser du ned på din egen mage, er du så nær at du ville sett streken fra innsiden.
       vec3 over = cameraPosition - modelMatrix[3].xyz;
       vMine = step(abs(position.x), 0.23) * step(length(over.xz), 0.4) * step(0.3, over.y) * step(over.y, 1.0);`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying float vMine;\nvarying vec3 vInked;')
-    .replace('#include <color_fragment>', '#include <color_fragment>\nif (vInked.r > 0.0) diffuseColor.rgb = vInked;') // pels har strek i sin egen farge, se dotter.js
+    .replace('#include <common>', '#include <common>\nvarying float vMine;')
     // Der formen bretter seg ved en bøyd arm, kan baksiden havne foran. Vender den mot deg, er det ingen kant der.
     .replace('#include <map_fragment>', 'if (vMine > 0.01 || dot(normalize(vView), normalize(vWn)) > 0.0) discard;');
 }
